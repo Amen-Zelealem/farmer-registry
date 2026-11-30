@@ -7,6 +7,7 @@ import { FileCellWidget } from './FileCellWidget';
 import { FARMER_PHOTO_VARIANT, FarmerPhotoWidget } from './FarmerPhotoWidget';
 import { GeoPointWidget } from './GeoPointWidget';
 import { LocalNameWidget } from './LocalNameWidget';
+import { installCalendarPopupPlacement } from './calendarPopup';
 import { recordWidgetConfigs } from '../intake/widgetConfigs';
 
 // The widget package uploads a section's photo, and sets the field named by
@@ -39,7 +40,7 @@ function FileOrVariant(props: Props) {
 widgetRegistry.register({ widget: 'file', component: FileOrVariant });
 
 // Dates use upstream's date widget, set to the Ethiopian calendar in metadata
-// ("widget-data-format": {"calendar": "ethiopic"}, zz-oan/15_sections.sql).
+// ("widget-data-format": {"calendar": "ethiopic"}, site-configuration/15_sections.sql).
 
 // OAN's own widget types. A widget with an object "widget-data-path" saves
 // every field it names (sectionSnapshot.ts), so each of these saves its pair
@@ -52,6 +53,10 @@ widgetRegistry.register({ widget: 'oan-local-name', component: LocalNameWidget a
 // The Fayda ID field: the library's text input, with the whitespace around a
 // typed or pasted ID taken off before it is validated (G2R-595).
 widgetRegistry.register({ widget: FAYDA_ID_WIDGET, component: FaydaIdWidget });
+
+// The Ethiopian-calendar date popup is lifted out of clipping ancestors
+// (G2R-642); one fix covers every date entry that renders it.
+installCalendarPopupPlacement();
 
 // Record every registered widget's config while it is on screen, for the
 // intake Next guard (src/oan/intake/). Last, so it wraps OAN's widgets too.

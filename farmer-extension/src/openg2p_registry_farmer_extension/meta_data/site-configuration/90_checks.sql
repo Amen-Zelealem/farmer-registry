@@ -1,0 +1,647 @@
+-- Fail loudly when the OAN layer did not apply. The farmer seed runs psql with
+-- ON_ERROR_STOP=0, so a derivation that matched nothing (an upstream section
+-- renamed or reshaped) would otherwise pass silently. This raises an ERROR in
+-- the seed log naming what is missing; the OAN entrypoint then runs this file
+-- once more with ON_ERROR_STOP=1, so a failed check fails the seed job.
+
+-- The OAN-owned sections, by id (10, 12, 15 and 18_*.sql). Session-local.
+CREATE OR REPLACE FUNCTION pg_temp.oan_section_ids() RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
+  SELECT ARRAY[
+    'farmer_identity', 'farmer_identity_verification', 'farmer_personal_details',
+    'farmer_socio_economic_health', 'farmer_location', 'farmer_photo', 'farmer_phones', 'farmer_documents',
+    'farmer_household_lookup', 'household_information', 'farmer_membership', 'farmer_lands',
+    'farmer_land_summary', 'farmer_crops', 'farmer_crops_intake', 'farmer_livestock', 'farmer_livestock_intake',
+    'farmer_farm_inputs', 'farmer_farm_inputs_intake', 'farmer_enumerator', 'farmer_email']
+$$;
+
+-- Names: an OAN section's id, mnemonic and UI section-id are one string; an
+-- OAN attachment is <tab_id>__<section_id> on a register tab and
+-- farmer_intake__ / household_intake__<section_id> on an intake form
+-- (20_layout.sql); and no OAN row keeps the retired "oan_" prefix
+-- (22_retired_rows.sql removes the known ones).
+DO $$
+DECLARE
+  found text;
+BEGIN
+  SELECT string_agg(id, ', ') INTO found FROM (
+    SELECT 'section ' || section_id AS id FROM "public"."g2p_register_sections" WHERE section_id LIKE 'oan\_%'
+    UNION ALL SELECT 'register tab ' || tab_id FROM "public"."g2p_register_ui_tabs" WHERE tab_id LIKE 'oan\_%'
+    UNION ALL SELECT 'register attachment ' || tab_section_id FROM "public"."g2p_register_ui_tab_sections"
+              WHERE tab_section_id LIKE 'oan\_%' OR section_id LIKE 'oan\_%'
+    UNION ALL SELECT 'intake attachment ' || tab_section_id FROM "public"."g2p_intake_form_ui_tab_sections"
+              WHERE tab_section_id LIKE 'oan\_%' OR section_id LIKE 'oan\_%') o;
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'OAN rows under retired oan_ ids remain (add them to 22_retired_rows.sql): %', found;
+  END IF;
+
+  -- Data saved under a retired section id would be invisible on the forms;
+  -- 21_renamed_section_data.sql moves it to the current id.
+  SELECT string_agg(id, ', ') INTO found FROM (
+    SELECT 'record documents under ' || section_id AS id FROM "public"."g2p_register_section_documents"
+    WHERE section_id LIKE 'oan\_%' GROUP BY section_id
+    UNION ALL SELECT 'intake documents under ' || section_id FROM "public"."g2p_intake_section_documents"
+    WHERE section_id LIKE 'oan\_%' GROUP BY section_id
+    UNION ALL SELECT 'change requests under ' || section_id FROM "public"."g2p_register_change_requests"
+    WHERE section_id LIKE 'oan\_%' GROUP BY section_id) o;
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Data under retired oan_ section ids remains (add the id to 21_renamed_section_data.sql): %', found;
+  END IF;
+
+  SELECT string_agg(e.section_id, ', ') INTO found
+  FROM unnest(pg_temp.oan_section_ids()) e(section_id)
+  LEFT JOIN "public"."g2p_register_sections" s ON s.section_id = e.section_id
+  WHERE s.section_id IS NULL
+     OR s.section_mnemonic IS DISTINCT FROM s.section_id
+     OR s.section_ui_schema->>'section-id' IS DISTINCT FROM s.section_id;
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'OAN sections missing, or with a mnemonic or UI section-id other than their id: %', found;
+  END IF;
+
+  SELECT string_agg(tab_section_id, ', ') INTO found FROM (
+    SELECT tab_section_id FROM "public"."g2p_register_ui_tab_sections"
+    WHERE section_id = ANY (pg_temp.oan_section_ids())
+      AND tab_section_id IS DISTINCT FROM tab_id || '__' || section_id
+    UNION ALL
+    SELECT tab_section_id FROM "public"."g2p_intake_form_ui_tab_sections"
+    WHERE section_id = ANY (pg_temp.oan_section_ids())
+      AND tab_section_id IS DISTINCT FROM
+          CASE tab_id WHEN 'a1a4d25a-1cd4-4356-abac-72482721' THEN 'farmer_intake__'
+                      WHEN '9055ab43-c85d-4833-bd00-ca657bb72651' THEN 'household_intake__' END || section_id) o;
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'OAN attachments not named <tab>__<section>: %', found;
+  END IF;
+
+  -- Ingestion and outgestion rows: readable ids, and the ODK data model is
+  -- named after its flow; nothing is left under its earlier name or id.
+  IF NOT EXISTS (SELECT 1 FROM "public"."data_models"
+                 WHERE data_model_id = 'odk_to_farmer_intake' AND data_model_mnemonic = 'ODK_TO_FARMER_INTAKE')
+     OR EXISTS (SELECT 1 FROM "public"."data_models" WHERE data_model_mnemonic = 'FARMER_ODK_MODEL')
+     OR EXISTS (SELECT 1 FROM "public"."incoming_raw_data" WHERE data_model_id = 'FARMER_ODK_MODEL')
+     OR EXISTS (SELECT 1 FROM "public"."incoming_classified_data" WHERE data_model_id = 'FARMER_ODK_MODEL')
+     OR NOT EXISTS (SELECT 1 FROM "public"."incoming_model_key_paths"
+                    WHERE key_path_id = 'odk_to_farmer_intake_key_path' AND data_model_id = 'odk_to_farmer_intake')
+     OR NOT EXISTS (SELECT 1 FROM "public"."incoming_model_semantic_patterns"
+                    WHERE semantic_pattern_id = 'odk_to_farmer_intake_pattern' AND data_model_id = 'odk_to_farmer_intake'
+                      AND raw_payload_enricher_class = 'OdkToFarmerIntakeEnricher')
+     OR NOT EXISTS (SELECT 1 FROM "public"."incoming_templates" t
+                    JOIN "public"."g2p_registry_documents" d ON d.document_id = t.template_document_id
+                    WHERE t.template_id = 'odk_to_farmer_intake_template' AND t.data_model_id = 'odk_to_farmer_intake'
+                      AND d.document_store_id = 'odk_to_farmer_intake.j2') THEN
+    RAISE EXCEPTION 'ODK ingestion rows odk_to_farmer_intake* are missing or inconsistent (60_odk_ingestion.sql)';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM "public"."outgoing_templates" t
+                 JOIN "public"."g2p_registry_documents" d ON d.document_id = t.template_document_id
+                 WHERE t.template_id = 'OUT-TMPL-1' AND d.document_id = 'farmer_dci_search_response_document'
+                   AND d.document_store_id = 'farmer_dci_search_response.j2')
+     OR NOT EXISTS (SELECT 1 FROM "public"."outgoing_templates" t
+                    JOIN "public"."g2p_registry_documents" d ON d.document_id = t.template_document_id
+                    WHERE t.template_id = 'farmer_registry_farmer_profile_changed_v1_template'
+                      AND t.data_model_id = 'dfa42fcf-d9f2-5d75-9c11-41ace99c105e'
+                      AND d.document_store_id = 'farmer_registry_farmer_profile_changed_v1.j2')
+     OR NOT EXISTS (SELECT 1 FROM "public"."outgoing_topics"
+                    WHERE topic_id = 'farmer_registry_farmer_profile_changed_v1_topic'
+                      AND data_model_id = 'dfa42fcf-d9f2-5d75-9c11-41ace99c105e'
+                      AND websub_topic = 'farmer-registry.farmer-profile.changed.v1') THEN
+    RAISE EXCEPTION 'Outgestion rows (OUT-TMPL-1, farmer_registry_farmer_profile_changed_v1_*) are missing or inconsistent (50_outgestion.sql)';
+  END IF;
+END $$;
+
+-- No section may appear twice on a tab, on the record or on a form, and the
+-- intake forms are the farmer's and the household's only. These are generic:
+-- they catch any leftover row, not a fixed list of ids.
+DO $$
+DECLARE
+  found text;
+BEGIN
+  SELECT string_agg(tab_id || ':' || section_id || ' x' || n, ', ') INTO found
+  FROM (SELECT tab_id, section_id, count(*) AS n
+        FROM "public"."g2p_intake_form_ui_tab_sections" GROUP BY tab_id, section_id HAVING count(*) > 1) d;
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Sections attached more than once to an intake tab: %', found;
+  END IF;
+
+  SELECT string_agg(tab_id || ':' || section_id || ' x' || n, ', ') INTO found
+  FROM (SELECT tab_id, section_id, count(*) AS n
+        FROM "public"."g2p_register_ui_tab_sections" GROUP BY tab_id, section_id HAVING count(*) > 1) d;
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Sections attached more than once to a register tab: %', found;
+  END IF;
+
+  SELECT string_agg(form_id, ', ') INTO found
+  FROM "public"."g2p_intake_form_definitions"
+  WHERE form_id NOT IN ('a1a4d25a-1cd4-4356-abac-8782382649', '9055ab43-c85d-4833-bd00-ca657bb72650');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Unexpected intake forms: %', found;
+  END IF;
+
+  SELECT string_agg(tab_id, ', ') INTO found
+  FROM "public"."g2p_intake_form_ui_tabs"
+  WHERE tab_id NOT IN ('a1a4d25a-1cd4-4356-abac-72482721', '9055ab43-c85d-4833-bd00-ca657bb72651');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Unexpected intake tabs: %', found;
+  END IF;
+
+  -- The farmer intake form asks each thing once: the OAN sections, and the
+  -- upstream ones OAN does not replace. An upstream row next to its OAN copy
+  -- means 20_layout.sql's detach did not run.
+  SELECT string_agg(tab_section_id || '->' || section_id, ', ') INTO found
+  FROM "public"."g2p_intake_form_ui_tab_sections"
+  WHERE tab_id = 'a1a4d25a-1cd4-4356-abac-72482721'
+    AND section_id <> ALL (pg_temp.oan_section_ids())
+    AND section_id <> 'household_household_household_member_section_02';
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Rows on the farmer intake tab that no current seed writes: %', found;
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  missing text;
+BEGIN
+  SELECT string_agg(f, ', ') INTO missing
+  FROM (VALUES
+    ('farmer_personal_details', 'first_name'),
+    ('farmer_personal_details', 'first_name_local'),
+    ('farmer_personal_details', 'last_name_local'),
+    ('farmer_personal_details', 'language_spoken'),
+    ('farmer_personal_details', 'birth_date'),
+    ('farmer_personal_details', 'marital_status'),
+    ('farmer_personal_details', 'education_level'),
+    ('farmer_photo', 'farmer-photo'),
+    ('farmer_socio_economic_health', 'is_psnp_user'),
+    ('farmer_membership', 'primary_commodity'),
+    ('farmer_lands', 'land_id'),
+    ('farmer_lands', 'remark'),
+    ('farmer_livestock', 'production_type'),
+    ('farmer_livestock_intake', 'production_type'),
+    ('farmer_farm_inputs', 'amount_improved_seed_utilized'),
+    ('farmer_farm_inputs_intake', 'amount_improved_seed_utilized'),
+    ('farmer_socio_economic_health', 'source_of_income_other'),
+    ('farmer_household_lookup', 'is_household_head'),
+    ('household_information', 'father_included'),
+    ('farmer_location', 'farmer_geo_point'),
+    ('farmer_location', 'farmer_geo_hierarchy'),
+    ('farmer_photo', 'enumerator-position'),
+    ('farmer_lands', 'certificate_storage_id'),
+    ('farmer_crops', 'is_diseased'),
+    ('farmer_crops_intake', 'disease_type'),
+    ('farmer_livestock_intake', 'collected_date'),
+    ('farmer_farm_inputs_intake', 'machinery_types'),
+    ('farmer_socio_economic_health', 'income_sources'),
+    ('farmer_crops_intake', 'water_sources'),
+    ('farmer_livestock_intake', 'water_sources'),
+    ('farmer_farm_inputs_intake', 'finance_access_types'),
+    ('farmer_identity', 'has_national_id'),
+    ('farmer_socio_economic_health', 'farming_type'),
+    ('household_information', 'other_farmer_in_household'),
+    ('farmer_household_lookup', 'is_household_head'),
+    ('household_information', 'number_of_male_members'),
+    ('household_information', 'number_of_female_members'),
+    ('farmer_documents', 'identity_document_1'),
+    ('farmer_documents', 'identity_document_type'),
+    ('farmer_phones', 'phone_number'),
+    ('farmer_email', 'email'),
+    ('farmer_identity', 'foundational_id'),
+    ('farmer_identity', 'rid'),
+    ('farmer_identity', 'pula_id'),
+    ('farmer_land_summary', 'total_land_area'),
+    ('farmer_enumerator', 'enumerator_name')
+  ) e(section_id, field)
+  CROSS JOIN LATERAL (SELECT e.section_id || '.' || e.field AS f) n
+  WHERE NOT EXISTS (
+    SELECT 1 FROM "public"."g2p_register_sections" s
+    WHERE s.section_id = e.section_id
+      AND jsonb_path_exists(s.section_ui_schema,
+            'lax $.** ? (@."widget-id" == $f || @."column-key" == $f)',
+            jsonb_build_object('f', e.field)));
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'OAN metadata layer incomplete, missing: %', missing;
+  END IF;
+
+  -- A form-layout widget naming an upstream widget-id that upstream no longer
+  -- has comes out without a "widget" type (12_form_sections.sql).
+  SELECT string_agg(DISTINCT s.section_id || '.' || (w->>'widget-id'), ', ') INTO missing
+  FROM "public"."g2p_register_sections" s,
+       jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
+  WHERE s.section_id = ANY (pg_temp.oan_section_ids()) AND NOT w ? 'widget';
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'OAN form layout names upstream widgets that do not exist: %', missing;
+  END IF;
+
+  SELECT string_agg(section_id, ', ') INTO missing
+   FROM (VALUES ('farmer_identity'), ('farmer_personal_details'),
+                ('farmer_socio_economic_health'),
+               ('farmer_membership'), ('farmer_lands'), ('farmer_livestock'),
+               ('farmer_farm_inputs'), ('farmer_household_lookup'), ('household_information'),
+               ('farmer_location'), ('farmer_crops'), ('farmer_phones'),
+               ('farmer_email'), ('farmer_land_summary'), ('farmer_enumerator'), ('farmer_documents')) e(section_id)
+  WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t WHERE t.section_id = e.section_id);
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'OAN sections not on any register tab: %', missing;
+  END IF;
+
+  SELECT string_agg(section_id, ', ') INTO missing
+   FROM (VALUES ('farmer_identity'), ('farmer_personal_details'),
+                ('farmer_socio_economic_health'),
+               ('farmer_membership'), ('farmer_lands'), ('farmer_livestock_intake'),
+               ('farmer_farm_inputs_intake'), ('farmer_photo'),
+               ('household_information'), ('farmer_location'), ('farmer_crops_intake'),
+               ('farmer_phones'), ('farmer_email'), ('farmer_documents')) e(section_id)
+  WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" t WHERE t.section_id = e.section_id);
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'OAN sections not on the intake form: %', missing;
+  END IF;
+
+  -- Every entered date, including child/table fields, uses the native
+  -- Ethiopian calendar.
+  SELECT string_agg(DISTINCT s.section_id || '.' || COALESCE(w->>'widget-id', w->>'column-key'), ', ')
+    INTO missing
+  FROM "public"."g2p_register_sections" s,
+       jsonb_path_query(s.section_ui_schema,
+         'lax $.** ? (@.widget == "date" || @.widget == "oan-next-due-date" || @.widget == "oan-ethiopian-date-input")') w
+  WHERE COALESCE((w->>'widget-readonly')::boolean, false) = false
+    AND (w #>> '{widget-data-format,calendar}' IS DISTINCT FROM 'ethiopic'
+         OR w->>'widget' = 'oan-ethiopian-date-input'
+         OR w->>'widget-variant' = 'ethiopian');
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Staff-entered dates not on the native Ethiopian calendar: %', missing;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM "public"."g2p_register_sections"
+             WHERE section_id = ANY (pg_temp.oan_section_ids())
+               AND jsonb_path_exists(section_ui_schema, 'lax $.** ? (@.widget == "oan-ethiopian-date")')) THEN
+    RAISE EXCEPTION 'Obsolete read-only Ethiopian date widget remains in OAN metadata';
+  END IF;
+
+  -- A section replaced by an OAN one must not show twice.
+  SELECT string_agg(section_id, ', ') INTO missing
+  FROM (SELECT section_id FROM "public"."g2p_register_ui_tab_sections"
+        UNION ALL SELECT section_id FROM "public"."g2p_intake_form_ui_tab_sections") t
+  WHERE section_id IN ('farmer_household_lookup_section_01', 'farmer_farmer_location_section_03',
+                       'farmer_crop_crop_details_section_01', 'farmer_crop_crop_details_intake_section_01',
+                       'household_household_household_information_section_01',
+                       'bc882922-9008-4902-8f4f-98db0fa8f9ad');
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Upstream sections still attached next to their OAN replacement: %', missing;
+  END IF;
+
+  -- The household is asked on the farmer's intake form (20_layout.sql).
+  SELECT string_agg(section_id, ', ') INTO missing
+  FROM (VALUES ('household_information'), ('household_household_household_member_section_02')) e(section_id)
+  WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" t
+                    WHERE t.section_id = e.section_id AND t.tab_id = 'a1a4d25a-1cd4-4356-abac-72482721');
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Household sections not on the farmer intake form: %', missing;
+  END IF;
+
+  -- A new household can be entered, so the household lookup is optional (10_sections.sql).
+  IF EXISTS (SELECT 1 FROM "public"."g2p_register_sections" s,
+                   jsonb_array_elements(s."section_ui_schema" #> '{panels,0,panels,0,widgets}') w
+              WHERE s."section_id" = 'farmer_household_lookup'
+                AND w ->> 'widget-id' = 'household_lookup' AND (w ->> 'widget-required')::boolean IS TRUE) THEN
+    RAISE EXCEPTION 'The household lookup on the farmer form is still required';
+  END IF;
+
+  SELECT string_agg(tab_id || ':' || section_id, ', ') INTO missing
+  FROM (VALUES
+    ('farmer_farmer_tab', 'farmer_identity'),
+    ('farmer_farmer_tab', 'farmer_personal_details')
+  ) e(tab_id, section_id)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t
+    WHERE t."tab_id" = e.tab_id AND t."section_id" = e.section_id
+  );
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Personal Information sections are not placed on the Farmer register tab: %', missing;
+  END IF;
+
+  SELECT string_agg(tab_id || ':' || section_id, ', ') INTO missing
+  FROM (VALUES
+    ('a1a4d25a-1cd4-4356-abac-72482721', 'farmer_identity'),
+    ('a1a4d25a-1cd4-4356-abac-72482721', 'farmer_personal_details')
+  ) e(tab_id, section_id)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" t
+    WHERE t."tab_id" = e.tab_id AND t."section_id" = e.section_id
+  );
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Personal Information sections are not placed on the Farmer intake tab: %', missing;
+  END IF;
+
+  SELECT string_agg(section_mnemonic, ', ') INTO missing
+  FROM "public"."g2p_register_sections"
+  WHERE section_id IN ('farmer_identity', 'farmer_personal_details')
+  GROUP BY section_mnemonic
+  HAVING count(*) > 1;
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Personal Information section mnemonics are not unique: %', missing;
+  END IF;
+
+  -- The Fayda ID is typed by staff (approval is the control); verification is
+  -- the platform's id-authentication widget on the farmer's record only.
+  IF (
+    SELECT count(*) <> 1 OR bool_or(w->>'widget' IS DISTINCT FROM 'oan-fayda-id' OR (w->>'widget-readonly')::boolean IS TRUE)
+    FROM g2p_register_sections, jsonb_path_query(section_ui_schema, 'strict $.**') w
+    WHERE section_id = 'farmer_identity'
+      AND jsonb_typeof(w) = 'object' AND w ? 'widget' AND w->>'widget-id' = 'foundational_id'
+  ) THEN
+    RAISE EXCEPTION 'The Fayda ID on the Identity section must be one editable oan-fayda-id widget (the text input that trims the ID)';
+  END IF;
+  IF EXISTS (SELECT 1 FROM g2p_register_sections
+             WHERE jsonb_path_exists(section_ui_schema, 'lax $.** ? (@.widget == "oan-identity-verification")')) THEN
+    RAISE EXCEPTION 'The retired OAN verification popup widget is still configured';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t
+    JOIN "public"."g2p_register_sections" s ON s.section_id = t.section_id
+    WHERE t.tab_id = 'farmer_farmer_tab'
+      AND (t.section_id = 'farmer_identity_verification'
+           OR jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@.widget == "id-authentication")'))
+  ) THEN
+    RAISE EXCEPTION 'Fayda verification must be hidden on the farmer record until integration';
+  END IF;
+  -- Every dropdown's options come from Master Data (widget-data-source type
+  -- "api", service "attributes"); a yes/no is a boolean, not a list. The one
+  -- exception is the display of a code the server derives (the land
+  -- summary's ownership: OWNER, TENANT or HYBRID), which nobody chooses.
+  IF EXISTS (
+    SELECT 1 FROM "public"."g2p_register_sections", jsonb_path_query(section_ui_schema, 'strict $.**') w
+    WHERE section_id = ANY (pg_temp.oan_section_ids())
+      AND jsonb_typeof(w) = 'object' AND w->>'widget' IN ('select', 'multi-select')
+      AND NOT (section_id = 'farmer_land_summary' AND w->>'widget-id' = 'land_ownership')
+      AND w->'widget-data-source'->>'type' = 'static'
+      AND EXISTS (SELECT 1 FROM jsonb_array_elements(w->'widget-data-source'->'options') o
+                  WHERE jsonb_typeof(o->'value') <> 'boolean')
+  ) THEN
+    RAISE EXCEPTION 'A choice list is written in the registry metadata; every dropdown comes from Master Data';
+  END IF;
+  IF EXISTS (SELECT 1 FROM "public"."g2p_register_sections"
+             WHERE section_id = 'farmer_identity_verification'
+               AND section_ui_schema::text LIKE '%"foundationalId"%') THEN
+    RAISE EXCEPTION 'The Fayda ID is shown in Identity; the verification box must not show it a second time';
+  END IF;
+  IF EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections"
+             WHERE section_id = 'farmer_identity_verification') THEN
+    RAISE EXCEPTION 'Record verification must not be on the intake form; core authenticates register records';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections"
+                 WHERE tab_id = 'a1a4d25a-1cd4-4356-abac-72482721' AND section_id = 'farmer_household_lookup') THEN
+    RAISE EXCEPTION 'The household lookup with the household-head question is not on the farmer intake form';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM "public"."g2p_register_definitions"
+    WHERE register_id = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd' AND requires_registrant_authentication
+  ) THEN
+    RAISE EXCEPTION 'Fayda Verify must be enabled; this flag is not a finalize verification gate';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM (
+      SELECT
+        max(section_order) FILTER (WHERE section_id = 'farmer_identity') AS identity_order,
+        max(section_order) FILTER (WHERE section_id = 'farmer_personal_details') AS details_order
+      FROM "public"."g2p_register_ui_tab_sections"
+      WHERE tab_id = 'farmer_farmer_tab'
+    ) o
+    WHERE NOT (identity_order < details_order)
+  ) THEN
+    RAISE EXCEPTION 'Farmer register Personal Information sections are out of order';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM (
+      SELECT
+        max(section_order) FILTER (WHERE section_id = 'farmer_identity') AS identity_order,
+        max(section_order) FILTER (WHERE section_id = 'farmer_personal_details') AS details_order,
+        max(section_order) FILTER (WHERE section_id = 'farmer_photo') AS photo_order
+      FROM "public"."g2p_intake_form_ui_tab_sections"
+      WHERE tab_id = 'a1a4d25a-1cd4-4356-abac-72482721'
+    ) o
+    WHERE NOT (identity_order < details_order AND details_order < photo_order)
+  ) THEN
+    RAISE EXCEPTION 'Farmer intake Personal Information sections are out of order before photo';
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.g2p_register_sections s,
+      jsonb_path_query(s.section_ui_schema,
+        'lax $.** ? (@.widget == "select")') w
+    WHERE w #>> '{widget-data-source,service}' = 'attributes'
+      AND w #>> '{widget-data-source,valueKey}' = 'value_id'
+  ) THEN
+    RAISE EXCEPTION 'MDS-backed selects must store value_code for the core validator';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.g2p_register_sections s,
+      jsonb_path_query(s.section_ui_schema,
+        'lax $.** ? (@."column-key" == "year_of_acquisition" || @."widget-id" == "year_of_acquisition")') w
+    WHERE (w #>> '{widget-data-validation,min}') IS DISTINCT FROM '1900'
+       OR (w #>> '{widget-data-validation,max}') IS DISTINCT FROM EXTRACT(YEAR FROM CURRENT_DATE)::integer::text
+  ) THEN
+    RAISE EXCEPTION 'Year of Acquisition widgets must allow 1900 through the current year';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.g2p_register_sections s,
+      jsonb_path_query(s.section_ui_schema,
+        'lax $.** ? (@."column-key" == "collected_date" || @."widget-id" == "collected_date")') w
+    WHERE (w #>> '{widget-data-format,dateConstraint}') IS DISTINCT FROM 'past-only'
+  ) THEN
+    RAISE EXCEPTION 'Livestock Count Date widgets must block future dates';
+  END IF;
+END $$;
+
+-- Every name widget carries the name rule (19_name_rules.sql): the letters
+-- pattern, the 100-character limit and its message (in plain words, 89_plain_pattern_messages.sql). The pattern is also run
+-- here, so a pattern the database cannot read, or one that lets digits in,
+-- fails the seed.
+DO $$
+DECLARE
+  found text;
+BEGIN
+  SELECT string_agg(DISTINCT s.section_id || '.' || COALESCE(w->>'column-key', w->>'widget-id'), ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema,
+      'lax $.** ? (@.widget != null && (@."widget-id" == "first_name" || @."widget-id" == "middle_name" || @."widget-id" == "last_name"
+        || @."widget-id" == "first_name_local" || @."widget-id" == "middle_name_local" || @."widget-id" == "last_name_local"
+        || @."column-key" == "first_name" || @."column-key" == "middle_name" || @."column-key" == "last_name"
+        || @."column-key" == "first_name_local" || @."column-key" == "middle_name_local" || @."column-key" == "last_name_local"))') w
+  WHERE (w #>> '{widget-data-validation,pattern}') IS NULL
+     OR (w #>> '{widget-data-validation,maxLength}') IS DISTINCT FROM '100'
+     OR (w #>> '{widget-data-validation,patternMessage}') IS DISTINCT FROM 'Use letters only; spaces, apostrophes and hyphens are allowed.'
+     OR NOT ('Abebe Kebede' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR NOT ('O''Neil' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR 'E2E Test' ~ (w #>> '{widget-data-validation,pattern}')
+     OR '  ' ~ (w #>> '{widget-data-validation,pattern}');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Name widgets must carry the name rule (19_name_rules.sql): %', found;
+  END IF;
+END $$;
+
+-- Personal information is one section: the Name section and the second
+-- language question are retired (12_form_sections.sql, 22_retired_rows.sql),
+-- and no widget id is used twice inside the merged section.
+DO $$
+DECLARE
+  found text;
+BEGIN
+  IF EXISTS (SELECT 1 FROM "public"."g2p_register_sections" WHERE "section_id" = 'farmer_name')
+     OR EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections" WHERE "section_id" = 'farmer_name')
+     OR EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" WHERE "section_id" = 'farmer_name') THEN
+    RAISE EXCEPTION 'The Name section is retired; it is part of farmer_personal_details';
+  END IF;
+
+  SELECT string_agg(widget_id, ', ') INTO found
+  FROM (
+    SELECT w->>'widget-id' AS widget_id
+    FROM "public"."g2p_register_sections" s,
+         jsonb_path_query(s.section_ui_schema, 'strict $.**') w
+    WHERE s.section_id = 'farmer_personal_details'
+      AND jsonb_typeof(w) = 'object' AND w ? 'widget' AND w ? 'widget-id'
+    GROUP BY w->>'widget-id' HAVING count(*) > 1
+  ) d;
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Personal information repeats a widget id: %', found;
+  END IF;
+
+  SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
+  FROM "public"."g2p_register_sections" s
+  WHERE s.section_id = ANY (pg_temp.oan_section_ids())
+    AND jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@."widget-id" == "local_language")');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'The second language question is retired; the farmer has one language: %', found;
+  END IF;
+END $$;
+
+-- Every label in Personal information is a key that has English text, and the
+-- Fayda ID label names both forms (the field takes a FAN or a FIN).
+DO $$
+DECLARE
+  found text;
+BEGIN
+  SELECT string_agg(DISTINCT w->>'widget-label', ', ') INTO found
+  FROM "public"."g2p_register_sections" s,
+       jsonb_path_query(s.section_ui_schema, 'strict $.**') w,
+       "public"."registry_languages" l
+  WHERE s.section_id = 'farmer_personal_details'
+    AND l."is_default"
+    AND jsonb_typeof(w) = 'object' AND w ? 'widget-label'
+    AND COALESCE(NULLIF(l."domain_translation"::jsonb ->> (w->>'widget-label'), ''),
+                 NULLIF(l."core_translation"::jsonb ->> (w->>'widget-label'), '')) IS NULL;
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Personal information labels with no English text: %', found;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM "public"."registry_languages" l
+             WHERE l."is_default" AND l."domain_translation"::jsonb ->> 'fayda_fin' IS DISTINCT FROM 'Fayda ID (FAN or FIN)') THEN
+    RAISE EXCEPTION 'The Fayda ID label must read "Fayda ID (FAN or FIN)"';
+  END IF;
+END $$;
+
+-- Format rules of the mandatory identifiers, written in the metadata once and
+-- read by the staff UI and the server alike. The patterns are run here, so one
+-- the database cannot read, or one that lets a wrong value in, fails the seed.
+DO $$
+DECLARE
+  found text;
+BEGIN
+  -- Fayda ID: a 12-digit FIN or a 16-digit FAN, digits only.
+  SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-id" == "foundational_id" && @.widget != null)') w
+  WHERE (w #>> '{widget-data-validation,pattern}') IS NULL
+     OR NOT ('123456789012' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR NOT ('1234567890123456' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR '12345678901' ~ (w #>> '{widget-data-validation,pattern}')
+     OR '1234567890123' ~ (w #>> '{widget-data-validation,pattern}')
+     OR '12345678901234567' ~ (w #>> '{widget-data-validation,pattern}')
+     OR '12345678901A' ~ (w #>> '{widget-data-validation,pattern}');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'The Fayda ID must take a 12-digit FIN or a 16-digit FAN only: %', found;
+  END IF;
+
+  -- Phone number: an Ethiopian mobile number (19_phone_rules.sql).
+  SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema,
+      'lax $.** ? (@."column-key" == "phone_number" && @.widget == "phone")') w
+  WHERE s.section_id = 'farmer_phones'
+    AND ((w #>> '{widget-data-validation,pattern}') IS NULL
+     OR (w #>> '{widget-data-validation,patternMessage}') IS DISTINCT FROM 'Enter a mobile number such as 0912345678 or +251912345678.'
+     OR NOT ('0912345678' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR NOT ('+251912345678' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR NOT ('912345678' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR NOT ('0712345678' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR '12345' ~ (w #>> '{widget-data-validation,pattern}')
+     OR 'abcdefghi' ~ (w #>> '{widget-data-validation,pattern}')
+     OR '0812345678' ~ (w #>> '{widget-data-validation,pattern}')
+     OR '09123456789' ~ (w #>> '{widget-data-validation,pattern}'));
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'The phone number must take an Ethiopian mobile number only (19_phone_rules.sql): %', found;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.g2p_register_sections s,
+      jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."column-key" == "phone_number")') w
+    WHERE s.section_id = 'farmer_phones') THEN
+    RAISE EXCEPTION 'The phone number column is missing from the farmer phone numbers section';
+  END IF;
+END $$;
+
+-- Required fields are enforced by the server from the metadata alone
+-- (register_domain/services/required_fields.py), reading each required widget
+-- at "<register id>.<field>" of its own section's register. A required widget
+-- of an intake form section that points anywhere else would be required in
+-- the browser and never on the server, so none may.
+DO $$
+DECLARE
+  found text;
+BEGIN
+  SELECT string_agg(DISTINCT s.section_id || '.' || COALESCE(w->>'widget-id', w->>'column-key'), ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema,
+      'lax $.** ? (@."widget-required" == true && @."widget-id" != null && @.widget != null)') w
+  WHERE s.section_id IN (SELECT section_id FROM public.g2p_intake_form_ui_tab_sections)
+    AND NOT s.is_list
+    AND w->>'widget' NOT IN ('table', 'dialog-table', 'register-lookup', 'parent-lookup', 'display', 'header-section')
+    AND split_part(COALESCE(w #>> '{widget-data-path,value}', w->>'widget-data-path'), '.', 1)
+        IS DISTINCT FROM s.section_register_id;
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Required widgets that the server cannot check (their path is not of the section''s register): %', found;
+  END IF;
+
+  -- The fields every farmer must have are required in the metadata.
+  SELECT string_agg(id, ', ') INTO found FROM (VALUES
+      ('farmer_personal_details', 'first_name'), ('farmer_personal_details', 'last_name'),
+      ('farmer_personal_details', 'gender'), ('farmer_personal_details', 'marital_status'),
+      ('farmer_personal_details', 'education_level'),
+      ('farmer_membership', 'is_primary_cooperative_member'), ('farmer_membership', 'is_cooperative_union_member'),
+      ('farmer_membership', 'is_farmer_cluster_member'),
+      ('farmer_socio_economic_health', 'disabled'), ('farmer_location', 'farmer_geo_hierarchy'),
+      ('farmer_documents', 'identity_document_type'), ('farmer_documents', 'identity_document_1')
+    ) r(section_id, widget_id) JOIN LATERAL (SELECT r.section_id || '.' || r.widget_id AS id) i ON true
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.g2p_register_sections s,
+      jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-required" == true)') w
+    WHERE s.section_id = r.section_id AND w->>'widget-id' = r.widget_id);
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Fields every farmer must have are not required in the section metadata: %', found;
+  END IF;
+END $$;
+
+-- Format messages are shown as stored (the widget library does not translate
+-- them), so none may be a translation key (89_plain_pattern_messages.sql).
+DO $$
+DECLARE
+  found text;
+BEGIN
+  SELECT string_agg(DISTINCT s.section_id || ': ' || (m #>> '{}'), '; ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema, 'lax $.**.patternMessage') m
+  WHERE (m #>> '{}') ~ '^[a-z0-9]+(_[a-z0-9]+)+$';
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Format messages must be plain text, not keys: %', found;
+  END IF;
+END $$;

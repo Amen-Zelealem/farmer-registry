@@ -40,8 +40,14 @@ export function FileCellWidget({ config, value, onChange, onBlur, isEnabled = tr
     const { t } = useWidgetContext();
     const input = useRef<HTMLInputElement>(null);
     const [error, setError] = useState<string | null>(null);
-    const accept = config['widget-data-options']?.accept as string | undefined;
-    const maxSize = Number(config['widget-data-options']?.maxSize ?? 0);
+    // A dialog table passes its columns to the widgets without
+    // "widget-data-options", so the limits are also read from "oan-file-options"
+    // (site-configuration/93_tables_as_dialogs.sql copies them there).
+    const options = config['widget-data-options'] ?? config['oan-file-options'];
+    const accept = options?.accept as string | undefined;
+    const maxSize = Number(options?.maxSize ?? 0);
+    // A table cell has its column header and no label; a dialog field has one.
+    const fieldLabel = typeof config['widget-label'] === 'string' ? config['widget-label'] : '';
     const enabled = isEnabled && config['widget-readonly'] !== true;
 
     const label = useCallback(
@@ -79,7 +85,7 @@ export function FileCellWidget({ config, value, onChange, onBlur, isEnabled = tr
         onBlur?.();
     };
 
-    return (
+    const cell = (
         <div className="oan-file-cell">
             <style>{`
                 .oan-file-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -130,6 +136,18 @@ export function FileCellWidget({ config, value, onChange, onBlur, isEnabled = tr
                     event.target.value = '';
                 }}
             />
+        </div>
+    );
+    if (!fieldLabel) return cell;
+    // In a dialog table: the label beside the cell, in the library's field layout.
+    const required = config['widget-required'] === true;
+    return (
+        <div className="flex">
+            <label className="owt-field-label">
+                <span>{t ? t(fieldLabel, { defaultValue: fieldLabel }) : fieldLabel}</span>
+                {required && <span style={{ color: 'var(--owt-color-error, #dc2626)' }}> *</span>}
+            </label>
+            {cell}
         </div>
     );
 }

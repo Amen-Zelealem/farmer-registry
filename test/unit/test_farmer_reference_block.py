@@ -8,6 +8,7 @@ import base64
 import hashlib
 import importlib.util
 import json
+from decimal import Decimal
 from pathlib import Path
 
 from jinja2 import ChainableUndefined, Environment, Undefined
@@ -196,6 +197,34 @@ def test_farmer_lands_in_reference_block():
     }]
     no_lands = _block(FARMER)
     assert no_lands["lands"] == []
+
+
+def _strict_env():
+    """The registry's JSON policy refuses Decimal, as json.dumps does."""
+    env = _env()
+    env.policies["json.dumps_kwargs"] = {"sort_keys": True}
+    return env
+
+
+def _strict_block(record):
+    template = _strict_env().from_string(
+        (TEMPLATES / "farmer_dci_search_response.j2").read_text(encoding="utf-8"))
+    return json.loads(template.render(expanded=record))["farmer_reference"]
+
+
+def test_decimal_measurements_render_as_json_numbers_keeping_null_and_zero():
+    # The database returns NUMERIC columns as Decimal (G2R-611: not JSON serializable).
+    farmer = {**FARMER, "latitude": Decimal("9.1000000"), "longitude": Decimal("0"), "altitude": None,
+              "land": [
+                  {"land_size": Decimal("2.50"), "area_in_hectare": Decimal("0.000000"), "unit": "HECTARE"},
+                  {"land_size": None, "area_in_hectare": None, "unit": None}]}
+    block = _strict_block(farmer)
+    assert block["latitude"] == 9.1 and block["longitude"] == 0 and block["altitude"] is None
+    assert block["lands"][0]["land_size"] == 2.5 and block["lands"][0]["area_in_hectare"] == 0
+    assert block["lands"][0]["area_in_hectare"] is not None
+    assert block["lands"][1]["land_size"] is None and block["lands"][1]["area_in_hectare"] is None
+    # JSON numbers, not strings
+    assert not isinstance(block["latitude"], str) and not isinstance(block["lands"][0]["land_size"], str)
 
 
 def test_scope_releases_every_field_the_block_reads():

@@ -86,7 +86,8 @@ def initialize(host):
         resolved[name] = {"module": method.__module__, "qualname": method.__qualname__,
             "sha256": hashlib.sha256(source.encode()).hexdigest(), "source": source}
     print(json.dumps({"resolved_worker_save_callables": resolved}), flush=True)
-    package_names = ("openg2p-registry-core", "openg2p-registry-celery-worker", "openg2p-registry-farmer-extension")
+    package_names = ("openg2p-registry-core", "openg2p-registry-celery-worker",
+                     "openg2p-registry-farmer-extension")
     packages = {name: importlib.metadata.version(name) for name in package_names}
     contract = json.loads((ROOT / "ci/validation/native-release-contract.json").read_text(encoding="utf-8"))
     assert packages == contract["observedInstalledPackages"], "Installed native package contract changed without review"
@@ -260,7 +261,7 @@ def permitted_ci(platform, environment):
     """Keep local Docker off; allow the existing hosted CI and Jenkins route."""
     github = environment.get("GITHUB_ACTIONS") == "true"
     jenkins = (bool(environment.get("JENKINS_URL"))
-               and environment.get("JOB_NAME") == "Gen2-Package/farmer-registry/develop"
+               and environment.get("JOB_NAME") == "OAN Registries/farmer-registry/develop"
                and environment.get("BRANCH_NAME") == "develop"
                and str(environment.get("BUILD_NUMBER", "")).isdigit()
                and not environment.get("CHANGE_ID"))

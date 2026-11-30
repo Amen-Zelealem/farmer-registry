@@ -31,7 +31,7 @@ class PromotionTests(unittest.TestCase):
         self.assertFalse(promotion(dict(self.pr, state='closed'), self.repo))
         self.assertFalse(promotion(dict(self.pr, head={'ref': 'develop', 'repo': None}), self.repo))
 
-    def run_bot(self, develop, staging, expected='', live_pr=None):
+    def run_bot(self, develop, staging, expected='', live_pr=None, dispatches=None):
         import base64
         from unittest.mock import patch
         calls = []
@@ -43,9 +43,15 @@ class PromotionTests(unittest.TestCase):
             if endpoint.endswith('/pulls/42'):
                 return pr
             if endpoint.endswith('/git/ref/heads/develop'):
-                return {'object': {'sha': self.head}}
+                return {'object': {'sha': new_sha if new_sha in source else self.head}}
             if endpoint.endswith('/git/ref/heads/staging'):
                 return {'object': {'sha': self.base}}
+            if endpoint.endswith('/dispatches'):
+                self.assertEqual(payload, {'ref': 'develop'})
+                self.assertIn(new_sha, source)
+                if dispatches is not None:
+                    dispatches.append(endpoint.rsplit('/', 2)[1])
+                return None
             if endpoint == 'graphql':
                 update = payload['variables']['input']
                 self.assertEqual(update['expectedHeadOid'], self.head)
@@ -57,7 +63,7 @@ class PromotionTests(unittest.TestCase):
                 return {'data': {'createCommitOnBranch': {'commit': {'oid': new_sha}}}}
             return {'content': base64.b64encode(source[endpoint.split('ref=')[1]]).decode()}
 
-        env = dict(GITHUB_REPOSITORY=self.repo, PROMOTION_PR='42', RELEASE_BOT_TOKEN='test',
+        env = dict(GITHUB_REPOSITORY=self.repo, PROMOTION_PR='42', GH_TOKEN='test',
                    EXPECTED_VERSION=expected, OPENED_BASE_SHA='' if expected else self.base)
         with patch.dict('os.environ', env, clear=True), patch('release_bump.gh', side_effect=api):
             main()
@@ -79,3 +85,16 @@ class PromotionTests(unittest.TestCase):
         v = b'version: 1.0.1\n'
         self.assertEqual(self.run_bot(v, v, live_pr=dict(self.pr, state='closed')), [])
         self.assertEqual(self.run_bot(v, v, live_pr=dict(self.pr, base=dict(self.pr['base'], sha='d' * 40))), [])
+
+    def test_builtin_token_dispatches_both_workflows_after_bump(self):
+        dispatches = []
+        v = b'version: 1.0.1\n'
+        self.assertEqual(self.run_bot(v, v, dispatches=dispatches),
+                         [b'version: 1.0.2\n'])
+        self.assertCountEqual(dispatches, ['checks.yml', 'build.yml'])
+
+    def test_noop_does_not_dispatch_checks(self):
+        dispatches = []
+        self.assertEqual(self.run_bot(b'version: 1.0.2\n', b'version: 1.0.1\n',
+                                      dispatches=dispatches), [])
+        self.assertEqual(dispatches, [])

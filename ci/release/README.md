@@ -10,10 +10,15 @@ from the exact tree the PR will merge. Then merge the promotion PR. Staging
 inherits `init.yaml` and deploys `<version>-staging.<build>` using the existing
 Jenkins promotion. The bot does not merge PRs or write to `staging`.
 
-Set `FARMER_RELEASE_BOT_TOKEN` to a dedicated machine user's fine-grained
-GitHub token restricted to this repository, with Contents: read/write and
-permission to push to `develop`. The repository `GITHUB_TOKEN` is read-only
-here and its pushes would not trigger normal develop checks.
+The workflow uses the built-in `GITHUB_TOKEN` for the version commit. That
+commit does not trigger push workflows, so the bot explicitly dispatches
+`checks.yml` and `build.yml` on `develop`. The Jenkins develop gate requires all
+eight expected jobs to succeed on its exact source commit, even if one workflow
+starts before the other. No repository secret is required.
+
+If a dispatch fails after the commit was created, do not bump again. With the
+bump still at the tip of `develop`, manually dispatch the missing workflow on
+`develop`. Confirm both workflow runs show the bump SHA before retrying Jenkins.
 
 For the first or an already-open promotion, dispatch **Prepare staging release
 version** on `develop` with the PR number and exact current develop version

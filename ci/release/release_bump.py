@@ -34,9 +34,10 @@ def promotion(pr, repo):
 
 
 def gh(*args, payload=None):
-    return json.loads(subprocess.run(['gh', 'api', *args], check=True, text=True,
-                                     input=None if payload is None else json.dumps(payload),
-                                     stdout=subprocess.PIPE).stdout)
+    output = subprocess.run(['gh', 'api', *args], check=True, text=True,
+                            input=None if payload is None else json.dumps(payload),
+                            stdout=subprocess.PIPE).stdout
+    return json.loads(output) if output.strip() else None
 
 
 def main():
@@ -79,14 +80,11 @@ def main():
     if updated is None:
         print('Develop has a different release version; no bump needed.')
         return
-    if not os.environ.get('RELEASE_BOT_TOKEN'):
-        raise RuntimeError('Configure FARMER_RELEASE_BOT_TOKEN to prepare the promotion')
     if ref('staging') != staging or not promotion(gh(f'{prefix}/pulls/{number}'), repo):
         raise RuntimeError('Promotion changed before the version bump')
     target = version_line(updated).group(1).decode()
     query = ('mutation($input: CreateCommitOnBranchInput!) {'
              ' createCommitOnBranch(input: $input) { commit { oid } } }')
-    os.environ['GH_TOKEN'] = os.environ['RELEASE_BOT_TOKEN']
     response = gh('graphql', '--input', '-', payload={'query': query, 'variables': {'input': {
         'branch': {'repositoryNameWithOwner': repo, 'branchName': 'develop'},
         'expectedHeadOid': head,
@@ -96,7 +94,14 @@ def main():
     commit = response['data']['createCommitOnBranch']['commit']['oid']
     if read_version(commit) != updated:
         raise RuntimeError('Could not verify the published version bump')
-    print(f'Updated develop to {target} in {commit}.')
+    print(f'Updated develop to {target} in {commit}.', flush=True)
+    for workflow in ('checks.yml', 'build.yml'):
+        if ref('develop') != commit:
+            raise RuntimeError(f'Develop moved before dispatching {workflow} for {commit}')
+        gh(f'{prefix}/actions/workflows/{workflow}/dispatches', '--method', 'POST',
+           '--input', '-', payload={'ref': 'develop'})
+    if ref('develop') != commit:
+        raise RuntimeError(f'Develop moved while dispatching validation for {commit}')
 
 
 if __name__ == '__main__':

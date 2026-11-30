@@ -351,19 +351,14 @@ BEGIN
              WHERE jsonb_path_exists(section_ui_schema, 'lax $.** ? (@.widget == "oan-identity-verification")')) THEN
     RAISE EXCEPTION 'The retired OAN verification popup widget is still configured';
   END IF;
-  IF NOT EXISTS (
+  IF EXISTS (
     SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t
     JOIN "public"."g2p_register_sections" s ON s.section_id = t.section_id
-    WHERE t.tab_id = 'farmer_farmer_tab' AND t.section_id = 'farmer_identity_verification'
-      AND jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@.widget == "id-authentication")')
+    WHERE t.tab_id = 'farmer_farmer_tab'
+      AND (t.section_id = 'farmer_identity_verification'
+           OR jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@.widget == "id-authentication")'))
   ) THEN
-    RAISE EXCEPTION 'The id-authentication section is not on the farmer record tab';
-  END IF;
-  IF (SELECT count(*) FROM "public"."g2p_register_ui_tab_sections" t
-      JOIN "public"."g2p_register_sections" s ON s.section_id = t.section_id
-      WHERE t.register_id = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd'
-        AND jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@.widget == "id-authentication")')) <> 1 THEN
-    RAISE EXCEPTION 'The farmer record must have exactly one id-authentication section';
+    RAISE EXCEPTION 'Fayda verification must be hidden on the farmer record until integration';
   END IF;
   -- Every dropdown's options come from Master Data (widget-data-source type
   -- "api", service "attributes"); a yes/no is a boolean, not a list. The one

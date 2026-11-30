@@ -43,9 +43,8 @@ ON CONFLICT ("tab_section_id") DO UPDATE SET
   "register_id" = EXCLUDED."register_id", "tab_id" = EXCLUDED."tab_id",
   "section_id" = EXCLUDED."section_id", "section_order" = EXCLUDED."section_order";
 
--- Split Personal Information into identity and personal information, with the
--- Fayda verification of the record (18_identity_verification.sql) right after
--- the identity. The earlier farmer_name section is merged into personal
+-- Split Personal Information into identity and personal information.
+-- The earlier farmer_name section is merged into personal
 -- information (21_renamed_section_data.sql, 22_retired_rows.sql). The UI section-id is rewritten in 12_form_sections.sql because
 -- MultiSectionAccordionForms matches saves by UI section-id; copied upstream
 -- ids would collide.
@@ -53,7 +52,6 @@ INSERT INTO "public"."g2p_register_ui_tab_sections" ("tab_section_id", "register
 SELECT v.tab_section_id, t.register_id, t.tab_id, v.section_id, t.section_order + v.order_offset
 FROM "public"."g2p_register_ui_tab_sections" t
 JOIN (VALUES
-  ('farmer_farmer_tab__farmer_identity_verification', 'farmer_identity_verification', 1),
   ('farmer_farmer_tab__farmer_personal_details', 'farmer_personal_details', 2)
 ) v(tab_section_id, section_id, order_offset) ON true
 JOIN "public"."g2p_register_sections" s ON s.section_id = v.section_id
@@ -149,15 +147,12 @@ WHERE u."tab_section_id" = r.upstream_tab_section_id
   AND EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections" o
               WHERE o."tab_section_id" = r.tab_section_id);
 
--- One id-authentication section on the farmer's record: OAN's Fayda
--- verification near the top, after the identity. Upstream's ID Authentication
--- section further down calls register/authenticate-registrant, which the
--- platform does not serve (it serves registry/authenticate_registrant), so it
--- is detached once OAN's is attached.
+-- Keep both verification cards off the Farmer tab until FAYDA integration.
+-- Remove the placements on upgrades too; retain section definitions and data.
 DELETE FROM "public"."g2p_register_ui_tab_sections"
-WHERE "tab_section_id" = 'f81b17d9-35af-4d72-8ca7-3f9be1ca7c5b'  -- farmer tab: ID authentication
-  AND EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections"
-              WHERE "tab_section_id" = 'farmer_farmer_tab__farmer_identity_verification');
+WHERE "tab_id" = 'farmer_farmer_tab'
+  AND ("tab_section_id" = 'f81b17d9-35af-4d72-8ca7-3f9be1ca7c5b'
+       OR "section_id" = 'farmer_identity_verification');
 
 DELETE FROM "public"."g2p_intake_form_ui_tab_sections" u
 USING (VALUES

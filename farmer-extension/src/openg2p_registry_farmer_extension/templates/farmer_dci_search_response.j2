@@ -389,6 +389,15 @@
     approval of the farmer or of one of its phone numbers, so a phone-only
     change is a newer version too. -#}
 ,
+{#- SQL NUMERIC values arrive as Decimal; render finite numbers without rounding. -#}
+{%- macro measurement_json(value) -%}
+{%- if value is number and value is not boolean -%}
+{%- set literal = value | string | lower -%}
+{{- literal if "nan" not in literal and "inf" not in literal else "null" -}}
+{%- else -%}
+{{- value | tojson -}}
+{%- endif -%}
+{%- endmacro -%}
 {%- set source = farmer -%}
 {%- set hierarchy = (source.get('geo_code_hierarchy_json') or {}).get('hierarchy') or [] -%}
 {%- set geo = namespace(region_id=none, zone_id=none, woreda_id=none, kebele_id=none,
@@ -466,9 +475,9 @@
   "postal_code": {{ source.get('postal_code') | tojson }},
   "country_code": {{ source.get('country_code') | tojson }},
   "plus_code": {{ source.get('plus_code') | tojson }},
-  "latitude": {{ source.get('latitude') | tojson }},
-  "longitude": {{ source.get('longitude') | tojson }},
-  "altitude": {{ source.get('altitude') | tojson }},
+  "latitude": {{ measurement_json(source.get('latitude')) }},
+  "longitude": {{ measurement_json(source.get('longitude')) }},
+  "altitude": {{ measurement_json(source.get('altitude')) }},
   "geo_lowest_level_value_id": {{ source.get('geo_lowest_level_value_id') | tojson }},
   "geo_code_hierarchy_json": {{ source.get('geo_code_hierarchy_json') | tojson }},
   "region_id": {{ geo.region_id | tojson }}, "region_name": {{ geo.region_name | tojson }},
@@ -482,9 +491,9 @@
       "land_id": {{ land.get('land_id') | tojson }},
       "land_kebele": {{ land.get('land_kebele') | tojson }},
       "ownership_type": {{ land.get('land_ownership_type') | tojson }},
-      "land_size": {{ land.get('land_size') | tojson }},
+      "land_size": {{ measurement_json(land.get('land_size')) }},
       "unit": {{ land.get('unit') | tojson }},
-      "area_in_hectare": {{ land.get('area_in_hectare') | tojson }},
+      "area_in_hectare": {{ measurement_json(land.get('area_in_hectare')) }},
       "soil_fertility": {{ land.get('soil_fertility') | tojson }},
       "current_land_use": {{ land.get('current_land_use') | tojson }},
       "farming_type": {{ land.get('farming_type') | tojson }}

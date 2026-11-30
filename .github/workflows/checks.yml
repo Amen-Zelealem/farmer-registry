@@ -18,6 +18,8 @@ jobs:
         run: |
           python -m ruff check --select E9,F63,F7,F82 farmer-extension/src farmer-extension/tests
           bash ci/validation/validate.sh
+      - name: Release version tests
+        run: python -m unittest discover -s ci/release -v
       - name: The staff UI's platform commit is the one of the Dockerfiles' platform version
         run: |
           python3 ci/build/check_rp_commit.py "$(python3 ci/deploy/image_names.py platform)" \

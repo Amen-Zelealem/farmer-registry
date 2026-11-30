@@ -1,4 +1,4 @@
-"""Advance develop once after a merged staging promotion."""
+"""Prepare the release version for a develop-to-staging promotion."""
 
 import base64
 import json
@@ -27,8 +27,8 @@ def bump(staging, develop):
     return develop[:start] + f'{major}.{minor}.{patch + 1}'.encode() + develop[end:]
 
 
-def promotion(pr, repo, sha):
-    return (bool(pr.get('merged_at')) and pr.get('merge_commit_sha') == sha
+def promotion(pr, repo):
+    return (pr.get('state') == 'open'
             and all(pr[side]['ref'] == ref and (pr[side].get('repo') or {}).get('full_name') == repo
                     for side, ref in (('head', 'develop'), ('base', 'staging'))))
 
@@ -41,26 +41,48 @@ def gh(*args, payload=None):
 
 def main():
     repo = os.environ['GITHUB_REPOSITORY']
-    sha = os.environ['PROMOTED_SHA']
-    if not re.fullmatch(r'[0-9a-f]{40}', sha):
-        raise ValueError('Invalid staging commit SHA')
+    number = os.environ['PROMOTION_PR']
+    if not re.fullmatch(r'[1-9][0-9]*', number):
+        raise ValueError('Invalid promotion PR number')
     prefix = f'repos/{repo}'
-    pulls = gh(f'{prefix}/commits/{sha}/pulls?per_page=100', '--paginate', '--slurp')
-    if not any(promotion(pr, repo, sha) for page in pulls for pr in page):
-        print('Not a merged develop-to-staging promotion.')
+    pr = gh(f'{prefix}/pulls/{number}')
+    if not promotion(pr, repo):
+        print('Not an open develop-to-staging promotion.')
+        return
+
+    def ref(branch):
+        return gh(f'{prefix}/git/ref/heads/{branch}')['object']['sha']
+
+    def read_version(sha):
+        return base64.b64decode(gh(f'{prefix}/contents/init.yaml?ref={sha}')['content'])
+
+    staging = ref('staging')
+    head = ref('develop')
+    opened_base = os.environ.get('OPENED_BASE_SHA')
+    if (pr['head']['sha'] != head or pr['base']['sha'] != staging
+            or (opened_base and opened_base != staging)):
+        print('Promotion branches moved; reopen the PR or dispatch against the current version.')
+        return
+
+    staged = read_version(staging)
+    current = read_version(head)
+    expected = os.environ.get('EXPECTED_VERSION')
+    if expected:
+        expected = f'version: {expected}'.encode()
+        if not VERSION.fullmatch(expected):
+            raise ValueError('Expected version must be N.N.N')
+        staged_version = tuple(map(int, version_line(staged).group(1).split(b'.')))
+        expected_version = tuple(map(int, version_line(expected).group(1).split(b'.')))
+        if expected_version < staged_version:
+            raise ValueError('Expected version is older than staging')
+    updated = bump(expected or staged, current)
+    if updated is None:
+        print('Develop has a different release version; no bump needed.')
         return
     if not os.environ.get('RELEASE_BOT_TOKEN'):
-        print('::warning::Configure FARMER_RELEASE_BOT_TOKEN to enable the develop bump.')
-        return
-    head = gh(f'{prefix}/git/ref/heads/develop')['object']['sha']
-
-    def read_version(ref):
-        return base64.b64decode(gh(f'{prefix}/contents/init.yaml?ref={ref}')['content'])
-
-    updated = bump(read_version(sha), read_version(head))
-    if updated is None:
-        print('Develop already has a different release version; no bump needed.')
-        return
+        raise RuntimeError('Configure FARMER_RELEASE_BOT_TOKEN to prepare the promotion')
+    if ref('staging') != staging or not promotion(gh(f'{prefix}/pulls/{number}'), repo):
+        raise RuntimeError('Promotion changed before the version bump')
     target = version_line(updated).group(1).decode()
     query = ('mutation($input: CreateCommitOnBranchInput!) {'
              ' createCommitOnBranch(input: $input) { commit { oid } } }')
@@ -68,7 +90,7 @@ def main():
     response = gh('graphql', '--input', '-', payload={'query': query, 'variables': {'input': {
         'branch': {'repositoryNameWithOwner': repo, 'branchName': 'develop'},
         'expectedHeadOid': head,
-        'message': {'headline': f'chore: bump release version to {target}', 'body': f'After staging promotion {sha}.'},
+        'message': {'headline': f'chore: bump release version to {target}', 'body': f'Prepare staging promotion #{number}.'},
         'fileChanges': {'additions': [{'path': 'init.yaml', 'contents': base64.b64encode(updated).decode()}]},
     }}})
     commit = response['data']['createCommitOnBranch']['commit']['oid']

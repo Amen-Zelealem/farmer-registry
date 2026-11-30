@@ -1,28 +1,41 @@
-name: Advance develop release version
+name: Prepare staging release version
 on:
-  workflow_run:
-    workflows: [Checks]
+  pull_request_target:
     branches: [staging]
-    types: [completed]
+    types: [opened, reopened]
+  workflow_dispatch:
+    inputs:
+      promotion_pr:
+        description: Open develop-to-staging PR number
+        required: true
+        type: string
+      expected_version:
+        description: Current develop version to increment (N.N.N)
+        required: true
+        type: string
 permissions:
   contents: read
   pull-requests: read
 jobs:
-  advance:
+  prepare:
     if: >-
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop') ||
+      (github.event_name == 'pull_request_target' &&
+       github.event.pull_request.head.ref == 'develop' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
+          # Never run a PR checkout with the release credential.
+          ref: refs/heads/develop
           persist-credentials: false
-      - name: Advance the develop patch version
-        continue-on-error: true # A bookkeeping failure must not gate deployment.
+      - name: Prepare the develop patch version
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_BOT_TOKEN: ${{ secrets.FARMER_RELEASE_BOT_TOKEN }}
-          PROMOTED_SHA: ${{ github.event.workflow_run.head_sha }}
+          PROMOTION_PR: ${{ github.event.pull_request.number || inputs.promotion_pr }}
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
+          OPENED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 ci/release/release_bump.py

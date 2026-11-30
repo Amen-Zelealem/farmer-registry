@@ -178,3 +178,66 @@ def test_a_second_submit_is_refused_while_waiting_for_approval():
 def test_a_second_submit_after_the_decision_says_the_decision():
     assert hi.already_submitted(_form("FINAL", "REJECTED")) == (
         "This form was already submitted on 17 Nov 2026 and was rejected.")
+
+
+# The head among a new household's members against the farmer's Household Head
+# answer (member_head_problems). The farmer's own member row is the one with
+# the farmer's first name, last name and birth date.
+ABEBE = {"first_name": "Abebe", "middle_name": "Kebede", "last_name": "Tadesse", "birth_date": "1980-03-15",
+         "is_household_head": True, "link_internal_record_id": None}
+ABEBE_ROW = {"first_name": " abebe ", "last_name": "TADESSE", "birth_date": "1980-03-15", "gender": "MALE"}
+SPOUSE_ROW = {"first_name": "Almaz", "last_name": "Tadesse", "birth_date": "1984-07-02", "gender": "FEMALE",
+              "relationship_to_the_head": "SPOUSE"}
+
+
+def test_farmer_head_marked_on_their_own_row_is_accepted():
+    members = [{**ABEBE_ROW, "is_head": True}, {**SPOUSE_ROW, "is_head": False}]
+    assert hi.member_head_problems([dict(ABEBE)], members) == []
+    hi.check_farmer_household([dict(ABEBE)], dict(HOUSEHOLD), members)
+
+
+def test_farmer_head_with_another_member_marked_as_head_names_the_farmer():
+    members = [{**ABEBE_ROW, "is_head": False, "relationship_to_the_head": "SELF"}, {**SPOUSE_ROW, "is_head": True}]
+    [problem] = hi.member_head_problems([dict(ABEBE)], members)
+    assert problem.startswith("Household members: Almaz Tadesse is marked as the head")
+    assert "the head of the household is Abebe Kebede Tadesse" in problem
+    assert "Mark only Abebe Kebede Tadesse as the head" in problem
+    # Named before the roster rules would say anything else.
+    assert _refused([dict(ABEBE)], dict(HOUSEHOLD), members) == problem
+
+
+def test_farmer_head_with_two_heads_reports_the_other_one():
+    members = [{**ABEBE_ROW, "is_head": True}, {**SPOUSE_ROW, "is_head": True}]
+    [problem] = hi.member_head_problems([dict(ABEBE)], members)
+    assert "Almaz Tadesse is marked as the head" in problem
+
+
+def test_farmer_not_head_marked_on_their_own_row_is_refused():
+    farmer = {**ABEBE, "is_household_head": False}
+    members = [{**ABEBE_ROW, "is_head": True}, {**SPOUSE_ROW, "is_head": False}]
+    [problem] = hi.member_head_problems([farmer], members)
+    assert problem.startswith("Household members: Abebe Kebede Tadesse is marked as the head")
+    assert "answered No to Household Head" in problem
+    assert _refused([farmer], dict(HOUSEHOLD), members) == problem
+
+
+def test_farmer_not_head_with_another_member_as_head_is_accepted():
+    farmer = {**ABEBE, "is_household_head": False}
+    members = [{**ABEBE_ROW, "is_head": False, "relationship_to_the_head": "SPOUSE"}, {**SPOUSE_ROW, "is_head": True}]
+    assert hi.member_head_problems([farmer], members) == []
+
+
+def test_a_deleted_member_row_is_not_compared():
+    members = [{**ABEBE_ROW, "is_head": True}, {**SPOUSE_ROW, "is_head": True, "record_status": "DELETED"}]
+    assert hi.member_head_problems([dict(ABEBE)], members) == []
+
+
+def test_a_farmer_without_name_or_birth_date_is_not_compared():
+    farmer = {**ABEBE, "birth_date": None}
+    assert hi.member_head_problems([farmer], [{**SPOUSE_ROW, "is_head": True}]) == []
+
+
+def test_the_head_messages_can_be_translated():
+    members = [{**SPOUSE_ROW, "is_head": True}]
+    [problem] = hi.member_head_problems([dict(ABEBE)], members, {"member_head_not_farmer": "{member} / {farmer}"})
+    assert problem == "Almaz Tadesse / Abebe Kebede Tadesse"

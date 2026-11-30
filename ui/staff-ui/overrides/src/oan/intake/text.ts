@@ -16,6 +16,11 @@ const ENGLISH: Record<string, string> = {
     oan_roster_no_head: 'Household members: no member is marked as the head. Tick Head of household for the head.',
     oan_roster_two_heads:
         'Household members: more than one member is marked as the head. Tick Head of household for one member only.',
+    oan_roster_head_not_farmer:
+        'Household members: {member} is marked as the head, but the farmer answered Yes to Household Head, so the head of the household is {farmer}. Mark only {farmer} as the head.',
+    oan_roster_head_farmer_said_no:
+        'Household members: {farmer} is marked as the head, but the farmer answered No to Household Head. Mark the actual head of the household, or answer Yes to Household Head.',
+    oan_roster_another_member: 'another member',
     oan_roster_relationship:
         'Relationship to the head: missing for a member who is not the head. Pick it for every other member.',
     oan_roster_genders:

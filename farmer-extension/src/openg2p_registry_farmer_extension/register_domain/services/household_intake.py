@@ -45,6 +45,14 @@ MESSAGES = {
         "Household: none is given. Pick the farmer's household in the household lookup, or enter a new "
         "household in the household information and members."
     ),
+    "member_head_not_farmer": (
+        "Household members: {member} is marked as the head, but the farmer answered Yes to Household Head, "
+        "so the head of the household is {farmer}. Mark only {farmer} as the head"
+    ),
+    "member_head_farmer_said_no": (
+        "Household members: {farmer} is marked as the head, but the farmer answered No to Household Head. "
+        "Mark the actual head of the household, or answer Yes to Household Head"
+    ),
 }
 
 
@@ -147,6 +155,42 @@ async def registered_household_head_problems(session, farmer, household_id, name
     return household_head_problems(name, household, [o or "another farmer" for o in others])
 
 
+_PERSON_FIELDS = ("first_name", "middle_name", "last_name", "birth_date", "is_head", "record_status")
+
+
+def member_head_problems(farmers: list, members: list, messages: dict | None = None) -> list[str]:
+    """The head marked in a new household's members agrees with the farmer's
+    Household Head answer.
+
+    The farmer is listed among the members too, and a member row is the farmer
+    when its first name, last name and birth date equal the farmer's (the key
+    household_roster_head uses to count the head once). Answered Yes: no other
+    member may be marked as the head. Answered No: the farmer's own row may not
+    be. A farmer without all three of those values is not compared.
+    """
+    from openg2p_registry_farmer_extension.household_roster_head import person_key
+
+    messages = messages or {}
+    farmer = farmers[0] if farmers else None
+    farmer_key = person_key({k: _get(farmer, k) for k in _PERSON_FIELDS}) if farmer is not None else None
+    if farmer_key is None:
+        return []
+    name = farmer_name(farmer)
+    is_farmer_head = as_bool(_get(farmer, "is_household_head"))
+    problems = []
+    for member in members:
+        row = {k: _get(member, k) for k in _PERSON_FIELDS}
+        if str(row.get("record_status") or "ACTIVE").upper() != "ACTIVE" or not as_bool(row.get("is_head")):
+            continue
+        is_farmer = person_key(row) == farmer_key
+        if is_farmer_head and not is_farmer:
+            problems.append(_say(messages, "member_head_not_farmer")
+                            .replace("{member}", farmer_name(row) or "another member").replace("{farmer}", name))
+        elif not is_farmer_head and is_farmer:
+            problems.append(_say(messages, "member_head_farmer_said_no").replace("{farmer}", name))
+    return problems
+
+
 def check_farmer_household(farmers: list, household, members: list, messages: dict | None = None) -> None:
     """Exactly one household for the farmer; a new one with a valid roster.
 
@@ -169,6 +213,11 @@ def check_farmer_household(farmers: list, household, members: list, messages: di
         return
     if picked:
         validation_error(_say(messages, "household_both"))
+    # Before the roster rules, so a member wrongly marked as the head is named
+    # rather than reported as "more than one head".
+    head_problems = member_head_problems(farmers, members, messages)
+    if head_problems:
+        validation_error("; ".join(head_problems))
     validate_household_roster(household, members)
 
 

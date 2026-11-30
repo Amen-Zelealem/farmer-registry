@@ -145,6 +145,15 @@
 {%- set first_score = selected_score.record or (score_records[0] if score_records else {}) -%}
 {%- set land_list = farmer.get('land') or [] -%}
 {%- set machinery_list = farmer.get('machinery') or [] -%}
+{#- Contact and location: the primary farmer_phone child row (phone_e164 first), else the flat
+    primary_phone_number / phone_numbers columns; email / emails; and the flat address,
+    administrative-name and coordinate columns. The bare phone_number / mobile_number names are
+    not columns. -#}
+{%- set phone_rows = farmer.get('farmer_phone') if farmer.get('farmer_phone') is sequence and farmer.get('farmer_phone') is not string else [] -%}
+{%- set phone_entries = farmer.get('phone_numbers') if farmer.get('phone_numbers') is sequence and farmer.get('phone_numbers') is not string else [] -%}
+{%- set contact_phone = (phone_rows | selectattr('is_primary') | map(attribute='phone_e164') | select | first) or (phone_rows | selectattr('is_primary') | map(attribute='phone_number') | select | first) or (phone_rows | map(attribute='phone_e164') | select | first) or (phone_rows | map(attribute='phone_number') | select | first) or farmer.get('primary_phone_number') or (phone_entries | selectattr('is_primary') | map(attribute='number') | select | first) or (phone_entries | map(attribute='number') | select | first) or farmer.get('phone_number') or farmer.get('mobile_number') or '' -%}
+{%- set email_entries = farmer.get('emails') if farmer.get('emails') is sequence and farmer.get('emails') is not string else [] -%}
+{%- set farmer_email = farmer.get('email') or (email_entries | selectattr('is_primary') | map(attribute='address') | select | first) or (email_entries | map(attribute='address') | select | first) or '' -%}
 {
   "farmer_personal_details": {
     "member_identifier": [
@@ -173,10 +182,23 @@
       "sex": {{ sex(farmer.get('gender')) | tojson }},
       "birth_date": {{ (farmer.get('birth_date') or '') | tojson }},
       "phone_number": [
-        {%- if farmer.get('phone_number') or farmer.get('mobile_number') or farmer.get('has_personal_phone') -%}
-        {{ (farmer.get('phone_number') or farmer.get('mobile_number') or '') | tojson }}
+        {%- if contact_phone -%}
+        {{ contact_phone | tojson }}
         {%- endif -%}
       ],
+      "email": [
+        {%- if farmer_email -%}
+        {{ farmer_email | tojson }}
+        {%- endif -%}
+      ],
+      "place": {
+        "name": {{ (farmer.get('address_line_2') or farmer.get('address_line_1') or ([farmer.get('kebele_name'), farmer.get('woreda_name'), farmer.get('zone_name'), farmer.get('region_name')] | select | join(', ')) or '') | tojson }},
+        "geo": {
+          "@type": "spdci:GeoLocation",
+          "latitude": {{ farmer.get('latitude') or 0 }},
+          "longitude": {{ farmer.get('longitude') or 0 }}
+        }
+      },
       "registration_date": {{ (farmer.get('registration_date') or farmer.get('created_at') or '') | tojson }},
       "last_updated": {{ (farmer.get('last_approved_at') or '') | tojson }}
     },

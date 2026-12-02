@@ -79,10 +79,26 @@ def probe(host, mode):
                 ('Land','00000000-0000-4000-8000-000000000002',farmer['internal_record_id'],
                  {'land_size':1.5,'unit':'HECTARE','land_ownership_type':'OWNER'}),
                 ('Crop','00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000002',
-                 {'commodity':'CROP_MAIZE'})):
+                 {'commodity':'CROP_MAIZE'}),
+                # Second parcel, and rows saved the old way (linked to a land) next to rows linked to the
+                # farmer. The metadata passes below run 25_child_rows_to_farmer.sql over them.
+                ('Land','00000000-0000-4000-8000-000000000004',farmer['internal_record_id'],
+                 {'land_size':2.0,'unit':'HECTARE','land_ownership_type':'OWNER'}),
+                ('Crop','00000000-0000-4000-8000-000000000005','00000000-0000-4000-8000-000000000004',
+                 {'commodity':'CROP_SORGHUM'}),
+                ('Livestock','00000000-0000-4000-8000-000000000006','00000000-0000-4000-8000-000000000002',
+                 {'livestock_type':'LSTK_CATTLE','head_count':2}),
+                ('Crop','00000000-0000-4000-8000-000000000007',farmer['internal_record_id'],
+                 {'commodity':'CROP_BREAD_WHEAT'}),
+                ('Crop','00000000-0000-4000-8000-000000000008',farmer['internal_record_id'],
+                 {'commodity':'CROP_MAIZE'}),
+                ('Livestock','00000000-0000-4000-8000-000000000009',farmer['internal_record_id'],
+                 {'livestock_type':'LSTK_GOAT','head_count':3})):
                 table = getattr(models,'G2PRegister'+suffix).__table__
                 values = {k:v for k,v in farmer.items() if k in table.c}
                 values.update(internal_record_id=key,link_internal_record_id=parent,**extra)
+                if 'functional_record_id' in table.c:
+                    values['functional_record_id'] = 'FIX-' + key[-4:]
                 connection.execute(table.insert().values(**values))
         print(json.dumps({'native_ddl':'PASS','tables':len(BaseORMModel.metadata.tables)}))
     else:
@@ -207,14 +223,97 @@ def run():
             snapshots.append(native('snapshot').decode().splitlines()[-1])
         assert snapshots[0] == snapshots[1], 'Repeated metadata differs'
         reporting = (ROOT/'docker/db-seed/reporting_views.sql').read_bytes()
+        def sql(data):
+            command('docker','exec','-i',database,'psql','-X','-U','postgres','-d','metadata_check',
+                '-v','ON_ERROR_STOP=1',data=data)
+        # The passes above ran 25_child_rows_to_farmer.sql twice: nothing may still link to a land, and the
+        # direct-to-farmer rows (and the two the migration moved) stay on the one farmer.
+        sql(b"""DO $$ BEGIN
+          IF (SELECT count(*) FROM g2p_register_crops WHERE link_internal_record_id IN (SELECT internal_record_id FROM g2p_register_lands))
+           + (SELECT count(*) FROM g2p_register_livestocks WHERE link_internal_record_id IN (SELECT internal_record_id FROM g2p_register_lands))
+           + (SELECT count(*) FROM g2p_register_farm_inputs WHERE link_internal_record_id IN (SELECT internal_record_id FROM g2p_register_lands)) <> 0
+          THEN RAISE EXCEPTION 'A child row is still linked to a land after migration'; END IF;
+          IF (SELECT count(*) FROM g2p_register_crops WHERE link_internal_record_id='00000000-0000-4000-8000-000000000001') <> 4
+          OR (SELECT count(*) FROM g2p_register_livestocks WHERE link_internal_record_id='00000000-0000-4000-8000-000000000001') <> 2
+          THEN RAISE EXCEPTION 'Migrated and direct child rows are not all on the farmer'; END IF; END $$;""")
+        # Rows added after the migration: a farmer with no land and farmer-level rows, plus rows still linked to
+        # the second parcel (an older client, or a replay before the migration ran), so the views read both.
+        sql(b"""
+        INSERT INTO g2p_register_farmers SELECT (jsonb_populate_record(NULL::g2p_register_farmers, to_jsonb(f) ||
+          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000010','functional_record_id','FIX-0010','search_text','FIX-0010'))).*
+          FROM g2p_register_farmers f WHERE internal_record_id='00000000-0000-4000-8000-000000000001';
+        INSERT INTO g2p_register_livestocks SELECT (jsonb_populate_record(NULL::g2p_register_livestocks, to_jsonb(c) ||
+          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000011','functional_record_id','FIX-0011','search_text','FIX-0011',
+            'link_internal_record_id','00000000-0000-4000-8000-000000000010','head_count',4))).*
+          FROM g2p_register_livestocks c WHERE internal_record_id='00000000-0000-4000-8000-000000000006';
+        INSERT INTO g2p_register_farm_inputs SELECT (jsonb_populate_record(NULL::g2p_register_farm_inputs, to_jsonb(c) ||
+          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000012','functional_record_id','FIX-0012','search_text','FIX-0012',
+            'link_internal_record_id','00000000-0000-4000-8000-000000000010','fertilizer_use',true))).*
+          FROM g2p_register_farm_inputs c LIMIT 1;
+        INSERT INTO g2p_register_crops SELECT (jsonb_populate_record(NULL::g2p_register_crops, to_jsonb(c) ||
+          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000013','functional_record_id','FIX-0013','search_text','FIX-0013',
+            'link_internal_record_id','00000000-0000-4000-8000-000000000004','commodity','CROP_MILLET'))).*
+          FROM g2p_register_crops c LIMIT 1;
+        INSERT INTO g2p_register_livestocks SELECT (jsonb_populate_record(NULL::g2p_register_livestocks, to_jsonb(c) ||
+          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000014','functional_record_id','FIX-0014','search_text','FIX-0014',
+            'link_internal_record_id','00000000-0000-4000-8000-000000000004','head_count',5))).*
+          FROM g2p_register_livestocks c WHERE internal_record_id='00000000-0000-4000-8000-000000000006';
+        INSERT INTO g2p_register_farm_inputs SELECT (jsonb_populate_record(NULL::g2p_register_farm_inputs, to_jsonb(c) ||
+          jsonb_build_object('internal_record_id','00000000-0000-4000-8000-000000000015','functional_record_id','FIX-0015','search_text','FIX-0015',
+            'link_internal_record_id','00000000-0000-4000-8000-000000000004','improved_seed_use',true))).*
+          FROM g2p_register_farm_inputs c LIMIT 1;""")
+        # farmer 1: two parcels (3.5 ha), crops from direct, migrated and legacy rows with maize counted once (4),
+        # livestock 2 (migrated) + 3 (direct) + 5 (legacy parcel) = 10; farmer 2: no land, 4 head, own fertilizer.
+        totals_check = b"""DO $$ DECLARE a record; b record; BEGIN
+          SELECT * INTO a FROM fr_rpt_farmer WHERE farmer_id='00000000-0000-4000-8000-000000000001';
+          SELECT * INTO b FROM fr_rpt_farmer WHERE farmer_id='00000000-0000-4000-8000-000000000010';
+          IF (SELECT count(*) FROM fr_rpt_farmer) <> 2 OR (SELECT count(*) FROM fr_rpt_land) <> 2
+          THEN RAISE EXCEPTION 'Native reporting aggregate mismatch: row counts'; END IF;
+          IF a.parcel_count <> 2 OR a.total_land_ha <> 3.5 OR a.main_crop_count <> 4
+             OR a.main_crop_codes <> 'CROP_BREAD_WHEAT, CROP_MAIZE, CROP_MILLET, CROP_SORGHUM'
+          THEN RAISE EXCEPTION 'Native reporting aggregate mismatch: farmer 1 land and crops %', row_to_json(a); END IF;
+          IF a.livestock_head_total <> 10 OR NOT a.keeps_livestock OR a.fertilizer_use OR NOT a.improved_seed_use
+             OR NOT a.uses_any_modern_input
+          THEN RAISE EXCEPTION 'Native reporting aggregate mismatch: farmer 1 livestock and inputs %', row_to_json(a); END IF;
+          IF b.parcel_count <> 0 OR b.has_land OR b.total_land_ha IS NOT NULL OR b.main_crop_count <> 0
+             OR b.livestock_head_total <> 4 OR NOT b.fertilizer_use OR b.improved_seed_use
+          THEN RAISE EXCEPTION 'Native reporting aggregate mismatch: landless farmer %', row_to_json(b); END IF;
+          IF (SELECT sum(livestock_head_total) FROM fr_rpt_farmer) <> 14
+          THEN RAISE EXCEPTION 'Native reporting aggregate mismatch: head total lost or double counted'; END IF;
+          IF pg_typeof(a.livestock_head_total)::text <> 'numeric'
+          THEN RAISE EXCEPTION 'livestock_head_total is no longer numeric'; END IF;
+          IF (SELECT count(*) FROM fr_rpt_farmer_main_crop WHERE farmer_id='00000000-0000-4000-8000-000000000001') <> 4
+             OR (SELECT count(*) FROM fr_rpt_farmer_main_crop WHERE farmer_id='00000000-0000-4000-8000-000000000010') <> 0
+          THEN RAISE EXCEPTION 'Native reporting aggregate mismatch: main crop rows'; END IF;
+          -- A parcel only reports rows still linked to it; farmer-level rows are not given to a parcel.
+          IF (SELECT sum(livestock_head_total) FROM fr_rpt_land) <> 5
+             OR (SELECT livestock_head_total FROM fr_rpt_land WHERE land_id='00000000-0000-4000-8000-000000000002') <> 0
+             OR (SELECT improved_seed_use FROM fr_rpt_land WHERE land_id='00000000-0000-4000-8000-000000000002')
+             OR NOT (SELECT improved_seed_use FROM fr_rpt_land WHERE land_id='00000000-0000-4000-8000-000000000004')
+          THEN RAISE EXCEPTION 'Native reporting aggregate mismatch: parcel attribution invented'; END IF;
+        END $$;"""
         for attempt in (1,2):
             command('docker','exec','-i',database,'psql','-X','-U','postgres','-d','metadata_check',
                 '-v','ON_ERROR_STOP=1',data=reporting)
             if attempt == 1:
                 command('docker','exec','-i',database,'psql','-X','-U','postgres','-d','metadata_check',
                     '-v','ON_ERROR_STOP=1',data=b'GRANT SELECT ON fr_rpt_land TO PUBLIC;')
-        command('docker','exec','-i',database,'psql','-X','-U','postgres','-d','metadata_check',
-            '-v','ON_ERROR_STOP=1',data=b"DO $$ BEGIN IF (SELECT main_crop_count FROM fr_rpt_farmer) <> 1 OR (SELECT total_land_ha FROM fr_rpt_farmer) <> 1.5 OR (SELECT main_crop FROM fr_rpt_farmer_main_crop) <> 'CROP_MAIZE' THEN RAISE EXCEPTION 'Native reporting aggregate mismatch'; END IF; IF NOT has_table_privilege('public','fr_rpt_land','SELECT') THEN RAISE EXCEPTION 'Reader grant lost'; END IF; END $$; REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_land; REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_farmer; SELECT main_crop FROM fr_rpt_farmer_main_crop;")
+        sql(totals_check)
+        sql(b"DO $$ BEGIN IF NOT has_table_privilege('public','fr_rpt_land','SELECT') THEN RAISE EXCEPTION 'Reader grant lost'; END IF; END $$;")
+        # The same rows after a refresh give the same answer.
+        sql(b'REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_land; REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_farmer;')
+        sql(totals_check)
+        # Replay the migration with legacy parcel rows present: they move to the farmer, so the farmer totals
+        # do not change (nothing lost, nothing counted twice) and the parcels give up their legacy rows.
+        sql((ROOT/'farmer-extension/src/openg2p_registry_farmer_extension/meta_data/site-configuration/25_child_rows_to_farmer.sql').read_bytes())
+        sql(b'REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_land; REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_farmer;')
+        sql(b"""DO $$ DECLARE a record; BEGIN
+          SELECT * INTO a FROM fr_rpt_farmer WHERE farmer_id='00000000-0000-4000-8000-000000000001';
+          IF a.main_crop_count <> 4 OR a.livestock_head_total <> 10 OR NOT a.improved_seed_use OR a.total_land_ha <> 3.5
+             OR (SELECT sum(livestock_head_total) FROM fr_rpt_farmer) <> 14
+             OR (SELECT sum(livestock_head_total) FROM fr_rpt_land) <> 0
+          THEN RAISE EXCEPTION 'Native reporting aggregate mismatch: after migration replay %', row_to_json(a); END IF;
+        END $$;""")
         # A multi-select saved as a plain string (staging, 13 Nov) must not stop the views: they read it as a
         # one-item list and the replay and refresh still pass.
         command('docker','exec','-i',database,'psql','-X','-U','postgres','-d','metadata_check',
@@ -222,7 +321,7 @@ def run():
         command('docker','exec','-i',database,'psql','-X','-U','postgres','-d','metadata_check',
             '-v','ON_ERROR_STOP=1',data=reporting)
         command('docker','exec','-i',database,'psql','-X','-U','postgres','-d','metadata_check',
-            '-v','ON_ERROR_STOP=1',data=b"DO $$ BEGIN IF (SELECT income_sources::text FROM fr_rpt_farmer) <> '[\"SOI_OTHERS\"]' OR (SELECT profile_fields_present FROM fr_rpt_farmer) IS NULL THEN RAISE EXCEPTION 'A string multi-select was not read as a list'; END IF; END $$; REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_farmer;")
+            '-v','ON_ERROR_STOP=1',data=b"DO $$ BEGIN IF EXISTS (SELECT 1 FROM fr_rpt_farmer WHERE income_sources::text <> '[\"SOI_OTHERS\"]' OR profile_fields_present IS NULL) THEN RAISE EXCEPTION 'A string multi-select was not read as a list'; END IF; END $$; REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_farmer;")
         print(json.dumps({'registry':'farmer','metadata_passes':2,'sql_files_per_pass':len(files),
             'metadata_identical':True,'reporting_replays':2,'reader_grants_preserved':True,'concurrent_refresh':True,'existing_environment_modified':False}),flush=True)
     finally:

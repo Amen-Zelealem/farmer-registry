@@ -25,6 +25,9 @@ NAME_LABELS = {
     "first_name_local": "First name (farmer's language)",
     "middle_name_local": "Father's name (farmer's language)",
     "last_name_local": "Grandfather's name (farmer's language)",
+    "first_name_amharic": "First name (Amharic)",
+    "father_name_amharic": "Father's name (Amharic)",
+    "grandfather_name_amharic": "Grandfather's name (Amharic)",
 }
 
 MESSAGE = "{label}: use letters only (spaces, apostrophes and hyphens allowed)."

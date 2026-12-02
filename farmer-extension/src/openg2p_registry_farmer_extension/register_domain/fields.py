@@ -33,6 +33,21 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "middle_name_local": (String, str),
         "last_name_local": (String, str),
         "local_name_from_fayda": (Boolean, bool),
+        # The same three names in Amharic, whatever the farmer's own language
+        # is (the ODK form's first_name_amharic, father_name_amharic and
+        # grandfather_name_amharic). Optional.
+        "first_name_amharic": (String, str),
+        "father_name_amharic": (String, str),
+        "grandfather_name_amharic": (String, str),
+        # The farmer agreed to their data being collected and used for the
+        # registration (the ODK form's consent_form, whose one answer is
+        # "agree").
+        "consent_form": (Boolean, bool),
+        # The woreda and kebele typed by the enumerator when the ODK form's
+        # list did not have them (its other_woreda and other_kebele), kept as
+        # text beside the location chosen from Master Data. Optional.
+        "other_woreda": (String, str),
+        "other_kebele": (String, str),
         # The farmer's email address, typed in one box; derived.sync_email keeps
         # upstream's emails list (what notifications and Fayda read) in step.
         "email": (String, str),
@@ -42,6 +57,13 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "birth_date_ec": (String, str),
         # A second, local or community language (LANGUAGE list).
         "local_language": (String, str),
+        # The ODK form's two language questions: the mother tongue (LANGUAGE
+        # list; language_spoken is the Local Language the names are written
+        # in, else this), and the language typed when either answer is
+        # "Other". Shown only when filled.
+        "mother_tongue": (String, str),
+        "other_language": (String, str),  # other mother tongue, typed
+        "other_local_language": (String, str),  # other local language, typed
         "is_household_head": (Boolean, bool),
         # Identifiers, as attributes of the farmer (OpenG2P's advice for the
         # migration): the Fayda FIN is upstream's foundational_id; the Fayda
@@ -105,6 +127,17 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
     "HouseholdMember": {
         "odk_member_id": (String, str),  # the ODK Member ID, as an attribute
         "birth_date_ec": (String, str),  # Ethiopian calendar twin of birth_date
+        # The member's name in the farmer's language and in Amharic, as the
+        # farmer's own (Farmer above), and the age when the birth date is not
+        # known. Optional; shown in the members dialog only
+        # (14_member_names_and_age.sql).
+        "first_name_local": (String, str),
+        "middle_name_local": (String, str),
+        "last_name_local": (String, str),
+        "first_name_amharic": (String, str),
+        "father_name_amharic": (String, str),
+        "grandfather_name_amharic": (String, str),
+        "estimated_age": (Integer, int),
         # A member's own land certificate, as the legacy registry kept it.
         "certificate_storage_id": (Text, str),
         "certificate_provided": (Boolean, bool),
@@ -154,6 +187,12 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "amount_pesticide_utilized": (Numeric(12, 3), float),
         "amount_insecticide_utilized": (Numeric(12, 3), float),
         "amount_improved_seed_utilized": (Numeric(12, 3), float),
+    },
+    "FarmerPhone": {
+        # Whether the number is the farmer's own phone (yes for a primary or
+        # secondary number from ODK, no for an "other" one, someone else's).
+        # The farmer's has_personal_phone follows it (derivations.py).
+        "is_own_phone": (Boolean, bool),
     },
     "MembershipDetails": {
         "primary_commodity": (String, str),  # attribute lookup: the cluster's focal commodity

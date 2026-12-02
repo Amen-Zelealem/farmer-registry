@@ -141,7 +141,7 @@ SELECT pg_temp.oan_table_columns(
 
 SELECT pg_temp.oan_table_columns(
   ARRAY['farmer_farm_inputs', 'farmer_farm_inputs_intake'],
-  ARRAY['link_internal_record_id', 'fertilizer_use', 'amount_fertilizer_utilized', 'pesticide_use',
+  ARRAY['fertilizer_use', 'amount_fertilizer_utilized', 'pesticide_use',
         'amount_pesticide_utilized', 'insecticide_use', 'amount_insecticide_utilized', 'improved_seed_use',
         'amount_improved_seed_utilized', 'water_sources', 'irrigation_type', 'access_to_machinery',
         'machinery_types', 'access_to_finance', 'finance_access_types', 'livestock_water_sources'],

@@ -117,18 +117,28 @@ def location(locale, gps):
     return record
 
 
-def child_land(child, lands):
-    selected = {str(child[key]).strip() for key in
-        ('land_id', 'oan_land_id', 'crop_land_id', 'livestock_land_id', 'farm_input_land_id')
-        if child.get(key) not in (None, '')}
-    candidates = [land for land in lands if selected and all(
-        value in (str(land.get('land_id') or '').strip(), str(land.get('oan_land_id') or '').strip())
-        for value in selected)]
-    if not selected and len(lands) == 1:
-        candidates = lands
-    if len(candidates) != 1 or not candidates[0].get("oan_land_id"):
-        raise ValueError("ODK land: select exactly one land for each crop, livestock and farm-input row; resend with its land_id")
-    return candidates[0]["oan_land_id"]
+def three_names(value):
+    """A name written on one line: the first word, the father's, the rest the grandfather's."""
+    parts = str(value or "").split()
+    return (parts[0] if parts else None, parts[1] if len(parts) > 1 else None,
+            " ".join(parts[2:]) or None)
+
+
+def whole_number(value):
+    """An age as typed in ODK ("35", "35.0"); anything else is left out."""
+    try:
+        return int(float(str(value).strip()))
+    except (TypeError, ValueError):
+        return None
+
+
+def land_kebele(land):
+    """The land's kebele: the typed name when the form's list did not have it
+    ("other"); "other" stays when none was typed, so staff see it needs fixing."""
+    kebele = land.get("land_kebele")
+    if str(kebele or "").strip().lower() == "other":
+        return str(land.get("other_land_kebele") or "").strip() or kebele
+    return kebele
 
 
 def intake_sections(d):
@@ -152,20 +162,31 @@ def intake_sections(d):
     fin = "".join(str(fin or "").split()) or None
     reference = d.get("farmer_reference_id_section") or d.get("farmer_reference_id") or {}
     reference = reference.get("farmer_reference_id") if isinstance(reference, dict) else reference
+    # The consent question's one choice is "agree"; it is left out when unanswered.
+    consent = (d.get("consent_form_section") or {}).get("consent_form") or d.get("consent_form")
+    consent = True if str(consent or "").strip().lower() == "agree" else boolean(consent)
     output = {key: [] for key in SECTIONS}
     output[SECTIONS[3]] = [{}]
     output[SECTIONS[0]] = [clean({"is_household_head":is_head,"link_internal_record_id":household_id})]
-    output[SECTIONS[1]] = [clean({"foundational_id":fin,"rid":national.get("national_rid"),
+    output[SECTIONS[1]] = [clean({"consent_form":consent,"foundational_id":fin,"rid":national.get("national_rid"),
         "odk_farmer_id":reference,"has_national_id":boolean(national.get("national_id")),
         "import_source":"ODK", "odk_instance_id":(d.get("meta") or {}).get("instanceID") or d.get("__id"),
         "enumerator_name":survey.get("enumerator_name") or system.get("submitterName"),
         "enumerator_user_id":str(survey.get("enumerator_id") or system.get("submitterId") or ""),
         "data_collection_date":day(survey.get("survey_start") or system.get("submissionDate"))})]
-    language = code(locale.get("language"), LANGUAGES)
+    # The farmer's language is the one the column 2 names are written in: ODK
+    # asks them in the Local Language, else the mother tongue.
+    language = code(locale.get("local_language") or locale.get("language"), LANGUAGES)
+    # Each ODK name set to its own column: English (column 1), the local
+    # language's *_other (column 2) and Amharic (column 3). Nothing is copied
+    # between them.
     names = {"first_name":first,"middle_name":middle,"last_name":last,
-        "first_name_local":personal.get("first_name_other") or personal.get("first_name_amharic"),
-        "middle_name_local":personal.get("father_name_other") or personal.get("father_name_amharic"),
-        "last_name_local":personal.get("grandfather_name_other") or personal.get("grandfather_name_amharic")}
+        "first_name_local":personal.get("first_name_other"),
+        "middle_name_local":personal.get("father_name_other"),
+        "last_name_local":personal.get("grandfather_name_other"),
+        "first_name_amharic":personal.get("first_name_amharic"),
+        "father_name_amharic":personal.get("father_name_amharic"),
+        "grandfather_name_amharic":personal.get("grandfather_name_amharic")}
     if problems := name_problems(names):
         raise ValueError("ODK name: " + "; ".join(problems))
     # The email is optional: a bad address is left out, never the section.
@@ -175,10 +196,16 @@ def intake_sections(d):
     # One personal information section: the names, the language and the
     # personal details travel in a single row.
     output[SECTIONS[2]] = [clean({"first_name":first,"middle_name":middle,"last_name":last,
-        "first_name_local":personal.get("first_name_other") or personal.get("first_name_amharic"),
-        "middle_name_local":personal.get("father_name_other") or personal.get("father_name_amharic"),
-        "last_name_local":personal.get("grandfather_name_other") or personal.get("grandfather_name_amharic"),
+        "first_name_local":personal.get("first_name_other"),
+        "middle_name_local":personal.get("father_name_other"),
+        "last_name_local":personal.get("grandfather_name_other"),
+        "first_name_amharic":personal.get("first_name_amharic"),
+        "father_name_amharic":personal.get("father_name_amharic"),
+        "grandfather_name_amharic":personal.get("grandfather_name_amharic"),
         "language_spoken":language,"local_language":code(locale.get("local_language"), LANGUAGES),
+        "mother_tongue":code(locale.get("language"), LANGUAGES),
+        "other_language":str(locale.get("other_language") or "").strip() or None,
+        "other_local_language":str(locale.get("other_local_language") or "").strip() or None,
         "gender":gender,"birth_date":day(personal.get("date_of_birth")),
         "birth_date_ec":day(personal.get("date_of_birth_ec")),"estimated_age":personal.get("age"),
         "marital_status":code(socio.get("marital_status")),"has_personal_phone":boolean(personal.get("has_personal_phone") or personal.get("phone_number")),
@@ -194,7 +221,8 @@ def intake_sections(d):
         elif phone.startswith("251"):
             phone = phone[3:]
         if phone:
-            output[SECTIONS[4]].append({"phone_number":phone,"phone_type":kind,"country_code":"ET","is_primary":kind=="PRIMARY"})
+            output[SECTIONS[4]].append({"phone_number":phone,"phone_type":kind,"country_code":"ET","is_primary":kind=="PRIMARY",
+                "is_own_phone":kind!="OTHER"})
     # A farmer who gave only a secondary or other number still has a primary one:
     # the farmer's own phone list marks its first number primary (derivations.py).
     if output[SECTIONS[4]] and not any(p["is_primary"] for p in output[SECTIONS[4]]):
@@ -209,15 +237,30 @@ def intake_sections(d):
     if not household_id:
         if is_head:
             members.append(clean({"first_name":first,"middle_name":middle,"last_name":last,"gender":gender,
+                **{key: names.get(key) for key in ("first_name_local","middle_name_local","last_name_local",
+                    "first_name_amharic","father_name_amharic","grandfather_name_amharic")},
+                "estimated_age":whole_number(personal.get("age")),
                 "birth_date":day(personal.get("date_of_birth")),"is_head":True,"relationship_to_the_head":"SELF"}))
         raw_members = rows((d.get("other_hh_members") or {}).get("other_hh_members_repeat")) + \
             rows((d.get("other_farmers_in_hh") or {}).get("other_farmers_repeat")) + rows(d.get("other_farmers_repeat"))
         for member in raw_members:
             mp = (member.get("hh_member_basic_info") or {}).get("hh_member_personal_info") or {}
             parts = str(member.get("other_member_name_english") or member.get("name") or "").split()
+            # A member who is not a farmer has each name on one line; a farmer
+            # member has the three names asked apart.
+            amharic = three_names(member.get("other_member_name_amharic"))
+            local = three_names(member.get("other_member_name_other"))
             members.append(clean({"first_name":mp.get("hh_member_first_name_english") or (parts[0] if parts else None),
                 "middle_name":mp.get("hh_member_father_name_english") or (parts[1] if len(parts)>1 else None),
                 "last_name":mp.get("hh_member_grandfather_name_english") or (" ".join(parts[2:]) if len(parts)>2 else None),
+                "first_name_local":mp.get("hh_member_first_name_other") or local[0],
+                "middle_name_local":mp.get("hh_member_father_name_other") or local[1],
+                "last_name_local":mp.get("hh_member_grandfather_name_other") or local[2],
+                "first_name_amharic":mp.get("hh_member_first_name_amharic") or amharic[0],
+                "father_name_amharic":mp.get("hh_member_father_name_amharic") or amharic[1],
+                "grandfather_name_amharic":mp.get("hh_member_grandfather_name_amharic") or amharic[2],
+                "estimated_age":whole_number(mp.get("hh_member_age") or mp.get("hh_member_calculated_dob_age")
+                    or member.get("member_age")),
                 "gender":code(member.get("member_gender") or mp.get("hh_member_gender")),
                 "birth_date":day(member.get("member_dob") or mp.get("hh_member_date_of_birth")),
                 "is_head":boolean(member.get("is_head")) or False,
@@ -227,7 +270,14 @@ def intake_sections(d):
         if members:
             heads = [m for m in members if m.get("is_head")]
             head_name = full_name if is_head else " ".join(str(heads[0].get(k) or "") for k in ("first_name","middle_name","last_name")).strip() if heads else questions.get("household_head_name")
+            # ODK's own family counts: the size and the men and women must equal
+            # the members entered (the server checks), so they are counted from
+            # the rows; the children are taken as answered when they fit.
+            children = whole_number(socio.get("number_of_children_in_family"))
+            if children is not None and not 0 <= children <= len(members):
+                children = None
             output[SECTIONS[6]] = [clean({"household_head":head_name,"size_of_group":len(members),
+                "number_of_children":children,
                 "number_of_male_members":sum(m.get("gender")=="MALE" for m in members),
                 "number_of_female_members":sum(m.get("gender")=="FEMALE" for m in members),
                 "other_land_owner":any((m.get("hh_member_land_info") or {}).get("hh_member_land_info_repeat") for m in raw_members),
@@ -235,31 +285,32 @@ def intake_sections(d):
                 "father_included":boolean(questions.get("father_included")),"mother_included":boolean(questions.get("mother_included"))})]
     output[SECTIONS[7]] = members
     gps = d.get("farmer_location") or d.get("location") or {}
-    output[SECTIONS[8]] = [location(locale, gps.get("location") if isinstance(gps,dict) else gps)]
+    # The woreda and kebele typed when the form's list did not have them, kept as text.
+    output[SECTIONS[8]] = [location(locale, gps.get("location") if isinstance(gps,dict) else gps)
+        | clean({"other_woreda":locale.get("other_woreda"),"other_kebele":locale.get("other_kebele")})]
     lands = rows((d.get("land_info") or {}).get("land_info_repeat")) or rows(d.get("land_info_repeat"))
     for land in lands:
         output[SECTIONS[9]].append(clean({"internal_record_id":land.get("oan_land_id"),"land_id":land.get("land_id"),
             "land_ownership_type":code(land.get("land_ownership")),"land_size":number(land.get("total_land_area") or land.get("land_area")),
             "unit":code(land.get("land_unit") or "HECTARE"),"certificate_storage_id":land.get("land_certificate"),
-            "land_kebele":land.get("land_kebele"),"farming_type":code(land.get("farming_type") or personal.get("farming_type"),
+            "land_kebele":land_kebele(land),"farming_type":code(land.get("farming_type") or personal.get("farming_type"),
                 {"CROP_FARMING":"CROP","LIVESTOCK_FARMING":"LIVESTOCK","MIXED_FARMING":"MIXED"})}))
     crop_rows = list(rows((d.get("crop_information") or {}).get("crop_repeat")) or rows(d.get("crop_repeat")))
     animal_rows = list(rows((d.get("livestock_info") or {}).get("livestock_repeat")) or rows(d.get("livestock_repeat")))
     # The actual ATI form asks these in root sibling groups. Keep one input
-    # row for those answers; child_land refuses ambiguous multi-land linkage.
+    # row for those answers. These rows belong to the farmer (their master
+    # register is Farmer): the form's land answers (crop_land_id,
+    # livestock_land_id, farm_input_land_id) are not recorded for now.
     root_inputs = dict(d.get("agricultural_input") or {})
     root_inputs.update(d.get("access_to_resource") or {})
     root_inputs.update(d.get("access_to_finance") or {})
     for group, field in (("crop_information", "crop_water_source"), ("livestock_info", "livestock_water_source")):
         if (d.get(group) or {}).get(field) is not None:
             root_inputs[field] = d[group][field]
-    if root_inputs and d.get('farm_input_land_id'):
-        root_inputs['farm_input_land_id'] = d['farm_input_land_id']
     input_rows = [root_inputs] if root_inputs else []
     for land in lands:
-        link = {"oan_land_id":land["oan_land_id"]}
-        crop_rows += [dict(c, **link) for c in rows((land.get("crop_information") or {}).get("crop_repeat"))]
-        animal_rows += [dict(a, **link) for a in rows((land.get("livestock_info") or {}).get("livestock_repeat"))]
+        crop_rows += list(rows((land.get("crop_information") or {}).get("crop_repeat")))
+        animal_rows += list(rows((land.get("livestock_info") or {}).get("livestock_repeat")))
         item = dict(land.get("agricultural_input") or {})
         item.update(land.get("access_to_resource") or {})
         item.update(land.get("access_to_finance") or {})
@@ -267,15 +318,14 @@ def intake_sections(d):
             if (land.get(group) or {}).get(field) is not None:
                 item[field] = land[group][field]
         if item:
-            input_rows.append(dict(item, **link))
+            input_rows.append(item)
     for crop in crop_rows:
-        output[SECTIONS[10]].append(clean({"link_internal_record_id":child_land(crop,lands),
-            "commodity":code(crop.get("crop_name_rep") or crop.get("crop_name"),CROPS,"CROP_"),
+        output[SECTIONS[10]].append(clean({"commodity":code(crop.get("crop_name_rep") or crop.get("crop_name"),CROPS,"CROP_"),
             "planted_date":day(crop.get("crop_date")),"season":code(crop.get("crop_season"),prefix="SEASON_"),
             "water_sources":codes(crop.get("crop_water_source"),WATER),
             "end_use":"FOOD_HUMAN_CONSUMPTION"}))
     for farm_inputs in input_rows:
-        record = {"link_internal_record_id":child_land(farm_inputs,lands)}
+        record = {}
         for kind in ("fertilizer","pesticide","insecticide","improved_seed"):
             used = boolean(farm_inputs.get(kind+"_use") or farm_inputs.get(kind+"_utilized"))
             record[kind+"_use"] = used
@@ -293,8 +343,7 @@ def intake_sections(d):
             irrigation_type=code(farm_inputs.get("irrigation_type")))
         output[SECTIONS[11]].append(clean(record))
     for animal in animal_rows:
-        output[SECTIONS[12]].append(clean({"link_internal_record_id":child_land(animal,lands),
-            "livestock_type":code(animal.get("animal_rep") or animal.get("animal"),prefix="LSTK_"),
+        output[SECTIONS[12]].append(clean({"livestock_type":code(animal.get("animal_rep") or animal.get("animal"),prefix="LSTK_"),
             "head_count":int(animal["num_animals"]) if animal.get("num_animals") not in (None,"") else None,
             "water_sources":codes(animal.get("livestock_water_source"),WATER),
             "livestock_system":code(animal.get("livestock_system")),"gender":code(animal.get("gender")),

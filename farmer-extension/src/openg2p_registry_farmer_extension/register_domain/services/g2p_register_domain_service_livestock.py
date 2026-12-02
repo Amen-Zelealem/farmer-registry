@@ -3,7 +3,7 @@ import logging
 from openg2p_registry_core.services import G2PRegisterDomainService
 
 
-from .land_link_validation import validate_land_link
+from .land_link_validation import validate_farmer_link
 
 from .domain_validation_utils import fallback_record_name, validate_enum_values, validation_error
 
@@ -24,7 +24,7 @@ class G2PRegisterDomainServiceLivestock(G2PRegisterDomainService):
         for record in records:
             validate_enum_values(record, _enum_fields())
         self._validate_no_duplicate_livestock_type(records)
-        await validate_land_link(records, "Livestock")
+        await validate_farmer_link(records, "Livestock")
 
     def _validate_no_duplicate_livestock_type(self, records: list[dict]) -> None:
         seen: set[str] = set()

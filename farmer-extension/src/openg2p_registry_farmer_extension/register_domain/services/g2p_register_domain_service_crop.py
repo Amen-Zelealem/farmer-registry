@@ -4,7 +4,7 @@ from datetime import date
 from openg2p_registry_core.services import G2PRegisterDomainService
 
 
-from .land_link_validation import validate_land_link
+from .land_link_validation import validate_farmer_link
 
 from .domain_validation_utils import fallback_record_name, parse_date, validate_enum_values, validation_error
 
@@ -26,7 +26,7 @@ class G2PRegisterDomainServiceCrop(G2PRegisterDomainService):
             self._validate_planted_date(record)
             validate_enum_values(record, _enum_fields())
         self._validate_no_duplicate_commodity(records)
-        await validate_land_link(records, "Crop")
+        await validate_farmer_link(records, "Crop")
 
     def _validate_planted_date(self, record: dict) -> None:
         planted_date = parse_date(record.get("planted_date"))

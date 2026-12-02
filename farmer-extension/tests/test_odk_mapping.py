@@ -51,17 +51,16 @@ def test_prepared_sections_render_as_native_json_with_mds_codes_and_exact_roster
     assert len(json.loads(loc['geo_code_hierarchy_json'])['hierarchy']) == 4
     crop = sections['farmer_crops_intake'][0]
     assert crop['commodity'] == 'CROP_BREAD_WHEAT' and crop['season'] == 'SEASON_MEHER'
-    assert crop['link_internal_record_id'] == 'land-uuid-1'
+    # The crop belongs to the farmer (no parent link); its land is not recorded.
+    assert 'land_id' not in crop and 'link_internal_record_id' not in crop
     assert sections['farmer_documents'][0]['oan_documents'] == {'farmer_documents':{'identity_document_1':'stored-identity-document'}}
 
 
-def test_multiple_lands_require_explicit_child_link_and_do_not_attach_to_first_land():
+def test_multiple_lands_never_guess_the_land_and_never_refuse_the_row():
     data=example()
     data['land_info']['land_info_repeat'].append({'land_id':'PLOT-2','oan_land_id':'land-uuid-2'})
-    with pytest.raises(ValueError,match='select exactly one land'):
-        intake_sections(data)
-    data['crop_information']['crop_repeat'][0]['land_id']='PLOT-2'
-    assert intake_sections(data)['farmer_crops_intake'][0]['link_internal_record_id']=='land-uuid-2'
+    crop=intake_sections(data)['farmer_crops_intake'][0]
+    assert 'land_id' not in crop and crop['commodity']=='CROP_BREAD_WHEAT'
 
 
 def test_legacy_numeric_geography_is_not_invented_and_existing_household_is_not_recreated():
@@ -103,7 +102,7 @@ def test_empty_file_is_rejected_before_storage():
         enricher.store_file({'data':''},MagicMock(),'system')
 
 
-def test_real_form_land_nested_repeats_receive_their_own_parent_ids():
+def test_real_form_land_nested_repeats_are_kept_without_a_land():
     data=example();data.pop('crop_information')
     first=data['land_info']['land_info_repeat'][0]
     first['crop_information']={'crop_repeat':[{'crop_name':'maize','crop_season':'SEASON_BELG'}]}
@@ -112,9 +111,10 @@ def test_real_form_land_nested_repeats_receive_their_own_parent_ids():
         'livestock_info':{'livestock_repeat':[{'animal':'cattle','num_animals':3}]}}
     data['land_info']['land_info_repeat'].append(second)
     result=intake_sections(data)
-    assert result['farmer_crops_intake'][0]['link_internal_record_id']=='land-uuid-1'
-    assert result['farmer_farm_inputs_intake'][0]['link_internal_record_id']=='land-uuid-1'
-    assert result['farmer_livestock_intake'][0]['link_internal_record_id']=='land-uuid-2'
+    for section in ('farmer_crops_intake','farmer_farm_inputs_intake','farmer_livestock_intake'):
+        assert 'land_id' not in result[section][0]
+        assert 'link_internal_record_id' not in result[section][0]
+    assert result['farmer_crops_intake'][0]['commodity']=='CROP_MAIZE'
     assert result['farmer_livestock_intake'][0]['livestock_type']=='LSTK_CATTLE'
     assert result['farmer_farm_inputs_intake'][0]['fertilizer_use'] is True
 

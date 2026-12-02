@@ -87,15 +87,16 @@ BEGIN
     RAISE EXCEPTION 'A land lookup carries literal English: %', found;
   END IF;
 
+  -- The rows belong to the farmer: the parent lookup (the old Land picker) is hidden.
   SELECT string_agg(s.section_id, ', ') INTO found
   FROM "public"."g2p_register_sections" s
   WHERE s.section_id IN ('farmer_crops', 'farmer_crops_intake', 'farmer_livestock', 'farmer_livestock_intake',
                          'farmer_farm_inputs', 'farmer_farm_inputs_intake')
-    AND NOT (s.section_ui_schema::text LIKE '%"search_land"%'
-             AND s.section_ui_schema::text LIKE '%"select_land"%'
-             AND s.section_ui_schema::text LIKE '%"land"%');
+    AND (s.section_ui_schema::text LIKE '%"parent-lookup"%'
+         OR s.section_ui_schema::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}'
+              @> '[{"column-key": "link_internal_record_id"}]');
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'A land lookup lacks its translation keys: %', found;
+    RAISE EXCEPTION 'A crop, livestock or farm-input table still has the land lookup: %', found;
   END IF;
 
   -- A section title is not also the name of its tab.

@@ -1,5 +1,16 @@
 # Explicit land links in the unpublished ATI candidate
 
+> **Update, 30 November 2026: crops, livestock and farm inputs now belong to the farmer.**
+> Their master register is Farmer, not Land. The mapper no longer sends a parent
+> link for these rows; the farmer on the same form becomes their parent on
+> approval. The Land picker on these tables is hidden, and which land a row is on
+> is **not recorded for now**: `crop_land_id`, `livestock_land_id` and
+> `farm_input_land_id` are ignored. A missing or unknown land answer never
+> refuses a row, so older forms that still send these answers keep working.
+> Existing rows were moved from their land to its farmer
+> (`meta_data/site-configuration/25_child_rows_to_farmer.sql`). The text below
+> describes the earlier, land-linked design.
+
 The v3 candidate now adds `crop_land_id` inside each crop repeat,
 `livestock_land_id` inside each livestock repeat and a root `farm_input_land_id`
 for the existing root input/water/machinery/finance groups. The business questions,

@@ -129,7 +129,7 @@ def test_message_is_readable():
 
 def test_every_name_field_is_checked():
     record = dict.fromkeys(name_rules.NAME_LABELS, "X1")
-    assert len(name_rules.name_problems(record)) == 6
+    assert len(name_rules.name_problems(record)) == 9
 
 
 def test_the_seed_applies_the_rule_to_every_name_field_and_has_its_message():

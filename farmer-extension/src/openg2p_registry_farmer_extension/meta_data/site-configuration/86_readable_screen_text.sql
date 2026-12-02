@@ -148,8 +148,10 @@ SET "domain_translation" = (COALESCE("domain_translation"::jsonb, '{}'::jsonb) |
 }'::jsonb)::json
 WHERE "language_code" = 'en';
 
--- Crop, livestock and farm-input rows pick the land they belong to; the
--- lookup said "Parent". The stored link and the lookup service are unchanged.
+-- Upstream's crop, livestock and farm-input sections pick the row's parent;
+-- the lookup said "Parent". OAN's own copies no longer have the lookup (their
+-- rows belong to the farmer and the lookup is hidden, 10_sections.sql),
+-- so this only reaches upstream's sections, which no tab shows.
 UPDATE "public"."g2p_register_sections"
 SET "section_ui_schema" = replace(replace(replace(replace(section_ui_schema::text,
   '"widget-label": "Parent"', '"widget-label": "Land"'),

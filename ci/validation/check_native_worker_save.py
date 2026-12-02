@@ -190,7 +190,7 @@ async def save_probe(Engine, task):
                 # The worker does not fail: the refused crop section is taken
                 # back whole (savepoint) and its reason waits for the draft's
                 # remarks at finalize (required_fields.hold_back).
-                assert len(held) == 1 and "land" in held[0].lower(), "Refusal did not identify the invalid child land: %r" % held
+                assert len(held) == 1 and "farmer" in held[0].lower() and "land" not in held[0].lower(), "Refusal did not identify the child row outside its farmer: %r" % held
                 crops = list((await session.execute(select(G2PIntakeFormCrop).where(G2PIntakeFormCrop.submission_id == submission_id))).scalars())
                 expect(len(crops), 0, "refused crop section left no rows")
                 lands = list((await session.execute(select(G2PIntakeFormLand).where(G2PIntakeFormLand.submission_id == submission_id))).scalars())
@@ -209,10 +209,18 @@ async def save_probe(Engine, task):
                 household, = await rows(G2PIntakeFormHousehold)
                 members = await rows(G2PIntakeFormHouseholdMember)
                 docs = await rows(G2PIntakeFormSectionDocuments)
-                mapping = {land.land_id: str(land.internal_record_id) for land in lands}
+                # Crops, livestock and farm inputs belong to the Farmer (their master register).
+                # The payload's per-parcel land answers (land_id P1/P2) are still sent by the form
+                # but are not recorded, so every child links directly to the farmer's UUID and
+                # never to a parcel.
+                farmer_id = str(farmer.internal_record_id)
+                parcel_ids = {str(land.internal_record_id) for land in lands}
                 expect((len(lands), len(crops)), (2, 2), "persisted parent and crop counts")
-                expect({crop.commodity: str(crop.link_internal_record_id) for crop in crops}, {"CROP_BREAD_WHEAT": mapping["P1"], "CROP_MAIZE": mapping["P2"]}, "exact catalogue crop/land links")
-                expect((str(inputs.link_internal_record_id), str(animal.link_internal_record_id)), (mapping["P2"], mapping["P2"]), "input and livestock land links")
+                expect({crop.commodity: str(crop.link_internal_record_id) for crop in crops}, {"CROP_BREAD_WHEAT": farmer_id, "CROP_MAIZE": farmer_id}, "exact catalogue crop/farmer links")
+                expect((str(inputs.link_internal_record_id), str(animal.link_internal_record_id)), (farmer_id, farmer_id), "input and livestock farmer links")
+                expect(bool(parcel_ids & {str(crop.link_internal_record_id) for crop in crops}
+                            | parcel_ids & {str(inputs.link_internal_record_id), str(animal.link_internal_record_id)}), False,
+                       "no child row links to a parcel")
                 expect((farmer.foundational_id, farmer.is_household_head), ("009900000123", True), "Farmer FIN and household head")
                 expect((household.size_of_group, household.number_of_male_members, household.number_of_female_members), (2, 1, 1), "household size and gender counts")
                 expect((len(members), sum(bool(m.is_head) for m in members)), (2, 1), "household roster and unique head")

@@ -80,17 +80,9 @@ SET "domain_translation" = (COALESCE("domain_translation"::jsonb, '{}'::jsonb) |
 }'::jsonb)::json
 WHERE "language_code" = 'en';
 
--- The land lookup on crop, livestock and farm-input rows carried literal
--- English ("Land", "Search land...", "Select land") instead of translation
--- keys. Same text, now translatable. Only the OAN-owned sections are touched.
-UPDATE "public"."g2p_register_sections"
-SET "section_ui_schema" = replace(replace(replace(section_ui_schema::text,
-  '"widget-label": "Land"', '"widget-label": "land"'),
-  '"search_placeholder": "Search land..."', '"search_placeholder": "search_land"'),
-  '"select_record_label": "Select land"', '"select_record_label": "select_land"')::jsonb
-WHERE "register_id" = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd'
-  AND "section_id" IN ('farmer_crops', 'farmer_crops_intake', 'farmer_livestock', 'farmer_livestock_intake',
-                       'farmer_farm_inputs', 'farmer_farm_inputs_intake');
+-- Crop, livestock and farm-input rows used to pick their land with a lookup
+-- labelled by the keys below. The rows now belong to the farmer and the lookup
+-- is hidden (10_sections.sql); the keys stay for any text that still uses them.
 
 -- The navigation entry and breadcrumb for the livestock register: livestock
 -- is not countable.

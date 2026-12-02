@@ -31,7 +31,8 @@ BEGIN
                       node->>'widget-id');
     IF jsonb_typeof(node->'widget') = 'string'
        AND field IN ('first_name', 'middle_name', 'last_name',
-                     'first_name_local', 'middle_name_local', 'last_name_local') THEN
+                     'first_name_local', 'middle_name_local', 'last_name_local',
+                     'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic') THEN
       result := jsonb_set(result, '{widget-data-validation}',
         COALESCE(result->'widget-data-validation', '{}'::jsonb) ||
         jsonb_build_object('pattern', name_pattern, 'maxLength', 100,

@@ -468,6 +468,7 @@ BEGIN
     jsonb_path_query(s.section_ui_schema,
       'lax $.** ? (@.widget != null && (@."widget-id" == "first_name" || @."widget-id" == "middle_name" || @."widget-id" == "last_name"
         || @."widget-id" == "first_name_local" || @."widget-id" == "middle_name_local" || @."widget-id" == "last_name_local"
+        || @."widget-id" == "first_name_amharic" || @."widget-id" == "father_name_amharic" || @."widget-id" == "grandfather_name_amharic"
         || @."column-key" == "first_name" || @."column-key" == "middle_name" || @."column-key" == "last_name"
         || @."column-key" == "first_name_local" || @."column-key" == "middle_name_local" || @."column-key" == "last_name_local"))') w
   WHERE (w #>> '{widget-data-validation,pattern}') IS NULL

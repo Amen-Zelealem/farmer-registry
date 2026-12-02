@@ -14,13 +14,16 @@
 -- ------------------------------------
 -- NSR pairs household/individual. Farmer's shape is a three-level tree:
 --
---     farmer ──< land ──< livestock / farm_inputs
+--     farmer ──< land
+--            └──< crops / livestock / farm_inputs
 --            └──< membership_details, score
 --
--- Livestock and inputs hang off the LAND PARCEL, not the farmer (verified
--- against the seed set: 317/317 livestock and 434/434 input rows link to a land
--- id, 0 to a farmer id). So there are two views, at the two grains that answer
--- real questions:
+-- Crops, livestock and farm inputs belong to the FARMER (their master register
+-- is Farmer); the parcel they were on is not recorded. Rows saved earlier and not
+-- yet moved by 25_child_rows_to_farmer.sql still link to a land, so every
+-- farmer roll-up resolves a row to its farmer first: a link that is a farmer is
+-- that farmer, a link that is a land is that land's farmer. A row has one link,
+-- so it is counted once. Two views, at the two grains that answer real questions:
 --
 --   fr_rpt_farmer — one row per farmer, everything rolled up. "How many farmers
 --                   irrigate?", "cluster membership by region", "livestock heads
@@ -114,6 +117,8 @@ WITH land_geo AS (
     GROUP BY l.internal_record_id
 ),
 stock AS (
+    -- Legacy rows only: still linked to this very parcel. Farmer-level rows are
+    -- never copied onto parcels (no parcel attribution is invented).
     SELECT link_internal_record_id AS land_id,
            count(*)                                                      AS livestock_record_count,
            COALESCE(sum(head_count), 0)                                  AS livestock_head_total,
@@ -122,6 +127,7 @@ stock AS (
            (array_agg(livestock_system ORDER BY head_count DESC NULLS LAST))[1] AS main_livestock_system
     FROM g2p_register_livestocks
     WHERE record_status = 'ACTIVE'
+      AND link_internal_record_id IN (SELECT internal_record_id FROM g2p_register_lands)
     GROUP BY link_internal_record_id
 ),
 inputs AS (
@@ -137,6 +143,7 @@ inputs AS (
            string_agg(DISTINCT COALESCE((SELECT string_agg(v, ', ' ORDER BY v) FROM jsonb_array_elements_text((CASE jsonb_typeof(fi.water_sources::jsonb) WHEN 'array' THEN fi.water_sources::jsonb WHEN 'string' THEN jsonb_build_array(fi.water_sources::jsonb) ELSE '[]'::jsonb END)) v),water_source), ', ') AS water_sources
     FROM g2p_register_farm_inputs fi
     WHERE record_status = 'ACTIVE'
+      AND link_internal_record_id IN (SELECT internal_record_id FROM g2p_register_lands)
     GROUP BY link_internal_record_id
 )
 SELECT
@@ -229,7 +236,8 @@ LEFT JOIN LATERAL (
 ) fg ON TRUE;
 
 COMMENT ON MATERIALIZED VIEW fr_rpt_land IS
-    'One row per land parcel with its livestock and input use rolled in. '
+    'One row per land parcel. Livestock and input columns count only legacy rows '
+    'still linked to the parcel; farmer-level rows are in fr_rpt_farmer. '
     'Area questions belong here: land_size_ha is normalised to hectares and is '
     'the only summable area column.';
 
@@ -266,19 +274,51 @@ holding AS (
            count(*) FILTER (WHERE land_size_ha IS NULL) AS parcels_missing_area,
            bool_or(is_owner_operated)                 AS owns_any_parcel,
            bool_or(has_title_certificate)             AS has_any_title,
-           sum(livestock_head_total)                  AS livestock_head_total,
-           bool_or(fertilizer_use)                    AS fertilizer_use,
-           bool_or(improved_seed_use)                 AS improved_seed_use,
-           bool_or(access_to_machinery)               AS access_to_machinery,
-           bool_or(access_to_finance)                 AS access_to_finance,
-           bool_or(uses_any_modern_input)             AS uses_any_modern_input,
            -- Largest parcel decides the headline tenure / use / system.
            (array_agg(land_ownership_type   ORDER BY land_size_ha DESC NULLS LAST))[1] AS main_tenure,
            (array_agg(current_land_use      ORDER BY land_size_ha DESC NULLS LAST))[1] AS main_land_use,
-           (array_agg(farming_type          ORDER BY land_size_ha DESC NULLS LAST))[1] AS main_farming_type,
-           (array_agg(main_livestock_system ORDER BY livestock_head_total DESC NULLS LAST))[1] AS main_livestock_system
+           (array_agg(farming_type          ORDER BY land_size_ha DESC NULLS LAST))[1] AS main_farming_type
     FROM fr_rpt_land
     GROUP BY farmer_id
+),
+child_owner AS (
+    -- Each livestock / input row resolved to ONE farmer: its link is the farmer
+    -- or, for a legacy row, a land that belongs to the farmer. Both keys are
+    -- unique, so a row never repeats and is never counted for two farmers.
+    SELECT 'L' AS kind, c.internal_record_id AS row_id,
+           COALESCE(pf.internal_record_id, pl.link_internal_record_id) AS farmer_id
+    FROM g2p_register_livestocks c
+    LEFT JOIN g2p_register_farmers pf ON pf.internal_record_id = c.link_internal_record_id
+    LEFT JOIN g2p_register_lands   pl ON pl.internal_record_id = c.link_internal_record_id
+    WHERE c.record_status = 'ACTIVE'
+    UNION ALL
+    SELECT 'I', c.internal_record_id,
+           COALESCE(pf.internal_record_id, pl.link_internal_record_id)
+    FROM g2p_register_farm_inputs c
+    LEFT JOIN g2p_register_farmers pf ON pf.internal_record_id = c.link_internal_record_id
+    LEFT JOIN g2p_register_lands   pl ON pl.internal_record_id = c.link_internal_record_id
+    WHERE c.record_status = 'ACTIVE'
+),
+stock AS (
+    SELECT o.farmer_id,
+           COALESCE(sum(lv.head_count), 0)::numeric AS livestock_head_total,
+           (array_agg(lv.livestock_system ORDER BY lv.head_count DESC NULLS LAST))[1] AS main_livestock_system
+    FROM child_owner o
+    JOIN g2p_register_livestocks lv ON o.kind = 'L' AND lv.internal_record_id = o.row_id
+    WHERE o.farmer_id IS NOT NULL
+    GROUP BY o.farmer_id
+),
+inputs AS (
+    SELECT o.farmer_id,
+           bool_or(fi.fertilizer_use)      AS fertilizer_use,
+           bool_or(fi.improved_seed_use)   AS improved_seed_use,
+           bool_or(fi.access_to_machinery) AS access_to_machinery,
+           bool_or(fi.access_to_finance)   AS access_to_finance,
+           bool_or(fi.fertilizer_use OR fi.improved_seed_use OR fi.access_to_machinery) AS uses_any_modern_input
+    FROM child_owner o
+    JOIN g2p_register_farm_inputs fi ON o.kind = 'I' AND fi.internal_record_id = o.row_id
+    WHERE o.farmer_id IS NOT NULL
+    GROUP BY o.farmer_id
 ),
 member AS (
     SELECT link_internal_record_id AS farmer_id,
@@ -349,7 +389,7 @@ SELECT
     h.main_tenure,
     h.main_land_use,
     h.main_farming_type,
-    h.main_livestock_system,
+    st.main_livestock_system,
 
     -- Declared at registration (Master Data CROP_COMMODITY codes). The JSONB
     -- list is kept for drill-down; main_crop_codes is its readable label, and
@@ -359,14 +399,14 @@ SELECT
     COALESCE(mc.main_crop_count, 0)            AS main_crop_count,
     (COALESCE(mc.main_crop_count, 0) > 0)      AS has_main_crops,
 
-    COALESCE(h.livestock_head_total, 0)        AS livestock_head_total,
-    (COALESCE(h.livestock_head_total, 0) > 0)  AS keeps_livestock,
+    COALESCE(st.livestock_head_total, 0)       AS livestock_head_total,
+    (COALESCE(st.livestock_head_total, 0) > 0) AS keeps_livestock,
 
-    COALESCE(h.fertilizer_use, false)          AS fertilizer_use,
-    COALESCE(h.improved_seed_use, false)       AS improved_seed_use,
-    COALESCE(h.access_to_machinery, false)     AS access_to_machinery,
-    COALESCE(h.access_to_finance, false)       AS access_to_finance,
-    COALESCE(h.uses_any_modern_input, false)   AS uses_any_modern_input,
+    COALESCE(ip.fertilizer_use, false)         AS fertilizer_use,
+    COALESCE(ip.improved_seed_use, false)      AS improved_seed_use,
+    COALESCE(ip.access_to_machinery, false)    AS access_to_machinery,
+    COALESCE(ip.access_to_finance, false)      AS access_to_finance,
+    COALESCE(ip.uses_any_modern_input, false)  AS uses_any_modern_input,
 
     COALESCE(m.is_primary_cooperative_member, false) AS is_primary_cooperative_member,
     COALESCE(m.is_cooperative_union_member, false)   AS is_cooperative_union_member,
@@ -392,6 +432,8 @@ SELECT
 FROM g2p_register_farmers f
 LEFT JOIN geo     g  ON g.farmer_id  = f.internal_record_id
 LEFT JOIN holding h  ON h.farmer_id  = f.internal_record_id
+LEFT JOIN stock   st ON st.farmer_id = f.internal_record_id
+LEFT JOIN inputs  ip ON ip.farmer_id = f.internal_record_id
 LEFT JOIN member  m  ON m.farmer_id  = f.internal_record_id
 LEFT JOIN score   sc ON sc.farmer_id = f.internal_record_id
 -- Registration crop children are native Farmer data. Combine their distinct
@@ -401,7 +443,14 @@ CROSS JOIN LATERAL (
            string_agg(commodity, ', ' ORDER BY commodity) AS main_crop_codes,
            count(*) AS main_crop_count
     FROM (
+      -- Crops linked to the farmer, plus legacy crops still linked to one of the
+      -- farmer's parcels; UNION keeps one entry per commodity.
       SELECT c.commodity::text AS commodity
+      FROM g2p_register_crops c
+      WHERE c.link_internal_record_id=f.internal_record_id
+        AND c.record_status='ACTIVE' AND c.commodity IS NOT NULL
+      UNION
+      SELECT c.commodity::text
       FROM g2p_register_crops c JOIN g2p_register_lands l ON l.internal_record_id=c.link_internal_record_id
       WHERE l.link_internal_record_id=f.internal_record_id AND l.record_status='ACTIVE'
         AND c.record_status='ACTIVE' AND c.commodity IS NOT NULL

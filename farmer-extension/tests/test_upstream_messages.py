@@ -53,6 +53,8 @@ ALREADY_EXPLAINED = (
     "update the members or the size so they match",
     "add every member of the household, including the head",
     "(select the land in the row)",
+    # Crop, livestock and farm-input rows that do not belong to the farmer (land_link_validation.py).
+    "a row does not belong to this farmer. Add the row again from the farmer's record.",
     "is not a phone number",
 )
 

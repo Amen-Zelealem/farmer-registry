@@ -158,6 +158,22 @@ ON CONFLICT ("section_id") DO UPDATE SET
   "cr_auto_approve_for_staff_portal" = EXCLUDED."cr_auto_approve_for_staff_portal",
   "cr_auto_approve_for_partner" = EXCLUDED."cr_auto_approve_for_partner";
 
+-- Crop, livestock and farm-input rows belong to the farmer, not to a land
+-- (their master register is Farmer). Upstream's table starts with a
+-- "parent-lookup" column that picks the row's parent; with the farmer as the
+-- parent the table fills the link itself, as it does for lands and phones, so
+-- the lookup is hidden. The land a row is on is not recorded for now.
+UPDATE "public"."g2p_register_sections" s
+SET "section_ui_schema" = jsonb_set(s."section_ui_schema", '{panels,0,panels,0,widgets,0,widget-data-columns}', (
+  SELECT jsonb_agg(c ORDER BY ord)
+  FROM jsonb_array_elements(s."section_ui_schema" #> '{panels,0,panels,0,widgets,0,widget-data-columns}')
+       WITH ORDINALITY x(c, ord)
+  WHERE c ->> 'column-key' IS DISTINCT FROM 'link_internal_record_id'))
+WHERE s."section_id" IN ('farmer_crops', 'farmer_crops_intake', 'farmer_livestock', 'farmer_livestock_intake',
+                         'farmer_farm_inputs', 'farmer_farm_inputs_intake')
+  AND jsonb_typeof(s."section_ui_schema" #> '{panels,0,panels,0,widgets,0,widget-data-columns}') = 'array'
+  AND s."section_ui_schema" #> '{panels,0,panels,0,widgets,0,widget-data-columns}' @> '[{"column-key": "link_internal_record_id"}]';
+
 -- Farmer photo for the intake form. The register's detail view already has the
 -- photo in the OAN farmer_header section (11_header_section.sql); the intake form has no
 -- header, so without this a photo could only be added after approval.

@@ -1,7 +1,9 @@
 -- OAN sections that upstream has no counterpart for. 20_layout.sql attaches
 -- them.
 --
---   farmer_phones         the farmer's phone numbers (FarmerPhone)
+--   farmer_phones         the farmer's phone numbers (FarmerPhone), each with
+--                         whether it is the farmer's own phone; the farmer's
+--                         has_personal_phone follows (derivations.py)
 --   farmer_email          the farmer's email address, beside the phone numbers
 --   farmer_land_summary   the farmer's land totals, derived, read only
 --   farmer_enumerator     who collected the record, where and when, read
@@ -22,6 +24,9 @@ WITH sections (section_id, section_register_id, mnemonic, description, is_list, 
           "widget-readonly": false, "widget-data-path": "c4f1d8e2-7a9b-4c5d-8e6f-1a2b3c4d5e6f.records",
           "widget-data-add-label": "add_phone_number", "widget-data-operations": {"add": true, "edit": true, "remove": true},
           "widget-data-columns": [
+            {"widget": "select", "column-key": "is_own_phone", "widget-type": "input", "widget-label": "has_personal_phone",
+             "widget-readonly": false, "widget-data-path": "is_own_phone",
+             "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}},
             {"widget": "select", "column-key": "phone_type", "widget-type": "input", "widget-label": "phone_type",
              "widget-readonly": false, "widget-data-path": "phone_type",
              "widget-data-source": {"type": "api", "method": "POST", "params": {"attribute_id": "PHONE_NUMBER_TYPE"}, "service": "attributes", "endpoint": "values", "labelKey": "value_display", "valueKey": "value_code"}},

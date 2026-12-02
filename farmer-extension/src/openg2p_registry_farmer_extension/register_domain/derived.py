@@ -253,6 +253,7 @@ FARMER_SEARCH_FIELDS = (
     "functional_record_id", "foundational_id", "rid",
     "first_name", "middle_name", "last_name",
     "first_name_local", "middle_name_local", "last_name_local",
+    "first_name_amharic", "father_name_amharic", "grandfather_name_amharic",
 )
 
 

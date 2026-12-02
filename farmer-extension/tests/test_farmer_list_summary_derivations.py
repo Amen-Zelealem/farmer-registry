@@ -42,6 +42,32 @@ def _farmer(**values):
     return SimpleNamespace(internal_record_id="f-1", phone_numbers=None, has_personal_phone=None, **values)
 
 
+def _phone(kind, own=None):
+    return SimpleNamespace(phone_type=kind, phone_e164=None, phone_number="911000001", is_own_phone=own)
+
+
+@pytest.mark.parametrize("phones, expected", [
+    ([("OTHER", True)], True),                    # the staff's answer on the row wins
+    ([("PRIMARY", False)], False),
+    ([("OTHER", False), ("SECONDARY", True)], True),
+    ([("PRIMARY", None)], True),                  # a row saved before it was asked: its type
+    ([("SECONDARY", None)], True),
+    ([("OTHER", None)], False),                   # an "other" number is someone else's
+])
+def test_has_personal_phone_follows_the_own_phone_rows(phones, expected):
+    farmer = _farmer()
+    rows = [_phone(kind, own) for kind, own in phones]
+    asyncio.run(derivations.refresh_farmer(_Session(farmer, [], rows), "f-1"))
+    assert farmer.has_personal_phone is expected
+
+
+def test_no_phone_row_keeps_the_farmers_answer():
+    farmer = _farmer()
+    farmer.has_personal_phone = False
+    asyncio.run(derivations.refresh_farmer(_Session(farmer, [], []), "f-1"))
+    assert farmer.has_personal_phone is False
+
+
 def test_plots_and_mobile_number_follow_the_rows():
     farmer = _farmer()
     phones = [SimpleNamespace(phone_type="MOBILE", phone_e164="+251911000001", phone_number="911000001"),
@@ -77,3 +103,18 @@ def test_a_later_approval_never_moves_the_registration_date():
     farmer = _farmer(registration_date=date(2026, 10, 30), last_approved_at=datetime(2026, 11, 17, 6, 6))
     asyncio.run(derivations.refresh_farmer(_Session(farmer, [], []), "f-1"))
     assert farmer.registration_date == date(2026, 10, 30)
+
+
+@pytest.mark.parametrize("record, refused", [
+    ({"first_name": "Almaz", "birth_date": "1990-01-01", "estimated_age": None}, False),
+    ({"first_name": "Almaz", "birth_date": None, "estimated_age": 34}, False),
+    ({"first_name": "Almaz", "birth_date": "", "estimated_age": 0}, False),     # an infant
+    ({"first_name": "Almaz", "birth_date": "", "estimated_age": None}, True),
+    ({"first_name": "Almaz", "is_head": True}, False),                        # a partial update
+    ({"first_name": "Almaz", "birth_date": None, "estimated_age": None, "edit_action": "DELETE"}, False),
+])
+def test_a_member_needs_a_birth_date_or_an_age(record, refused):
+    problems = derivations.birth_date_or_age_problems(record)
+    assert bool(problems) is refused
+    if refused:
+        assert problems == ["Household member Almaz: enter the birth date or, if it is not known, the estimated age."]

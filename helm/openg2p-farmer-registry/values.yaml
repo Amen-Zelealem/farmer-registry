@@ -184,7 +184,7 @@ registry:
       appConfig:
         idTypes:
           farmer:
-            idLength: 12
+            idLength: 10
           household:
             idLength: 10
       hostname: '{{ tpl .Values.global.idGeneratorHostname $ }}'

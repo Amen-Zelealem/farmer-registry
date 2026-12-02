@@ -4,7 +4,7 @@ Upstream gap (registry-platform): the intake ingest worker inserts a register ro
 placeholder functional_record_id "TEMP-<hex>", queues the id allocation and fans out
 outgestion from that row at once. The functional-id allocation worker later writes the FR- id
 on the live row, but never fans out again. So every farmer's first notice carries TEMP-, and
-the Crop and Livestock receivers refuse it (their farmer_id must be FR- and 12 digits). Only a
+the Crop and Livestock receivers refuse it (they accept only an FR- Farmer ID). Only a
 later approved change, which fans out from the live row, sends the FR- id.
 
 This task closes that gap without touching platform code or tables directly. It finds Farmer

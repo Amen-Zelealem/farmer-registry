@@ -179,11 +179,12 @@ WHERE s."section_id" IN ('farmer_crops', 'farmer_crops_intake', 'farmer_livestoc
 -- header, so without this a photo could only be added after approval.
 --
 -- The widget is OAN's own (ui/staff-ui/overrides/src/oan/widgets/): one picker
--- (a phone offers its camera or its gallery), preview, replace, remove. The widget
--- package uploads a section's photo, and sets record_image_document_id, the
--- field the detail view's header shows, only for widgets of type
--- "header-section". So the section declares that type, and "widget-variant"
--- selects the OAN widget; every other header-section stays upstream's. It is
+-- (a phone offers its camera or its gallery), preview, replace, remove. It
+-- uploads the photo when picked and sets record_image_document_id, the field
+-- the detail view's header shows. The section declares the type
+-- "header-section", so the shown image ("imageUrl") is left out of the saved
+-- records, and "widget-variant" selects the OAN widget; every other
+-- header-section stays upstream's. It is
 -- attached to the intake form only (20_layout.sql), so the detail view does not
 -- get a second picker for the same field.
 --

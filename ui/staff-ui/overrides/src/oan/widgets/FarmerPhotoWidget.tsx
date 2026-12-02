@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState, type DragEvent } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import {
     getValueByPath,
     setValueByPath,
@@ -9,18 +9,9 @@ import {
     useWidgetContext,
     type WidgetRootState,
 } from '@openg2p/registry-widgets';
+import { withCsrfHeaders } from '@/shared/utils/csrf';
 
 export const FARMER_PHOTO_VARIANT = 'oan-farmer-photo';
-
-// The shape the widget package's file collector recognises as a fresh upload.
-type SerializedFile = {
-    __type: 'File';
-    name: string;
-    type: string;
-    size: number;
-    lastModified: number;
-    data: string;
-};
 
 type Config = Record<string, any>;
 
@@ -28,6 +19,10 @@ const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const DEFAULTS = { maxDimension: 750, maxSizeKb: 100, imageSize: 160, jpegQuality: 0.82 };
 const MIN_JPEG_QUALITY = 0.5;
 const JPEG_QUALITY_STEP = 0.08;
+// The staff UI's own document upload route (its section saves use it too).
+const UPLOAD_URL = '/api/shared/upload-document';
+const UPLOAD_TIMEOUT_MS = 60000;
+const NEXT_BUTTON = '.intake-form-save-btn';
 
 const LABELS: Record<string, string> = {
     farmer_photo_upload: 'Upload photo',
@@ -38,18 +33,37 @@ const LABELS: Record<string, string> = {
     farmer_photo_bad_type: 'Use a JPEG, PNG or WebP image.',
     farmer_photo_too_large: 'The photo is larger than {size} KB after resizing. Choose a smaller image, or take the photo again.',
     farmer_photo_unreadable: 'The image could not be read. Choose another photo, or take it again.',
+    farmer_photo_uploading: 'Saving the photo…',
+    farmer_photo_upload_failed: 'The photo was not saved. Try again.',
+    farmer_photo_retry: 'Try again',
 };
 
-const isSerializedFile = (value: unknown): value is SerializedFile =>
-    !!value && typeof value === 'object' && (value as SerializedFile).__type === 'File';
-
-const readAsBase64 = (blob: Blob): Promise<string> =>
+const readAsDataUrl = (blob: Blob): Promise<string> =>
     new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+        reader.onload = () => resolve(String(reader.result));
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(blob);
     });
+
+// Store the photo as a document. Only an answer naming the stored document
+// counts: anything else, including a 200 without one, is a failure.
+async function uploadPhoto(file: File): Promise<string> {
+    const body = new FormData();
+    body.append('documents', file);
+    body.append('bucket', 'documents');
+    const response = await fetch(UPLOAD_URL, {
+        method: 'POST',
+        body,
+        credentials: 'include',
+        headers: withCsrfHeaders('POST'),
+        signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+    });
+    const documents = response.ok ? await response.json() : null;
+    const id: unknown = Array.isArray(documents) ? documents[0]?.document_id : undefined;
+    if (typeof id !== 'string' || !id) throw new Error('the photo was not stored');
+    return id;
+}
 
 // Crop the photo to a 4:5 portrait aspect ratio and scale it down so its
 // height is at most maxDimension, as JPEG (standard MOSIP/Fayda passport specs).
@@ -109,14 +123,18 @@ async function shrink(file: File, maxDimension: number, initialQuality: number, 
 const jpegName = (name: string) => `${name.replace(/\.[^.]+$/, '') || 'photo'}.jpg`;
 
 /**
- * Farmer photo for the intake form: one picker, see it straight away, replace
- * or remove it. A phone offers its camera or its gallery for an image input,
- * and a computer a file dialog, so one picker covers both.
+ * Farmer photo for the intake form: one picker, see it, replace or remove it.
+ * A phone offers its camera or its gallery for an image input, and a computer
+ * a file dialog, so one picker covers both.
  *
- * The picked photo is stored, as the widget package's serialized file, at the
- * widget's "imageUrl" path. On save the staff UI uploads it and sets the field
- * of the "image" path, record_image_document_id, which the record's header
- * shows as the farmer's picture. A stored photo arrives at "imageUrl" as a URL.
+ * The widget stores the picked photo itself. The staff UI's intake save
+ * uploads only "_direct_file" section files, not the "_profile" file the
+ * widget package makes of a header-section photo, so a photo left to the save
+ * is never stored. On selection it is uploaded, and only once the document
+ * store names it is the document id set at the widget's "image" path
+ * (record_image_document_id, saved with the section) and the photo shown. The
+ * "imageUrl" path holds what to show: the picked photo, or the URL a read
+ * returns for a saved one. It is not saved.
  *
  * Section metadata:
  *   widget: "header-section", widget-variant: "oan-farmer-photo"
@@ -126,12 +144,15 @@ const jpegName = (name: string) => `${name.replace(/\.[^.]+$/, '') || 'photo'}.j
  */
 export function FarmerPhotoWidget({ config }: { config: Config }) {
     const dispatch = useDispatch();
+    const store = useStore<WidgetRootState>();
     const { t, schemaData } = useWidgetContext();
     const values = useSelector((state: WidgetRootState) => state.widget.values);
     const inputId = useId();
     const fileInput = useRef<HTMLInputElement>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    // A prepared photo that was not stored, kept for "Try again".
+    const [unsaved, setUnsaved] = useState<File | null>(null);
     const [dragging, setDragging] = useState(false);
 
     const paths = (config['widget-data-path'] ?? {}) as Record<string, string>;
@@ -150,30 +171,62 @@ export function FarmerPhotoWidget({ config }: { config: Config }) {
     );
     const title = config['widget-label'] ? label(String(config['widget-label'])) : '';
 
-    const value = paths.imageUrl
-        ? getValueByPath(values, paths.imageUrl) ?? getValueByPath(schemaData ?? {}, paths.imageUrl)
-        : undefined;
+    // null is a removed photo: only a value never set falls back to the read.
+    const current = paths.imageUrl ? getValueByPath(values, paths.imageUrl) : undefined;
+    const value =
+        current === undefined && paths.imageUrl ? getValueByPath(schemaData ?? {}, paths.imageUrl) : current;
+    const preview: string | null =
+        typeof value === 'string' && value
+            ? value
+            : value && typeof value === 'object' && typeof value.presigned_url === 'string'
+              ? value.presigned_url
+              : null;
 
-    const [preview, setPreview] = useState<string | null>(null);
-    useEffect(() => {
-        if (isSerializedFile(value) && value.data) setPreview(`data:${value.type};base64,${value.data}`);
-        else if (typeof value === 'string' && value) setPreview(value);
-        else if (value && typeof value === 'object' && typeof value.presigned_url === 'string') setPreview(value.presigned_url);
-        else setPreview(null);
-    }, [value]);
-
-    const store = useCallback(
-        (next: SerializedFile | null) => {
-            if (!paths.imageUrl) return;
-            dispatch(setValues(setValueByPath({ ...values }, paths.imageUrl, next)));
+    // Read the store when writing: other fields may have changed during the upload.
+    const keep = useCallback(
+        (documentId: string | null, shown: string | null) => {
+            if (!paths.image || !paths.imageUrl) return;
+            const withId = setValueByPath(store.getState().widget.values, paths.image, documentId);
+            dispatch(setValues(setValueByPath(withId, paths.imageUrl, shown)));
         },
-        [dispatch, paths.imageUrl, values],
+        [dispatch, paths.image, paths.imageUrl, store],
     );
+
+    const save = useCallback(
+        async (file: File) => {
+            setError(null);
+            setUnsaved(null);
+            setBusy(true);
+            try {
+                const shown = await readAsDataUrl(file);
+                keep(await uploadPhoto(file), shown);
+            } catch {
+                setUnsaved(file);
+                setError(label('farmer_photo_upload_failed'));
+            } finally {
+                setBusy(false);
+            }
+        },
+        [keep, label],
+    );
+
+    // A section saved while the photo is on its way would be saved without it.
+    useEffect(() => {
+        if (!busy) return;
+        const hold = (event: Event) => {
+            if (!(event.target as Element | null)?.closest?.(NEXT_BUTTON)) return;
+            event.preventDefault();
+            event.stopPropagation();
+        };
+        document.addEventListener('click', hold, true);
+        return () => document.removeEventListener('click', hold, true);
+    }, [busy]);
 
     const accept = useCallback(
         async (file: File | undefined) => {
             if (!file) return;
             setError(null);
+            setUnsaved(null);
             if (!ACCEPTED_TYPES.includes(file.type)) {
                 setError(label('farmer_photo_bad_type'));
                 return;
@@ -191,21 +244,20 @@ export function FarmerPhotoWidget({ config }: { config: Config }) {
                     return;
                 }
                 const resized = blob !== file;
-                store({
-                    __type: 'File',
-                    name: resized ? jpegName(file.name) : file.name,
-                    type: resized ? 'image/jpeg' : file.type,
-                    size: blob.size,
-                    lastModified: file.lastModified || Date.now(),
-                    data: await readAsBase64(blob),
-                });
+                await save(
+                    new File([blob], resized ? jpegName(file.name) : file.name, {
+                        type: resized ? 'image/jpeg' : file.type,
+                        lastModified: file.lastModified || Date.now(),
+                    }),
+                );
             } catch {
+                // save() reports its own failures; this is the image itself.
                 setError(label('farmer_photo_unreadable'));
             } finally {
                 setBusy(false);
             }
         },
-        [format.jpegQuality, format.maxDimension, label, maxSizeKb, store],
+        [format.jpegQuality, format.maxDimension, label, maxSizeKb, save],
     );
 
     const onDrop = (event: DragEvent<HTMLDivElement>) => {
@@ -276,13 +328,24 @@ export function FarmerPhotoWidget({ config }: { config: Config }) {
                                     disabled={disabled}
                                     onClick={() => {
                                         setError(null);
-                                        store(null);
+                                        setUnsaved(null);
+                                        keep(null, null);
                                     }}
                                 >
                                     {label('farmer_photo_remove')}
                                 </button>
                             )}
+                            {unsaved && (
+                                <button type="button" disabled={disabled} onClick={() => void save(unsaved)}>
+                                    {label('farmer_photo_retry')}
+                                </button>
+                            )}
                         </div>
+                        {busy && (
+                            <span className="oan-photo-hint" role="status">
+                                {label('farmer_photo_uploading')}
+                            </span>
+                        )}
                         <span className="oan-photo-hint">{label('farmer_photo_hint')}</span>
                         {error && (
                             <span className="oan-photo-error" role="alert">

@@ -13,6 +13,9 @@ def install():
     from .register_domain.services.attribute_messages import install_attribute_messages
     from .register_domain.services.outgest_json import install_outgest_json
     from .register_domain.services.dci_photo import install_dci_photo
+    from .register_domain.services.g2p_intake_form_data_service import (
+        install_record_image_url_resolution,
+    )
     from .odk import install as install_odk
 
     install_registrant_auth_compat()
@@ -21,3 +24,4 @@ def install():
     install_outgest_json()
     install_odk()
     install_dci_photo()
+    install_record_image_url_resolution()

@@ -23,6 +23,10 @@ ingress:
     existingGateway: istio-system/development
 # Map boundaries and the region/zone/woreda/kebele filters come from Master Data's
 # public geography catalogue (anonymous, read-only GET /public/geography/...).
-# The dashboard requires this URL; without it the map and filter calls fail.
+# The dev deploy renders the central oan-helm dashboard chart, which has no
+# masterData setting and reads the URL from env only; env values go through tpl
+# in both charts, so the URL is set once, under masterData, and env follows it.
+masterData:
+  url: http://commons-services-master-data-api.commons.svc.cluster.local
 env:
-  MASTER_DATA_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+  MASTER_DATA_URL: '{{ .Values.masterData.url | trimSuffix "/" }}'

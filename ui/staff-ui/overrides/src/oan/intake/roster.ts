@@ -19,14 +19,14 @@ export const MEMBERS_WIDGET = 'members_table';
 const HOUSEHOLD = '9055ab43-c85d-4833-bd00-ca657bb72644';
 // The farmer of the intake form (the Farmer register's fields): the Household
 // Head answer of the household link, and the personal details.
-const FARMER = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';
+export const FARMER = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';
 const COUNT_FIELDS = {
     size: 'size_of_group',
     male: 'number_of_male_members',
     female: 'number_of_female_members',
 } as const;
 
-type Row = Record<string, unknown>;
+export type Row = Record<string, unknown>;
 
 function count(values: Record<string, unknown>, field: string): number | null {
     const config = widgetConfig(field);
@@ -37,7 +37,7 @@ function count(values: Record<string, unknown>, field: string): number | null {
     return Number.isInteger(number) ? number : null;
 }
 
-function isTrue(value: unknown): boolean {
+export function isTrue(value: unknown): boolean {
     return value === true || value === 1 || (typeof value === 'string' && ['true', 'yes', '1'].includes(value.toLowerCase()));
 }
 
@@ -63,7 +63,7 @@ function day(value: unknown): string {
 }
 
 /** First name, last name and birth date (the server's household_roster_head.person_key); null unless all three. */
-function personKey(person: Row): string | null {
+export function personKey(person: Row): string | null {
     const first = text(person.first_name);
     const last = text(person.last_name);
     const born = day(person.birth_date);
@@ -138,6 +138,10 @@ export function rosterProblem(values: Record<string, unknown>, t: Translate): st
     if (heads > 1) return t('oan_roster_two_heads');
     if (members.some((row) => !isTrue(row.is_head) && blank(row.relationship_to_the_head))) {
         return t('oan_roster_relationship');
+    }
+    // Self is the head's own answer (the server's upstream_relationship_self).
+    if (members.some((row) => !isTrue(row.is_head) && String(row.relationship_to_the_head ?? '').toUpperCase() === 'SELF')) {
+        return t('oan_roster_relationship_self');
     }
     const expectedMale = count(values, COUNT_FIELDS.male);
     const expectedFemale = count(values, COUNT_FIELDS.female);

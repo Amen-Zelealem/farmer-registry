@@ -11,10 +11,12 @@ import { brandingToWidgetTheme } from './brandingToWidgetTheme';
 import '@/oan/widgets/register';
 // OAN: the intake form's Next guard and server-refusal notification
 // (src/oan/intake/). Everything else in this file is upstream's.
+import { installFarmerHead } from '@/oan/intake/householdHead';
 import { installNextGuard } from '@/oan/intake/nextGuard';
 import { installServerNotice } from '@/oan/intake/serverNotice';
 import { installSubmitOnce } from '@/oan/intake/submitOnce';
 import { intakeText } from '@/oan/intake/text';
+import { withExcludedValues } from '@/oan/widgets/excludedValues';
 
 type RegistryWidgetProviderProps = ComponentProps<typeof WidgetProvider>;
 type Store = Parameters<typeof installNextGuard>[1];
@@ -36,6 +38,13 @@ export function RegistryWidgetProvider({
     [config.branding],
   );
 
+  // OAN: a select's "exclude_values" (widget-data-source params) leaves those
+  // codes out of its options (src/oan/widgets/excludedValues.ts).
+  const excluding = useMemo(
+    () => withExcludedValues(handler ?? dataSourceRequestHandler),
+    [handler],
+  );
+
   // OAN: the guard listens for this provider's Next buttons only.
   const rootRef = useRef<HTMLDivElement>(null);
   const store = (props as { store?: Store }).store;
@@ -48,8 +57,10 @@ export function RegistryWidgetProvider({
     installServerNotice(() => currentStore, () => translateRef.current);
     installSubmitOnce();
     const remove = installNextGuard(rootRef.current, store, (key) => translateRef.current(key));
+    const removeHead = installFarmerHead(store as never);
     return () => {
       remove();
+      removeHead();
       if (currentStore === store) currentStore = null;
     };
   }, [store]);
@@ -59,7 +70,7 @@ export function RegistryWidgetProvider({
       {...props}
       t={t ?? translations}
       theme={theme ?? brandingTheme}
-      dataSourceRequestHandler={handler ?? dataSourceRequestHandler}
+      dataSourceRequestHandler={excluding}
     >
       <div ref={rootRef} style={{ display: 'contents' }}>
         {children}

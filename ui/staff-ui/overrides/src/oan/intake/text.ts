@@ -23,6 +23,8 @@ const ENGLISH: Record<string, string> = {
     oan_roster_another_member: 'another member',
     oan_roster_relationship:
         'Relationship to the head: missing for a member who is not the head. Pick it for every other member.',
+    oan_roster_relationship_self:
+        'Relationship to the head: Self is only for the head. Tick Head of household for that member, or pick their relationship.',
     oan_roster_genders:
         "Household members: {male} male and {female} female are entered, but the household says {expectedMale} male and {expectedFemale} female. Correct the members' gender or the household's counts so they match.",
 };

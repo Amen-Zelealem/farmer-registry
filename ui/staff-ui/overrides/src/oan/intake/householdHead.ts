@@ -123,12 +123,27 @@ type Store = {
     subscribe?: (listener: () => void) => () => void;
 };
 
-/** Keep the farmer's head row while the members table is on screen. Returns the remover. */
-export function installFarmerHead(store: Store): () => void {
+// The intake form's open section (nextGuard.ts uses the same class). The same
+// members table is on the Farmer record's household tab and in change request
+// views; there the farmer's household is already registered and its roster is
+// left exactly as it is.
+const INTAKE_SECTION = '.intake-form-accordion-content';
+
+/** Whether the members table shown inside `root` belongs to an intake form. */
+export function onIntakeForm(root: ParentNode): boolean {
+    const table = root.querySelector(`[data-widget-id="${MEMBERS_WIDGET}"]`);
+    return !!table?.closest(INTAKE_SECTION);
+}
+
+/**
+ * Keep the farmer's head row while the members table of the intake form inside
+ * `root` is on screen. Returns the remover.
+ */
+export function installFarmerHead(root: ParentNode, store: Store): () => void {
     if (typeof store.subscribe !== 'function') return () => undefined;
     let writing = false;
     const sync = () => {
-        if (writing) return;
+        if (writing || !onIntakeForm(root)) return;
         const path = widgetConfig(MEMBERS_WIDGET)?.['widget-data-path'];
         if (typeof path !== 'string') return;
         const values = store.getState().widget.values;

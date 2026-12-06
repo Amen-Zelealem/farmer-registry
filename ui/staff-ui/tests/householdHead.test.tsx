@@ -88,12 +88,30 @@ describe('the farmer as household head', () => {
         expect(rosterProblem(form({ is_household_head: true }, rows, household), t)).toBeNull();
     });
 
-    it('keeps the farmer row in a widget store', () => {
+    function screen(intake: boolean) {
+        const root = document.createElement('div');
+        root.innerHTML = intake
+            ? '<div class="intake-form-accordion-content"><div data-widget-id="members_table"></div></div>'
+            : '<div class="registry-view"><div data-widget-id="members_table"></div></div>';
+        return root;
+    }
+
+    it('keeps the farmer row in a widget store on the intake form', () => {
         const store = createWidgetStore();
         store.dispatch(setValues(form({ is_household_head: true }, [spouse])));
-        const remove = installFarmerHead(store as never);
+        const remove = installFarmerHead(screen(true), store as never);
         const rows = getValueByPath(store.getState().widget.values, MEMBERS_PATH) as Record<string, unknown>[];
         expect(rows.map((row) => row.first_name)).toEqual(['Abebe', 'Almaz']);
+        remove();
+    });
+
+    it('leaves the members table of a registered record or change request alone', () => {
+        const store = createWidgetStore();
+        const head = { first_name: 'Abebe', last_name: 'Tadesse', birth_date: '1980-02-01', is_head: true, internal_record_id: 'm1' };
+        store.dispatch(setValues(form({ is_household_head: true, link_internal_record_id: 'h1' }, [head, spouse])));
+        const remove = installFarmerHead(screen(false), store as never);
+        const rows = getValueByPath(store.getState().widget.values, MEMBERS_PATH) as Record<string, unknown>[];
+        expect(rows).toEqual([head, spouse]);
         remove();
     });
 });

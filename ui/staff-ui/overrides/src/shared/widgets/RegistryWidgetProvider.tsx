@@ -57,7 +57,7 @@ export function RegistryWidgetProvider({
     installServerNotice(() => currentStore, () => translateRef.current);
     installSubmitOnce();
     const remove = installNextGuard(rootRef.current, store, (key) => translateRef.current(key));
-    const removeHead = installFarmerHead(store as never);
+    const removeHead = installFarmerHead(rootRef.current, store as never);
     return () => {
       remove();
       removeHead();

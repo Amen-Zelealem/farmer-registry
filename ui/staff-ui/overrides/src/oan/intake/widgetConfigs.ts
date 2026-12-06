@@ -15,8 +15,18 @@ export type WidgetConfig = Record<string, unknown>;
 
 const mounted = new Map<string, WidgetConfig>();
 
+const listeners = new Map<string, Set<() => void>>();
+
 export function widgetConfig(widgetId: string): WidgetConfig | undefined {
     return mounted.get(widgetId);
+}
+
+/** Call `listener` each time the widget is mounted (its config recorded). Returns the remover. */
+export function onWidgetMounted(widgetId: string, listener: () => void): () => void {
+    const set = listeners.get(widgetId) ?? new Set();
+    set.add(listener);
+    listeners.set(widgetId, set);
+    return () => set.delete(listener);
 }
 
 type Props = { config: WidgetConfig } & Record<string, unknown>;
@@ -31,6 +41,7 @@ function recorder(original: Component): Component {
         useEffect(() => {
             if (typeof id !== 'string') return undefined;
             mounted.set(id, config);
+            listeners.get(id)?.forEach((listener) => listener());
             return () => {
                 if (mounted.get(id) === config) mounted.delete(id);
             };

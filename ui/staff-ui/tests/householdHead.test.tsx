@@ -1,0 +1,142 @@
+// The farmer is the household head among the members on Yes, as on the ODK
+// form, and the members' relationship choices leave out SELF.
+import { describe, expect, it, vi } from 'vitest';
+import { createWidgetStore, getValueByPath, setValues } from '@openg2p/registry-widgets';
+
+const MEMBERS_PATH = '52979fdd-220c-48dd-8de0-0a434e786427.records';
+vi.mock('../overrides/src/oan/intake/widgetConfigs', () => ({
+    widgetConfig: (id: string) => (id === 'members_table' ? { 'widget-data-path': MEMBERS_PATH } : undefined),
+    onWidgetMounted: () => () => undefined,
+}));
+
+import { installFarmerHead, rowsWithFarmerHead } from '../overrides/src/oan/intake/householdHead';
+import { rosterProblem } from '../overrides/src/oan/intake/roster';
+import { withExcludedValues } from '../overrides/src/oan/widgets/excludedValues';
+
+const FARMER = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';
+const HOUSEHOLD = '9055ab43-c85d-4833-bd00-ca657bb72644';
+const t = (key: string) => key;
+
+function form(farmer: Record<string, unknown>, rows: Record<string, unknown>[] = [], household: Record<string, unknown> = {}) {
+    return {
+        [FARMER]: {
+            first_name: 'Abebe', middle_name: 'Kebede', last_name: 'Tadesse', gender: 'MALE',
+            birth_date: '1980-02-01', ...farmer,
+        },
+        [HOUSEHOLD]: household,
+        '52979fdd-220c-48dd-8de0-0a434e786427': { records: rows },
+    } as Record<string, unknown>;
+}
+
+const spouse = { first_name: 'Almaz', last_name: 'Bekele', gender: 'FEMALE', is_head: false, relationship_to_the_head: 'SPOUSE' };
+
+describe('the farmer as household head', () => {
+    it('adds the farmer as the head on Yes, before the other members', () => {
+        const rows = rowsWithFarmerHead(form({ is_household_head: true }, [spouse]), [spouse]);
+        expect(rows).toHaveLength(2);
+        expect(rows![0]).toMatchObject({
+            first_name: 'Abebe', last_name: 'Tadesse', birth_date: '1980-02-01', gender: 'MALE',
+            is_head: true, relationship_to_the_head: null, edit_action: 'ADD',
+        });
+        expect(rows![1]).toBe(spouse);
+    });
+
+    it('leaves the rows alone once the farmer is the head row', () => {
+        const values = form({ is_household_head: true });
+        const rows = rowsWithFarmerHead(values, [spouse])!;
+        expect(rowsWithFarmerHead(values, rows)).toBeNull();
+    });
+
+    it('refreshes the head row when the farmer details change', () => {
+        const head = { ...rowsWithFarmerHead(form({ is_household_head: true }), [])![0], internal_record_id: 'm1', edit_action: 'NO_CHANGE' };
+        const rows = rowsWithFarmerHead(form({ is_household_head: true, gender: 'FEMALE', middle_name: 'Alemu' }), [head]);
+        expect(rows![0]).toMatchObject({ internal_record_id: 'm1', gender: 'FEMALE', middle_name: 'Alemu', edit_action: 'UPDATE' });
+    });
+
+    it('marks the farmer listed as an ordinary member as the head instead of adding a second row', () => {
+        const listed = { first_name: 'abebe', last_name: 'TADESSE', birth_date: '1980-02-01', is_head: false, relationship_to_the_head: 'SELF' };
+        const rows = rowsWithFarmerHead(form({ is_household_head: true }), [listed, spouse]);
+        expect(rows).toHaveLength(2);
+        expect(rows![0]).toMatchObject({ is_head: true, relationship_to_the_head: null });
+    });
+
+    it('finds the head row of a farmer known by age only by name', () => {
+        const values = form({ is_household_head: true, birth_date: null, estimated_age: 40 });
+        const head = { first_name: 'Abebe', middle_name: 'Kebede', last_name: 'Tadesse', gender: 'MALE', estimated_age: 40, is_head: true, internal_record_id: 'm1' };
+        expect(rowsWithFarmerHead(values, [head, spouse])).toBeNull();
+    });
+
+    it('takes the head row out on No, and leaves another head the officer entered', () => {
+        const added = rowsWithFarmerHead(form({ is_household_head: true }), [spouse])!;
+        expect(rowsWithFarmerHead(form({ is_household_head: false }), added)).toEqual([spouse]);
+        const saved = [{ ...added[0], internal_record_id: 'm1', edit_action: 'NO_CHANGE' }, spouse];
+        expect(rowsWithFarmerHead(form({ is_household_head: false }), saved)![0]).toMatchObject({ edit_action: 'DELETE' });
+        const otherHead = { ...spouse, is_head: true, relationship_to_the_head: null };
+        expect(rowsWithFarmerHead(form({ is_household_head: false }), [otherHead])).toBeNull();
+    });
+
+    it('does nothing for an existing household, an unanswered question or an unnamed farmer', () => {
+        expect(rowsWithFarmerHead(form({ is_household_head: true, link_internal_record_id: 'h1' }), [spouse])).toBeNull();
+        expect(rowsWithFarmerHead(form({ is_household_head: null }), [spouse])).toBeNull();
+        expect(rowsWithFarmerHead(form({ is_household_head: true, first_name: '' }), [spouse])).toBeNull();
+    });
+
+    it('counts the farmer in the household size, as ODK does', () => {
+        const household = { size_of_group: 2, number_of_male_members: 1, number_of_female_members: 1 };
+        const values = form({ is_household_head: true }, [spouse], household);
+        const rows = rowsWithFarmerHead(values, [spouse])!;
+        expect(rosterProblem(form({ is_household_head: true }, rows, household), t)).toBeNull();
+    });
+
+    function screen(intake: boolean) {
+        const root = document.createElement('div');
+        root.innerHTML = intake
+            ? '<div class="intake-form-accordion-content"><div data-widget-id="members_table"></div></div>'
+            : '<div class="registry-view"><div data-widget-id="members_table"></div></div>';
+        return root;
+    }
+
+    it('keeps the farmer row in a widget store on the intake form', () => {
+        const store = createWidgetStore();
+        store.dispatch(setValues(form({ is_household_head: true }, [spouse])));
+        const remove = installFarmerHead(screen(true), store as never);
+        const rows = getValueByPath(store.getState().widget.values, MEMBERS_PATH) as Record<string, unknown>[];
+        expect(rows.map((row) => row.first_name)).toEqual(['Abebe', 'Almaz']);
+        remove();
+    });
+
+    it('leaves the members table of a registered record or change request alone', () => {
+        const store = createWidgetStore();
+        const head = { first_name: 'Abebe', last_name: 'Tadesse', birth_date: '1980-02-01', is_head: true, internal_record_id: 'm1' };
+        store.dispatch(setValues(form({ is_household_head: true, link_internal_record_id: 'h1' }, [head, spouse])));
+        const remove = installFarmerHead(screen(false), store as never);
+        const rows = getValueByPath(store.getState().widget.values, MEMBERS_PATH) as Record<string, unknown>[];
+        expect(rows).toEqual([head, spouse]);
+        remove();
+    });
+});
+
+describe('a member other than the head', () => {
+    it('may not be Self', () => {
+        const head = rowsWithFarmerHead(form({ is_household_head: true }), [])![0];
+        const self = { ...spouse, relationship_to_the_head: 'SELF' };
+        expect(rosterProblem(form({ is_household_head: true }, [head, self]), t)).toBe('oan_roster_relationship_self');
+    });
+});
+
+describe('exclude_values', () => {
+    const list = [{ value_code: 'SELF' }, { value_code: 'SPOUSE' }, { value_code: 'CHILD' }];
+
+    it('leaves the named codes out and does not send the parameter', async () => {
+        const handler = vi.fn(async () => list);
+        const options = await withExcludedValues(handler)('attributes', 'values', 'POST',
+            { attribute_id: 'RELATIONSHIP_TO_HEAD', exclude_values: ['SELF'] });
+        expect(options).toEqual([{ value_code: 'SPOUSE' }, { value_code: 'CHILD' }]);
+        expect(handler).toHaveBeenCalledWith('attributes', 'values', 'POST', { attribute_id: 'RELATIONSHIP_TO_HEAD' }, undefined);
+    });
+
+    it('passes other requests through unchanged', async () => {
+        const handler = vi.fn(async () => list);
+        expect(await withExcludedValues(handler)('attributes', 'values', 'POST', { attribute_id: 'GENDER' })).toBe(list);
+    });
+});

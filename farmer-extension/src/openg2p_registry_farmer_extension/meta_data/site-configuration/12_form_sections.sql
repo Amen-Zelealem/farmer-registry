@@ -120,6 +120,14 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date_ec",
      "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date_ec", "operator": "notEmpty"}}]}}'),
   ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 4, '{"widget-id": "estimated_age", "widget-data-format": {"allowSigned": false, "numericType": "integer"}}'),
+  -- The age is calculated from the birth date: upstream disables the age once
+  -- there is a birth date, and this widget (it renders nothing) fills it in
+  -- completed years when the birth date is picked or changed.
+  ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 7,
+   '{"widget": "oan-age-from-birth-date", "widget-id": "age_from_birth_date", "widget-type": "input",
+     "widget-label": "estimated_age", "widget-readonly": false, "widget-required": false,
+     "widget-data-path": {"birthDate": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date",
+                          "age": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.estimated_age"}}'),
   ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 2, 1,
    '{"widget": "select", "widget-id": "language_spoken", "widget-type": "input", "widget-label": "farmers_language",
      "widget-readonly": false, "widget-required": true,

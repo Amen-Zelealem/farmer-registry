@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import { FileInputWidget, HeaderSectionWidget, widgetRegistry } from '@openg2p/registry-widgets';
+import { AGE_FROM_BIRTH_DATE_WIDGET, AgeFromBirthDateWidget } from './AgeFromBirthDateWidget';
 import { DOCUMENT_SLOT_VARIANT, DOCUMENTS_VARIANT, DocumentsWidget } from './DocumentsWidget';
 import { EnumeratorPositionWidget } from './EnumeratorPositionWidget';
 import { FAYDA_ID_WIDGET, FaydaIdWidget } from './FaydaIdWidget';
@@ -50,6 +51,8 @@ widgetRegistry.register({ widget: 'oan-file-cell', component: FileCellWidget as 
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
 widgetRegistry.register({ widget: 'oan-enumerator-position', component: EnumeratorPositionWidget as never });
 widgetRegistry.register({ widget: 'oan-local-name', component: LocalNameWidget as never });
+// The estimated age, filled from the birth date (the library has no calculated fields).
+widgetRegistry.register({ widget: AGE_FROM_BIRTH_DATE_WIDGET, component: AgeFromBirthDateWidget as never });
 // The Fayda ID field: the library's text input, with the whitespace around a
 // typed or pasted ID taken off before it is validated (G2R-595).
 widgetRegistry.register({ widget: FAYDA_ID_WIDGET, component: FaydaIdWidget });

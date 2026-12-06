@@ -2,9 +2,8 @@
 
 The platform returns intake submission records with mapped columns only, so a
 submission shows its photo only while the extension adds record_image_url on
-read. The behaviour itself is tested against the platform in
-test/runtime/extension/test_intake_record_image_urls.py, which CI does not run,
-so this checks the wiring without the platform installed.
+read. The behaviour itself, for photos saved by the web form and by ODK, is
+tested in test_intake_photo_urls.py; this checks that runtime.install() wires it.
 """
 
 import ast

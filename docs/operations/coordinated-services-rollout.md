@@ -13,6 +13,10 @@ outside Farmer ownership.
   its pinned image and the four reviewed authentication environment literals;
   the guard preserves all other fields, resources, routes, Secrets and workloads.
   Staging retains its image-only guard.
+- The dashboard UI takes image-only rollouts, plus the reviewed Master Data URL:
+  `MASTER_DATA_URL` may be added or kept only with exactly the `masterData.url`
+  of the dev overlay (the map and the location filters need it). Any other
+  workload change is still refused.
 - Ordinary preparation skips the active dev replacement connector and cannot
   reset its replicas, credentials or ingestion state.
 - Connector cutover and upgrades require explicit rehearsal and acceptance.

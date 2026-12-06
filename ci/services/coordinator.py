@@ -706,6 +706,50 @@ def admin_auth_preparation_before(before, after, admin_auth):
     return result
 
 
+def dashboard_master_data_before(before, after, overrides):
+    """Allow only the reviewed Master Data URL (masterData.url in the dev overlay) as a dashboard UI change.
+
+    The dashboard reads map boundaries and location units from Master Data and fails the map and the
+    location filters without MASTER_DATA_URL, so the reviewed address must reach a release that otherwise
+    takes image-only rollouts. A container that renders MASTER_DATA_URL must render exactly the reviewed
+    value; the returned copy of the old manifest carries it in the new order, so guard() still refuses any
+    other configuration change.
+    """
+    url = (overrides or {}).get("masterData", {}).get("url")
+    if url is None:
+        return before
+    if not isinstance(url, str) or not url.strip():
+        raise ServiceError("dashboard-master-data-not-reviewed")
+    expected = {"name": "MASTER_DATA_URL", "value": url.strip().rstrip("/")}
+    result = copy.deepcopy(before)
+    newer = {(d["kind"], d["metadata"]["name"]): d for d in after}
+    rendered = False
+    for document in result:
+        current = newer.get((document["kind"], document["metadata"]["name"]))
+        if document["kind"] != "Deployment" or current is None:
+            continue
+        olds = {c["name"]: c for c in pod(document).get("containers", [])}
+        for new in pod(current).get("containers", []):
+            entries = [e for e in new.get("env", []) if e.get("name") == expected["name"]]
+            if not entries:
+                continue
+            if entries != [expected]:
+                raise ServiceError("dashboard-master-data-config-not-verified")
+            old = olds.get(new["name"])
+            if old is None:
+                continue
+            rendered = True
+            env = {e["name"]: e for e in new.get("env", [])}
+            previous = {e["name"]: e for e in old.get("env", [])}
+            aligned = [expected if e["name"] == expected["name"] else previous[e["name"]]
+                       for e in new.get("env", []) if e["name"] == expected["name"] or e["name"] in previous]
+            aligned += [e for e in old.get("env", []) if e["name"] not in env]
+            old["env"] = aligned
+    if not rendered:
+        raise ServiceError("dashboard-master-data-not-rendered")
+    return result
+
+
 def dashboard_auth(overrides):
     """Only reviewed dev authentication literals may accompany the API image."""
     auth = overrides.get("dashboardApi", {}).get("env", {})
@@ -929,6 +973,8 @@ def deploy(component, environment, record, source, registry, run=command):
             guard_before = signing_preparation_before(before, after, environment) if component.get("kind") == "connector" and not active else before
             if component.get("kind") == "connector":
                 guard_before = admin_auth_preparation_before(guard_before, after, overrides.get("adminAuth"))
+            if component.get("chartSource") == "registry":
+                guard_before = dashboard_master_data_before(guard_before, after, overrides)
             if embedded:
                 guard_dashboard_api(before, after, images["main"], namespace, auth=auth)
             else:
@@ -975,6 +1021,8 @@ def deploy(component, environment, record, source, registry, run=command):
             final_before = signing_preparation_before(before, final_manifest, environment) if component.get("kind") == "connector" and not active else before
             if component.get("kind") == "connector":
                 final_before = admin_auth_preparation_before(final_before, final_manifest, overrides.get("adminAuth"))
+            if component.get("chartSource") == "registry":
+                final_before = dashboard_master_data_before(final_before, final_manifest, overrides)
             guard(final_before, final_manifest, namespace, images.values(), release)
         return final["version"]
 

@@ -1207,3 +1207,58 @@ def test_every_renamed_key_is_read_under_its_new_name():
     sources = (ROOT / "scripts/operations/connector/chart_signing.py").read_text(encoding="utf-8") +         (ROOT / "scripts/operations/connector/release_handoff.py").read_text(encoding="utf-8") +         (ROOT / "ci/services/coordinator.py").read_text(encoding="utf-8")
     for old, new in coordinator.RENAMED_VALUES.items():
         assert new in sources and old.startswith("coss") and new == "oan" + old[len("coss"):]
+
+
+MASTER_DATA = {"masterData": {"url": "http://commons-services-master-data-api.commons.svc.cluster.local/"}}
+MASTER_DATA_ENV = {"name": "MASTER_DATA_URL", "value": "http://commons-services-master-data-api.commons.svc.cluster.local"}
+
+
+def with_master_data(document, entry=MASTER_DATA_ENV):
+    """The dashboard UI Deployment as the central chart renders env.MASTER_DATA_URL, with the new image."""
+    result = copy.deepcopy(document)
+    result["spec"]["template"]["spec"]["containers"][0]["env"].append(dict(entry))
+    result["spec"]["template"]["spec"]["containers"][0]["image"] = "new@" + DIGEST
+    return result
+
+
+def test_dashboard_takes_the_reviewed_master_data_url_with_its_image():
+    old = deployment("farmer-registry-dashboard")
+    new = with_master_data(old)
+    coordinator.guard(coordinator.dashboard_master_data_before([old], [new], MASTER_DATA), [new], "farmer", "new@" + DIGEST)
+    assert old["spec"]["template"]["spec"]["containers"][0]["env"] == deployment("x")["spec"]["template"]["spec"]["containers"][0]["env"]
+
+
+def test_a_dashboard_that_already_has_the_url_keeps_image_only_rollouts():
+    old = with_master_data(deployment("farmer-registry-dashboard"))
+    old["spec"]["template"]["spec"]["containers"][0]["image"] = "old:v1"
+    new = with_master_data(deployment("farmer-registry-dashboard"))
+    coordinator.guard(coordinator.dashboard_master_data_before([old], [new], MASTER_DATA), [new], "farmer", "new@" + DIGEST)
+
+
+@pytest.mark.parametrize("mutation", ["unreviewed-value", "duplicate", "other-env", "not-rendered"])
+def test_master_data_preparation_lets_nothing_else_through(mutation):
+    old = deployment("farmer-registry-dashboard")
+    new = with_master_data(old)
+    env = new["spec"]["template"]["spec"]["containers"][0]["env"]
+    if mutation == "unreviewed-value":
+        env[-1]["value"] = "https://master-data.example.org"
+    elif mutation == "duplicate":
+        env.append(dict(MASTER_DATA_ENV))
+    elif mutation == "other-env":
+        env.append({"name": "AUTH_ENABLED", "value": "false"})
+    else:
+        new = copy.deepcopy(old)
+        new["spec"]["template"]["spec"]["containers"][0]["image"] = "new@" + DIGEST
+    with pytest.raises(coordinator.ServiceError):
+        coordinator.guard(coordinator.dashboard_master_data_before([old], [new], MASTER_DATA), [new], "farmer", "new@" + DIGEST)
+
+
+@pytest.mark.parametrize("overrides", [{"masterData": {"url": " "}}, {"masterData": {"url": 5}}])
+def test_master_data_url_must_be_reviewed(overrides):
+    with pytest.raises(coordinator.ServiceError, match="master-data-not-reviewed"):
+        coordinator.dashboard_master_data_before([deployment("ui")], [deployment("ui")], overrides)
+
+
+def test_without_a_reviewed_master_data_url_the_guard_is_unchanged():
+    old = deployment("ui")
+    assert coordinator.dashboard_master_data_before([old], [old], {}) == [old]

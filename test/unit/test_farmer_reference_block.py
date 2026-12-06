@@ -242,3 +242,22 @@ def test_scope_releases_every_field_the_block_reads():
     land_read = set(re.findall(r"land\.get\('([a-z0-9_]+)'\)", block))
     assert {f"Land.{name}" for name in land_read} <= fields
     assert not any("authentication" in f or "documents" in f or f.endswith("_by") for f in fields)
+
+
+def _response(record):
+    template = _env().from_string((TEMPLATES / "farmer_dci_search_response.j2").read_text(encoding="utf-8"))
+    return json.loads(template.render(expanded=record))
+
+
+def test_known_coordinates_are_sent_and_unknown_ones_are_left_out():
+    land_known = {"land_id": "L-1", "locality": "Plot 1", "latitude": 9.2, "longitude": 38.8}
+    land_unknown = {"land_id": "L-2", "locality": "Plot 2", "latitude": None, "longitude": ""}
+    household = {"size_of_group": 2, "locality": "Kebele 01", "latitude": None, "longitude": None}
+    response = _response({**FARMER, "household": household, "land": [land_known, land_unknown]})
+    assert response["farmer_personal_details"]["demographic_info"]["place"]["geo"] == {
+        "@type": "spdci:GeoLocation", "latitude": 9.1, "longitude": 38.7}
+    assert "geo" not in response["family_details"]["place"]
+    assert response["family_details"]["place"]["name"] == "Kebele 01"
+    places = [farm["place"] for farm in response["farm_details"]]
+    assert places[0]["geo"] == {"@type": "spdci:GeoLocation", "latitude": 9.2, "longitude": 38.8}
+    assert places[1] == {"name": "Plot 2"}

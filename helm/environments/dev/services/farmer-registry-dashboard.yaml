@@ -21,3 +21,8 @@ host: farmer-registry-dashboard.development.oanstaging.com
 ingress:
   public:
     existingGateway: istio-system/development
+# Map boundaries and the region/zone/woreda/kebele filters come from Master Data's
+# public geography catalogue (anonymous, read-only GET /public/geography/...).
+# The dashboard requires this URL; without it the map and filter calls fail.
+env:
+  MASTER_DATA_URL: http://commons-services-master-data-api.commons.svc.cluster.local

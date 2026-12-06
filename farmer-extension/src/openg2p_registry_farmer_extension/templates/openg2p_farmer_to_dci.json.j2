@@ -192,12 +192,12 @@
         {%- endif -%}
       ],
       "place": {
-        "name": {{ (farmer.get('address_line_2') or farmer.get('address_line_1') or ([farmer.get('kebele_name'), farmer.get('woreda_name'), farmer.get('zone_name'), farmer.get('region_name')] | select | join(', ')) or '') | tojson }},
+        "name": {{ (farmer.get('address_line_2') or farmer.get('address_line_1') or ([farmer.get('kebele_name'), farmer.get('woreda_name'), farmer.get('zone_name'), farmer.get('region_name')] | select | join(', ')) or '') | tojson }}{% if farmer.get('latitude') not in [none, ''] and farmer.get('longitude') not in [none, ''] %},
         "geo": {
           "@type": "spdci:GeoLocation",
-          "latitude": {{ farmer.get('latitude') or 0 }},
-          "longitude": {{ farmer.get('longitude') or 0 }}
-        }
+          "latitude": {{ farmer.get('latitude') }},
+          "longitude": {{ farmer.get('longitude') }}
+        }{% endif %}
       },
       "registration_date": {{ (farmer.get('registration_date') or farmer.get('created_at') or '') | tojson }},
       "last_updated": {{ (farmer.get('last_approved_at') or '') | tojson }}
@@ -223,12 +223,12 @@
     ],
     "group_type": "family",
     "place": {
-      "name": {{ (household.get('address_line_2') or household.get('locality') or '') | tojson }},
+      "name": {{ (household.get('address_line_2') or household.get('locality') or '') | tojson }}{% if household.get('latitude') not in [none, ''] and household.get('longitude') not in [none, ''] %},
       "geo": {
         "@type": "spdci:GeoLocation",
-        "latitude": {{ household.get('latitude') or 0 }},
-        "longitude": {{ household.get('longitude') or 0 }}
-      }
+        "latitude": {{ household.get('latitude') }},
+        "longitude": {{ household.get('longitude') }}
+      }{% endif %}
     },
     "poverty_score": {{ first_score.get('computed_score') if first_score.get('computed_score') is not none else 'null' }},
     "poverty_score_type": {{ (first_score.get('score_type') or '') | tojson }},
@@ -314,12 +314,12 @@
     {
       "farm_type": {{ farm_type(land.get('farm_type') or land.get('farm_type_enum') or '') | tojson }},
       "place": {
-        "name": {{ (land.get('address_line_2') or land.get('locality') or '') | tojson }},
+        "name": {{ (land.get('address_line_2') or land.get('locality') or '') | tojson }}{% if land.get('latitude') not in [none, ''] and land.get('longitude') not in [none, ''] %},
         "geo": {
           "@type": "spdci:GeoLocation",
-          "latitude": {{ land.get('latitude') or 0 }},
-          "longitude": {{ land.get('longitude') or 0 }}
-        }
+          "latitude": {{ land.get('latitude') }},
+          "longitude": {{ land.get('longitude') }}
+        }{% endif %}
       },
       "land_tenure": {{ land_tenure(land.get('land_ownership_type')) | tojson }},
       "land_size": {{ land.get('land_size') or 0 }},

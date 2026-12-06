@@ -11,11 +11,11 @@ import { LocalNameWidget } from './LocalNameWidget';
 import { installCalendarPopupPlacement } from './calendarPopup';
 import { recordWidgetConfigs } from '../intake/widgetConfigs';
 
-// The widget package uploads a section's photo, and sets the field named by
-// the widget's "image" path (record_image_document_id), only for widgets of
-// type "header-section" (sectionFiles.ts). The farmer photo keeps that type in
-// the section metadata so its upload takes that route, and is told apart by
-// "widget-variant". Every other header-section is upstream's widget, unchanged.
+// The farmer photo is a "header-section" widget in the section metadata, so the
+// widget package leaves its "imageUrl" path out of the saved records
+// (sectionFiles.ts), and is told apart by "widget-variant". It uploads its own
+// photo (FarmerPhotoWidget). Every other header-section is upstream's widget,
+// unchanged.
 type Props = { config: Record<string, unknown> } & Record<string, unknown>;
 
 function HeaderSectionOrVariant(props: Props) {

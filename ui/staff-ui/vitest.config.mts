@@ -16,6 +16,8 @@ export default {
         // The overrides and the tests live outside .app/; one copy of each
         // package, the one the app builds with.
         alias: [
+            // The app's own "@/..." imports, as in its tsconfig.
+            { find: /^@\//, replacement: `${app.replace(/\\/g, '/')}/src/` },
             {
                 find: /^(@openg2p\/registry-widgets|@testing-library\/react|@testing-library\/dom|react|react-dom|react-redux|@reduxjs\/toolkit|react-toastify)(\/.*)?$/,
                 replacement: `${app.replace(/\\/g, '/')}/node_modules/$1$2`,

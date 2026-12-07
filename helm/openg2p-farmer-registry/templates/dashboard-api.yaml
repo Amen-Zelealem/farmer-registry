@@ -1,10 +1,4 @@
 {{- if .Values.dashboardApi.enabled }}
-{{- if not .Values.dashboardApi.auth.enabled }}
-{{- fail "dashboard API deployments require dashboardApi.auth.enabled=true" }}
-{{- end }}
-{{- if not (or .Values.dashboardApi.auth.issuer .Values.dashboardApi.auth.iamUrl) }}
-{{- fail "dashboardApi.auth.issuer or dashboardApi.auth.iamUrl is required" }}
-{{- end }}
 {{/*
 The farmer registry dashboard service (farmer-registry-dashboard-api).
 
@@ -12,7 +6,7 @@ A read-only FastAPI service that serves aggregate statistics to the OAN
 dashboards backend-for-frontend, one endpoint per chart. Its source lives in its
 own repository (Centre-for-Open-Societal-Systems/farmer-registry-dashboard-api);
 its existing image is retained during registry upgrades. Build and publish it
-through the owning registry pipeline before explicitly changing dashboardApi.image.
+from that owning repository before explicitly changing dashboardApi.image.
 
 It lives in this chart rather than the openg2p-registry subchart for the same
 reason the analytics jobs do: it reads farmer's own reporting views
@@ -22,10 +16,8 @@ analytics.reportingViews with it, or every chart answers 500 with
 `relation "fr_rpt_farmer" does not exist`.
 
 The dashboards BFF runs in the cluster and calls the ClusterIP Service at
-http://<release>-dashboard-api.<namespace>. With dashboardApi.auth.iamUrl
-set to the namespace's IAM Service, the service accepts only the dashboards'
-client-credentials tokens (see its docs/security.md). Either way it is never
-published publicly. dashboardApi.virtualService optionally routes
+http://<release>-dashboard-api.<namespace>. The service has no authentication,
+so it is never published publicly. dashboardApi.virtualService optionally routes
 a hostname on a PRIVATE Istio gateway (e.g. far/internal, fronted by the host's
 IP allowlist) for developers and tools, like the other *.openg2p.test apps. Do
 not attach it to a public gateway.
@@ -45,7 +37,7 @@ metadata:
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/component: dashboard-api
     app.kubernetes.io/managed-by: {{ .Release.Service }}
-    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimAll "-_." | quote }}
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | trunc 63 | trimSuffix "-" }}
 spec:
   replicas: {{ .Values.dashboardApi.replicas }}
   selector:
@@ -60,9 +52,13 @@ spec:
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: dashboard-api
     spec:
+      {{- with .Values.dashboardApi.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: dashboard-api
-          image: "{{ required "dashboardApi.image.repository is required when dashboardApi.enabled" $image.repository }}:{{ required "dashboardApi.image.tag is required when dashboardApi.enabled" $image.tag }}"
+          image: {{ include "oan.image" $image | quote }}
           imagePullPolicy: {{ $image.pullPolicy | default "IfNotPresent" }}
           {{/* The image's own CMD, with the worker count made configurable.
                Each worker holds its own asyncpg pool (dbPool.minSize open,
@@ -82,16 +78,6 @@ spec:
               containerPort: 8000
               protocol: TCP
           env:
-            - name: AUTH_ENABLED
-              value: {{ .Values.dashboardApi.auth.enabled | quote }}
-            - name: AUTH_ISSUER
-              value: {{ tpl .Values.dashboardApi.auth.issuer $ | quote }}
-            - name: AUTH_IAM_URL
-              value: {{ tpl .Values.dashboardApi.auth.iamUrl $ | quote }}
-            - name: AUTH_AUDIENCE
-              value: {{ .Values.dashboardApi.auth.audience | quote }}
-            - name: AUTH_ROLE
-              value: {{ .Values.dashboardApi.auth.role | quote }}
             - name: DATABASE_URL
               value: {{ printf "postgresql://%s@%s:%v/%s" (tpl .Values.global.registryDBUser $) $pg (.Values.global.registryDBPort | default 5432) (tpl .Values.global.registryDB $) | quote }}
             - name: PGPASSWORD
@@ -108,12 +94,13 @@ spec:
             - name: ALLOWED_ORIGINS
               value: {{ .Values.dashboardApi.allowedOrigins | default list | toJson | quote }}
             {{- range $name, $value := .Values.dashboardApi.env }}
-            {{- if has $name (list "AUTH_ENABLED" "AUTH_IAM_URL" "AUTH_ISSUER" "AUTH_AUDIENCE" "AUTH_ROLE") }}
-            {{- fail "configure reserved authentication settings through dashboardApi.auth, not dashboardApi.env" }}
-            {{- end }}
             - name: {{ $name }}
               value: {{ tpl (toString $value) $ | quote }}
             {{- end }}
+          {{- with .Values.dashboardApi.envFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           resources: {{- toYaml .Values.dashboardApi.resources | nindent 12 }}
           {{/* /health runs SELECT 1, so readiness drops while the database is
                unreachable. Liveness only checks the port: a database outage

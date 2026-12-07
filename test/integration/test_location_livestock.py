@@ -111,7 +111,7 @@ async def main():
                 register, FORM, FARMER, "Synthetic QA")
 
         response = await save(LOCATION, FARMER, [{"latitude": "0", "longitude": "38.7469",
-            "language_spoken": "AMHARIC", "local_language": "AFAAN_OROMO",
+            "language_spoken": "Amharic", "local_language": "Afaan Oromoo",
             "geo_lowest_level_value_id": "kebele-test"}])
         submission_id = response.submission_id
         records = [record for section in response.section_payloads for record in section.records
@@ -120,14 +120,14 @@ async def main():
         internal_id = row["internal_record_id"]
         assert row["latitude"] == 0 and row["longitude"] == 38.7469
         assert row["region_name"] == "Oromia" and row["zone_name"] == "East Shewa"
-        assert row["language_spoken"] == "AMHARIC" and row["local_language"] == "AFAAN_OROMO"
+        assert row["language_spoken"] == "Amharic" and row["local_language"] == "Afaan Oromoo"
         assert len(row["geo_code_hierarchy_json"]["hierarchy"]) == 4
         await save("farmer_farmer_personal_identification_section_01", FARMER,
                    [{"internal_record_id": internal_id, "first_name": "Syntheticqa"}], submission_id)
         response = await service.get_intake_form_submission(submission_id)
         row = next(record for section in response.section_payloads for record in section.records
                    if section.section_register_id == FARMER)
-        assert row["latitude"] == 0 and row["language_spoken"] == "AMHARIC"
+        assert row["latitude"] == 0 and row["language_spoken"] == "Amharic"
         assert row["region_name"] == "Oromia" and row["zone_name"] == "East Shewa"
 
         from openg2p_fastapi_common.context import get_async_session_maker

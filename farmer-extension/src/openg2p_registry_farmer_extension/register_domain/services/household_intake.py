@@ -15,15 +15,13 @@ farmer of it is its head. Otherwise the message says which change request to
 raise first. Nothing reaches a register without its own approval.
 """
 
-from openg2p_registry_farmer_extension.openg2p_farmer.register_domain.services import (
-    G2PFarmerIntakeFormDataService,
-)
-from openg2p_registry_farmer_extension.openg2p_farmer.register_domain.services.domain_validation_utils import (
+from .g2p_intake_form_data_service_farmer import G2PFarmerIntakeFormDataService
+from openg2p_registry_farmer_extension.register_domain.services.domain_validation_utils import (
     as_bool,
     is_blank,
     validation_error,
 )
-from openg2p_registry_farmer_extension.openg2p_farmer.register_domain.services.household_submission_validation import (
+from openg2p_registry_farmer_extension.register_domain.services.household_submission_validation import (
     validate_household_roster,
 )
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
@@ -31,7 +29,7 @@ from sqlalchemy import select
 
 from .direct_approval import DirectApprovalClosed
 from .required_fields import RequiredFieldsMixin, held_back, hold_back, refused_fields, unattended
-from .upstream_messages import reword
+from .upstream_messages import MDS_UNAVAILABLE, reword
 
 FARMER_REGISTER_MNEMONIC = "Farmer"
 # The errors a rule raises for an answer (validation_error, core's parent link).
@@ -47,6 +45,14 @@ MESSAGES = {
         "Household: none is given. Pick the farmer's household in the household lookup, or enter a new "
         "household in the household information and members."
     ),
+    "member_head_not_farmer": (
+        "Household members: {member} is marked as the head, but the farmer answered Yes to Household Head, "
+        "so the head of the household is {farmer}. Mark only {farmer} as the head"
+    ),
+    "member_head_farmer_said_no": (
+        "Household members: {farmer} is marked as the head, but the farmer answered No to Household Head. "
+        "Mark the actual head of the household, or answer Yes to Household Head"
+    ),
 }
 
 
@@ -56,6 +62,24 @@ def _say(messages: dict, key: str) -> str:
 
 def _get(row, key: str):
     return row.get(key) if isinstance(row, dict) else getattr(row, key, None)
+
+
+def already_submitted(submission) -> str | None:
+    """The refusal of a second Submit: the form is final and its approval
+    request was started on the first one (a double click, or Submit pressed
+    again after a slow answer). Finalizing again would start a second
+    approval request for the same form.
+
+    One sentence without '; ': refusals that list several problems join them
+    with '; ', and the staff UI counts the parts (serverNotice.ts)."""
+    if str(getattr(submission, "draft_status", "") or "").upper() != "FINAL":
+        return None
+    when = getattr(submission, "finalized_at", None)
+    on = f" on {when:%d %b %Y}" if hasattr(when, "strftime") else ""
+    status = str(getattr(submission, "approval_status", "") or "PENDING").upper()
+    if status == "PENDING":
+        return f"This form was already submitted{on} and is waiting for approval."
+    return f"This form was already submitted{on} and was {status.lower()}."
 
 
 def _same_name(a, b) -> bool:
@@ -131,6 +155,42 @@ async def registered_household_head_problems(session, farmer, household_id, name
     return household_head_problems(name, household, [o or "another farmer" for o in others])
 
 
+_PERSON_FIELDS = ("first_name", "middle_name", "last_name", "birth_date", "is_head", "record_status")
+
+
+def member_head_problems(farmers: list, members: list, messages: dict | None = None) -> list[str]:
+    """The head marked in a new household's members agrees with the farmer's
+    Household Head answer.
+
+    The farmer is listed among the members too, and a member row is the farmer
+    when its first name, last name and birth date equal the farmer's (the key
+    household_roster_head uses to count the head once). Answered Yes: no other
+    member may be marked as the head. Answered No: the farmer's own row may not
+    be. A farmer without all three of those values is not compared.
+    """
+    from openg2p_registry_farmer_extension.household_roster_head import person_key
+
+    messages = messages or {}
+    farmer = farmers[0] if farmers else None
+    farmer_key = person_key({k: _get(farmer, k) for k in _PERSON_FIELDS}) if farmer is not None else None
+    if farmer_key is None:
+        return []
+    name = farmer_name(farmer)
+    is_farmer_head = as_bool(_get(farmer, "is_household_head"))
+    problems = []
+    for member in members:
+        row = {k: _get(member, k) for k in _PERSON_FIELDS}
+        if str(row.get("record_status") or "ACTIVE").upper() != "ACTIVE" or not as_bool(row.get("is_head")):
+            continue
+        is_farmer = person_key(row) == farmer_key
+        if is_farmer_head and not is_farmer:
+            problems.append(_say(messages, "member_head_not_farmer")
+                            .replace("{member}", farmer_name(row) or "another member").replace("{farmer}", name))
+        elif not is_farmer_head and is_farmer:
+            problems.append(_say(messages, "member_head_farmer_said_no").replace("{farmer}", name))
+    return problems
+
+
 def check_farmer_household(farmers: list, household, members: list, messages: dict | None = None) -> None:
     """Exactly one household for the farmer; a new one with a valid roster.
 
@@ -153,7 +213,43 @@ def check_farmer_household(farmers: list, household, members: list, messages: di
         return
     if picked:
         validation_error(_say(messages, "household_both"))
+    # Before the roster rules, so a member wrongly marked as the head is named
+    # rather than reported as "more than one head".
+    head_problems = member_head_problems(farmers, members, messages)
+    if head_problems:
+        validation_error("; ".join(head_problems))
     validate_household_roster(household, members)
+
+
+def picks_link(schema, register_id: str) -> bool:
+    """Whether a section lets the officer pick this register's parent: a lookup
+    widget writing `<register_id>.link_internal_record_id`."""
+    from .form_integrity import _widgets
+
+    target = f"{register_id}.link_internal_record_id"
+    for widget in _widgets(schema or {}):
+        path = widget.get("widget-data-path")
+        if widget.get("widget") in ("register-lookup", "parent-lookup") and target in (
+                path.values() if isinstance(path, dict) else [path]):
+            return True
+    return False
+
+
+def removes_link(payload) -> bool:
+    """Whether a section payload clears the parent link: a record sends
+    link_internal_record_id, blank."""
+    return any(isinstance(record, dict) and "link_internal_record_id" in record
+               and is_blank(record.get("link_internal_record_id")) for record in payload or [])
+
+
+async def clear_link(register_id: str, submission_id, session) -> None:
+    """Drop the parent link on the submission's rows of one register."""
+    from .form_integrity import intake_rows
+
+    for row in await intake_rows(register_id, str(submission_id), session):
+        if not is_blank(getattr(row, "link_internal_record_id", None)):
+            row.link_internal_record_id = None
+    await session.flush()
 
 
 class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFieldsMixin, G2PFarmerIntakeFormDataService):
@@ -164,6 +260,9 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
 
     async def finalize_submission_with_session(self, submission_id: str, session, *args, **kwargs):
         submission = await self._get_submission_or_error(submission_id, session)
+        refusal = already_submitted(submission)
+        if refusal:
+            validation_error(refusal)
         register_definition = await self._get_register_definition(submission.register_id, session)
         from ...odk.actor import ingest_active
 
@@ -266,10 +365,21 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
                     record.pop(field, None)
         from .intake_context import current_intake
 
+        # Core keeps a chosen parent link when a save sends it blank (its
+        # resolve_link_internal_record_id: "a blank or omitted link keeps a
+        # link the user already chose"). In a section where the officer picks
+        # the link, a blank one means the household was removed, so the stored
+        # link is dropped before core's save: core then resolves and checks the
+        # section without it, and the head answer in the same save is checked
+        # against no household rather than the removed one.
+        unlink = removes_link(payload) and picks_link(getattr(section, "section_ui_schema", None),
+                                                      section_register_id)
         token = current_intake.set((session, submission_id))
         gate = unattended.set(worker_save)
         try:
             if not (worker_save and submission_id):
+                if unlink and submission_id:
+                    await clear_link(section_register_id, submission_id, session)
                 return await super().save_intake_form_submission_with_session(
                     submission_id, section_id, payload, section_register_id, form_id,
                     register_id, created_by, session, documents=documents)
@@ -277,6 +387,8 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
             # added (core's parent-link check): the savepoint takes the whole
             # section back, so a refused section leaves nothing behind.
             async with session.begin_nested():
+                if unlink:
+                    await clear_link(section_register_id, submission_id, session)
                 return await super().save_intake_form_submission_with_session(
                     submission_id, section_id, payload, section_register_id, form_id,
                     register_id, created_by, session, documents=documents)
@@ -303,6 +415,38 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
             current_intake.reset(token)
             unattended.reset(gate)
 
+async def _form_master_data(session, submission_id, farmer, members, say) -> tuple[bool, list[str]]:
+    """The form's stored Master Data values (the farmer, the members and the
+    land, crop, livestock and membership rows), checked again at Submit: whether
+    any could not be checked because Master Data could not be read, and the
+    values that are not on their lists. A section saved while Master Data was
+    down skipped its check, so the save's check is not relied on."""
+    from openg2p_registry_extensions.register_domain import models
+
+    from .coded_values import (
+        CHOICES_BY_REGISTER,
+        stored_value_check,
+    )
+    from .form_integrity import _plain
+
+    held = {"Farmer": [farmer], "HouseholdMember": members}
+    unchecked, problems = False, []
+    for register in CHOICES_BY_REGISTER:
+        rows = held.get(register)
+        if rows is None:
+            cls = getattr(models, f"G2PIntakeForm{register}")
+            result = await session.execute(select(cls).where(cls.submission_id == str(submission_id)))
+            rows = list(result.scalars().all())
+        if not rows:
+            continue
+        plain = [_plain(row) for row in rows]
+        # One read per register: its problems and whether it could be checked agree.
+        wrong, unread = await stored_value_check(plain, say, register)
+        problems += wrong
+        unchecked = unchecked or unread
+    return unchecked, list(dict.fromkeys(problems))
+
+
 async def check_farmer_submission(submission_id: str, session, submission=None, required=None) -> None:
     # Lazy: the models import the services package when they load.
     from openg2p_registry_extensions.register_domain.models import (
@@ -322,9 +466,10 @@ async def check_farmer_submission(submission_id: str, session, submission=None, 
     members = await rows(G2PIntakeFormHouseholdMember)
     _, _, messages = await _load()
     if submission is not None:
-        # Every section of the form, then the Fayda ID against other farmers
-        # (form_integrity.py), in one message.
-        from .form_integrity import check_fayda_id_unique, check_form_complete
+        # Every section of the form, then the Fayda ID and the Fayda
+        # registration ID (RID) against other farmers (form_integrity.py), in
+        # one message.
+        from .form_integrity import check_fayda_id_unique, check_form_complete, check_rid_unique
         from .widget_rules import _Say
 
         farmer = farmers[0] if farmers else None
@@ -334,6 +479,17 @@ async def check_farmer_submission(submission_id: str, session, submission=None, 
             held = await check_fayda_id_unique(farmer, label, session, messages, submission_id=submission_id)
             if held:
                 problems.append(held)
+            held = await check_rid_unique(farmer, _Say(messages).label("fayda_rid", "rid"), session, messages,
+                                          submission_id=submission_id)
+            if held:
+                problems.append(held)
+            # A save goes through when Master Data cannot be read (coded_values);
+            # Submit does not: it checks the stored values again, so no form reaches
+            # approval with a code that is not on its list or that was never checked.
+            unchecked, wrong = await _form_master_data(session, submission_id, farmer, members, _Say(messages))
+            problems.extend(wrong)
+            if unchecked:
+                problems.append(_Say(messages).text("upstream_mds_unavailable", MDS_UNAVAILABLE))
         if farmer is not None and as_bool(farmer.is_household_head):
             household = households[0] if households else None
             if household is not None and farmer.link_internal_record_id in (None, "", household.internal_record_id):
@@ -341,8 +497,17 @@ async def check_farmer_submission(submission_id: str, session, submission=None, 
             else:
                 problems.extend(await registered_household_head_problems(
                     session, farmer, farmer.link_internal_record_id, farmer_name(farmer)))
+        # The household too, so one refusal names every missing item.
+        try:
+            async with _reworded(messages):
+                check_farmer_household(farmers, households[0] if households else None, members, messages)
+        except G2PRegistryException as error:
+            if error.code != G2PRegistryErrorCodes.REQUEST_VALIDATION_ERROR.value[1] or not error.message:
+                raise
+            problems.append(error.message)
         if problems:
             validation_error("; ".join(problems))
+        return
     async with _reworded(messages):
         check_farmer_household(farmers, households[0] if households else None, members, messages)
 

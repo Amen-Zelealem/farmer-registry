@@ -20,54 +20,48 @@ retired `publish-only` value to `deploy`. A release left in the `failed` state i
 recovered by the next build without the automatic rollback (it would restore an
 older revision over database changes the failed one already made).
 
-The chart is published by [COSS oan-helm](https://github.com/Centre-for-Open-Societal-Systems/oan-helm);
-`oan-chart.json` pins its version and SHA-256, and `deploy-rc.sh` refuses any
-other archive. The pin moves in a reviewed pull request that the build opens
-itself (next section).
+The chart is published by [OAN oan-helm](https://github.com/Centre-for-Open-Societal-Systems/oan-helm);
+A develop build installs the chart it packaged itself (next section). `oan-chart.json` is the fallback
+for a deploy run by hand without `BUILT_CHART_DIR`: it pins a version and SHA-256, and `deploy-rc.sh`
+refuses any other archive. `ci/deploy/bump_pin.py` moves it.
 
-## Chart pin updates
+## Chart packaging and publication
 
-The last stage of a successful `deploy` build (`Propose chart pin update`) runs
-`ci/deploy/propose_pin_pr.py`. It compares the pin with the newest Farmer chart on
-the head of oan-helm `main`:
+A develop `deploy` or `fresh-install` build runs `ci/deploy/package_chart.py` twice:
 
-- same chart: "up to date", nothing happens;
-- newer chart, same platform: it writes the new pin on a branch
-  `bot/oan-chart-pin-<version>-<sha8>`, verifies the archive and runs the pin tests in
-  the validation container, and opens a pull request to `develop`. Merging it is the
-  deploy of the new chart; the PR text says what to read first;
-- newer chart with another platform version: reported, nothing proposed (the images,
-  `oan_compat.py` and the chart dependency must move with it; see
-  `ci/deploy/bump_pin.py --help`);
-- an older chart, or a different archive for the same version: refused.
+- `Package chart`, before the deploy: the chart version is the build's image tag,
+  `<version>-develop.<BUILD_NUMBER>` with `version` from `init.yaml` (for example `1.0.0-develop.57`). The stage
+  packages `helm/openg2p-farmer-registry`, with the
+  repository and tag of `staffUi`, `staffApi`, `partnerApi`, `celeryWorker`, `celeryBeat`, `dbSeed` and
+  `sanity` written into the packaged copy only, and writes `built-chart/` with the archive and its
+  `pin.json`. If this stage fails nothing is deployed.
 
-It needs the Jenkins credential `oan-ci-app` (GitHub App, Contents and Pull requests
-write on this repository). Without it the stage is UNSTABLE and the build still passes.
-By hand: `python3 ci/deploy/bump_pin.py --latest` (dry run) or `<commit> --write`.
-The staging pin (`oan-chart-staging.json`) is never touched by this stage.
+  The images are named by `ci/deploy/image_names.py` (oan-helm `docs/release/naming-standard.md`, section 6):
+  `eoan/farmer-registry/<image>[-<rpVersion>]:<version>-<branch>.<build>`.
+  Only the six platform images (staff-ui, staff-api, partner-api, celery, db-seed, sanity-tests) carry the
+  `-<rpVersion>` suffix, for example `eoan/farmer-registry/staff-ui-1.2.2-rc.625:1.0.0-develop.57@sha256:<digest>`;
+  the connector and dashboard images are `eoan/farmer-registry/registry-connector-api`, `registry-connector-ui`,
+  `dashboard-api` and `dashboard-ui`, tagged with the same build version. ECR tags are immutable, so a version is
+  pushed once.
 
-## oan-helm image pull request
+  `init.yaml` holds `version`. The platform version (`rpVersion`) is kept where OpenG2P keeps it: the
+  `ARG BASE_IMAGE_VERSION` default of each platform Dockerfile, all the same. A Dockerfile cannot read it from another
+  file before `FROM`, and a plain `docker build -f docker/<role>/Dockerfile .` builds without arguments; nothing
+  overrides the default in CI. The staff UI Dockerfile's default is the registry-platform commit of that version's
+  staff UI image, which `ci/build/check_rp_commit.py` checks against the image label. Change the platform with
+  `scripts/bump-rp-version.sh <version>`, which writes the six Dockerfiles, `Chart.yaml`, `Chart.lock` and the native
+  contract together; `test/unit/test_base_image_pin_lockstep.py` fails when any copy differs. A new `rpVersion` is a set of new repositories: the Publish stage creates a missing one with
+  `ci/build/ecr_repository.py`, with the standard settings (immutable tags, scan on push, AES256, the tags
+  `owner=farmer-registry` and `naming=eoan-standard`) and the lifecycle policy of the image's repository before the
+  eoan names.
+- Before the deploy, `ci/deploy/pull_check.py` pulls every image the packaged chart pins, by digest, in a short-lived
+  Pod in `farmer`; a pull error stops the build before anything changes. The staging promotion runs the same check.
+- The deploy installs that archive (`BUILT_CHART_DIR`, verified against `pin.json` by `oan_chart.py`).
+- `Publish chart`, last, `deploy` builds only: the same archive goes to `repository/develop/` of oan-helm,
+  where a workflow updates the index, changelog and rollback history.
 
-After the pin stage, the very last stage of a successful `deploy` build (`Open oan-helm image PR`, `develop` only, never for
-a fresh install or a pull request) runs `ci/deploy/release_images.py`. It records the build's images in the oan-helm
-Farmer chart so that the next chart release names them:
-
-- the Publish stage writes the ECR digest of each image to `service-outcomes/registry-images.tsv` and stashes it;
-- the stage rewrites the `tag` of `staffUi`, `staffApi`, `partnerApi`, `celeryWorker`, `celeryBeat`, `dbSeed` and `sanity`
-  in `charts/openg2p-farmer-registry/values.yaml` to `<commit12>@sha256:<digest>` (seven lines; the analytics and dashboard
-  images are separate services and are not touched), on the branch `bot/farmer-images-<commit12>` of the fork of oan-helm,
-  and opens a pull request from it into `Centre-for-Open-Societal-Systems/oan-helm` `main`;
-- it never waits for the merge: the stage is green once the pull request is open, and UNSTABLE (the build still passes) if
-  it cannot be opened; a person with write access merges it (checks `protected-paths` and `validate`), and oan-helm's release
-  workflow then publishes the next `openg2p-farmer-registry` version and writes the `CHANGELOG.md` entry; the pin stage of a
-  later build proposes moving the pin to it. Nothing here deploys;
-- one pull request per commit: a commit whose images oan-helm `main` already carries (re-run, Replay, rebuild) and the commit
-  that merges a chart-pin pull request (only `ci/deploy/oan-chart.json` changed) open nothing; without the second rule every
-  pin merge would start another round of image pull request, release and pin pull request.
-
-Jenkins credential `oan-helm-fork-token` ("Username with password", global): the username is the GitHub account that owns the
-fork of oan-helm, the password a classic token of that account with the `public_repo` scope (a fine-grained token cannot open
-a pull request on the organisation repository). `DRY_RUN=1` prints what would change and touches nothing.
+Nothing is committed back here, and no pull request is needed. If publishing fails the stage is UNSTABLE
+and the build still passes. See `docs/chart-channels.md` and `docs/rollback.md` in oan-helm.
 
 ## Fresh install
 
@@ -92,7 +86,7 @@ again, through Jenkins, and in this order:
    recreates the databases and re-syncs the roles to the kept Secrets, the
    applications migrate the empty schema on start, the post-install hooks run
    the OAN seed (which now fails the job if the forms are wrong; see
-   `farmer-extension/src/openg2p_registry_farmer_extension/meta_data/zz-oan/90_checks.sql`)
+   `farmer-extension/src/openg2p_registry_farmer_extension/meta_data/site-configuration/90_checks.sql`)
    and the sanity smoke tests.
 
 Everything registered on dev (farmers, households, documents, approvals,

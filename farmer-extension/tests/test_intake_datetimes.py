@@ -9,7 +9,7 @@ from pathlib import Path
 from sqlalchemy import Column, Date, DateTime, Integer, String, inspect
 from sqlalchemy.orm import declarative_base
 
-PATH = (Path(__file__).resolve().parents[1] / "src/openg2p_registry_farmer_extension/openg2p_farmer"
+PATH = (Path(__file__).resolve().parents[1] / "src/openg2p_registry_farmer_extension"
         / "register_domain/services/intake_datetimes.py")
 spec = importlib.util.spec_from_file_location("intake_datetimes", PATH)
 dt = importlib.util.module_from_spec(spec)

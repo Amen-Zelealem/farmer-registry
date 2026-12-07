@@ -72,6 +72,27 @@ def test_checkout_pins_resolved_develop_commit(monkeypatch, tmp_path, component)
     assert any("--detach" in args for args in calls)
 
 
+def test_checkout_uses_a_pinned_source_commit_without_resolving_a_branch(monkeypatch, tmp_path, component):
+    calls = []
+    monkeypatch.setattr(coordinator.subprocess, "run", lambda *_a, **_k: pytest.fail("Unexpected branch lookup"))
+    def run(args):
+        calls.append(args)
+        return SHA if args[-1] == "HEAD" else ""
+    pinned = dict(component, sourceCommit=SHA, sourceBranch="develop")
+    assert coordinator.checkout(pinned, "dev", tmp_path / "source", run) == SHA
+    assert any(args[-1] == SHA and "fetch" in args for args in calls)
+
+
+def test_a_malformed_pinned_source_commit_is_rejected(tmp_path, component):
+    with pytest.raises(coordinator.ServiceError, match="invalid-source-revision"):
+        coordinator.checkout(dict(component, sourceCommit="develop"), "dev", tmp_path / "source", lambda a: "")
+
+
+def test_connector_is_pinned_to_the_commit_the_release_runs():
+    connector = next(c for c in coordinator.configuration() if c["name"] == "registry-connector")
+    assert connector["sourceCommit"] == "bc565efd47c129ff0ce25809bd946afc2b5e70f5"
+
+
 def test_source_race_is_rejected(tmp_path, component):
     with pytest.raises(coordinator.ServiceError, match="revision-changed"):
         coordinator.checkout(component, "staging", tmp_path / "source", lambda a: "d" * 40, commit=SHA)
@@ -123,7 +144,7 @@ def test_failed_api_rollout_prevents_dependent_dashboard_rollout(tmp_path):
 
 def test_configuration_rejects_other_registry_ownership(tmp_path, component):
     config = tmp_path / "components.yaml"
-    config.write_text(yaml.safe_dump({"cossAddons": {"components": [dict(component, namespace="livestock")]}}))
+    config.write_text(yaml.safe_dump({"oanAddons": {"components": [dict(component, namespace="livestock")]}}))
     with pytest.raises(ValueError, match="farmer namespace"):
         coordinator.configuration(config)
 
@@ -131,7 +152,7 @@ def test_configuration_rejects_other_registry_ownership(tmp_path, component):
 @pytest.mark.parametrize("repository", ["untrusted/farmer-registry/dashboard-ui", "oan/../dashboard-ui", "oan/dashboard-ui:latest"])
 def test_configuration_rejects_invalid_image_repositories(tmp_path, component, repository):
     config = tmp_path / "components.yaml"
-    config.write_text(yaml.safe_dump({"cossAddons": {"components": [dict(component, imageRepository=repository)]}}))
+    config.write_text(yaml.safe_dump({"oanAddons": {"components": [dict(component, imageRepository=repository)]}}))
     with pytest.raises(ValueError, match="Invalid image repository"):
         coordinator.configuration(config)
 
@@ -143,7 +164,7 @@ def test_embedded_api_cannot_adopt_other_owners_or_image_values(tmp_path, field,
     api = copy.deepcopy(coordinator.configuration()[-1])
     api[field] = value
     config = tmp_path / "values.yaml"
-    config.write_text(yaml.safe_dump({"cossAddons": {"components": [api]}}))
+    config.write_text(yaml.safe_dump({"oanAddons": {"components": [api]}}))
     with pytest.raises(ValueError):
         coordinator.configuration(config)
 
@@ -159,7 +180,7 @@ def test_service_catalogue_is_delivery_owned_and_hash_covers_repositories(tmp_pa
     values["unrelated"] = {"replicas": 4}
     path.write_text(yaml.safe_dump(values))
     assert coordinator.configuration_hash() == original
-    values["cossAddons"]["components"][0]["repository"] = "https://github.com/example/changed.git"
+    values["oanAddons"]["components"][0]["repository"] = "https://github.com/example/changed.git"
     path.write_text(yaml.safe_dump(values))
     assert coordinator.configuration_hash() != original
 
@@ -333,7 +354,7 @@ def test_embedded_api_deploy_uses_approved_chart_filters_jobs_and_keeps_registry
             selected = yaml.safe_load(Path(args[args.index("-f") + 1]).read_text())
             assert selected["dashboardApi"]["enabled"] is True
             assert selected["dashboardApi"]["env"] == DEV_API_AUTH
-            assert selected["dashboardApi"]["image"]["repository"] == ECR + "/openg2p/farmer-registry/dashboard-api"
+            assert selected["dashboardApi"]["image"]["repository"] == ECR + "/eoan/farmer-registry/dashboard-api"
             if args[1] == "upgrade":
                 state["upgraded"] = True
             return yaml.safe_dump_all(after)
@@ -384,6 +405,52 @@ def test_embedded_api_restores_selected_digest_after_registry_reconciliation(tmp
     assert values["dashboardApi"]["image"] == dict(selected, digest=None)
     assert coordinator.os.environ["OAN_CHART_ARCHIVE"] == "previous-archive"
     assert archive.is_file() and renderer.is_file()
+
+
+def built_chart(tmp_path, monkeypatch, content=b"built chart bytes"):
+    """A develop build's built-chart/: pin.json without a repository, and the archive next to it."""
+    built = tmp_path / "built-chart"
+    built.mkdir()
+    (built / "openg2p-farmer-registry-0.0.0-develop.900.tgz").write_bytes(content)
+    (built / "pin.json").write_text(json.dumps({
+        "name": "openg2p-farmer-registry", "version": "0.0.0-develop.900", "sha256": "c" * 64,
+        "platformVersion": "1.2.2-rc.625", "environment": "dev", "namespace": "farmer", "release": "farmer-registry"}))
+    monkeypatch.setenv("OAN_BUILT_CHART_PIN", str(built / "pin.json"))
+    monkeypatch.delenv("DELIVERY_ENVIRONMENT", raising=False)
+    return built
+
+
+def test_embedded_api_uses_the_chart_this_build_packaged(tmp_path, monkeypatch):
+    import deployment
+    import oan_chart
+    built_chart(tmp_path, monkeypatch)
+    state = tmp_path / "state"
+    state.mkdir()
+    monkeypatch.setattr(coordinator.urllib.request, "urlopen", lambda *_args, **_kwargs: pytest.fail("Unexpected download"))
+    verified = []
+    monkeypatch.setattr(oan_chart, "verify", lambda path: verified.append(path.read_bytes()) or oan_chart.profile())
+    monkeypatch.setattr(deployment, "reconcile_dev", lambda _candidate, _before: None)
+    values = {"dashboardApi": {"image": {"repository": ECR + "/openg2p/farmer-registry/dashboard-api", "tag": SHA[:12]}}}
+    assert coordinator.dashboard_chart_provenance()["version"] == "0.0.0-develop.900"
+    archive, renderer = coordinator.prepare_dashboard_chart(state, values, [], "openg2p-farmer-registry-0.0.0-develop.900")
+    assert archive.read_bytes() == b"built chart bytes" and verified == [b"built chart bytes"]
+    assert renderer.is_file()
+
+
+def test_embedded_api_rejects_the_old_pin_when_this_build_installed_its_own_chart(tmp_path, monkeypatch):
+    built_chart(tmp_path, monkeypatch)
+    monkeypatch.setattr(coordinator.urllib.request, "urlopen", lambda *_args, **_kwargs: pytest.fail("Unexpected download"))
+    with pytest.raises(coordinator.ServiceError, match="installed-chart-mismatch"):
+        coordinator.prepare_dashboard_chart(tmp_path, {}, [], "openg2p-farmer-registry-1.0.0-dev.21")
+
+
+def test_embedded_api_fails_closed_when_the_built_archive_is_missing(tmp_path, monkeypatch):
+    built = built_chart(tmp_path, monkeypatch)
+    (built / "openg2p-farmer-registry-0.0.0-develop.900.tgz").unlink()
+    state = tmp_path / "state"
+    state.mkdir()
+    with pytest.raises(coordinator.ServiceError, match="download-or-checksum-failed"):
+        coordinator.prepare_dashboard_chart(state, {}, [], "openg2p-farmer-registry-0.0.0-develop.900")
 
 
 @pytest.mark.parametrize("field", [None, "commit", "digest", "chartHash", "environment", "valuesHash", "harnessHash",
@@ -510,6 +577,72 @@ def test_guard_allows_only_intended_image_change():
     new = copy.deepcopy(old)
     new["spec"]["template"]["spec"]["containers"][0]["image"] = "new@" + DIGEST
     coordinator.guard([old], [new], "farmer", "new@" + DIGEST)
+
+
+ADMIN_AUTH = {"issuer": "https://keycloak.example/realms/staff",
+              "jwksUrl": "http://keycloak.svc/realms/staff/protocol/openid-connect/certs",
+              "clientId": "registry-connector", "role": "REGISTRY_CONNECTOR_ADMIN", "uiClientId": "registry-connector-ui"}
+
+
+def with_admin_auth(document, admin_auth=ADMIN_AUTH):
+    """The connector Deployment as chart_signing renders it with adminAuth: the five entries after the existing env."""
+    result = copy.deepcopy(document)
+    env = result["spec"]["template"]["spec"]["containers"][0]["env"]
+    env += [{"name": name, "value": admin_auth[key]} for key, name in coordinator.ADMIN_AUTH_ENV.items()]
+    result["spec"]["template"]["spec"]["containers"][0]["image"] = "new@" + DIGEST
+    return result
+
+
+def test_active_connector_takes_the_reviewed_admin_login_with_its_image():
+    old = deployment("farmer-registry-connector-api")
+    new = with_admin_auth(old)
+    before = coordinator.admin_auth_preparation_before([old], [new], ADMIN_AUTH)
+    coordinator.guard(before, [new], "farmer", "new@" + DIGEST)
+    assert old["spec"]["template"]["spec"]["containers"][0]["env"] == deployment("x")["spec"]["template"]["spec"]["containers"][0]["env"]
+
+
+def test_admin_login_change_follows_the_reviewed_issuer():
+    old = with_admin_auth(deployment("farmer-registry-connector-api"))
+    old["spec"]["template"]["spec"]["containers"][0]["image"] = "old:v1"
+    moved = dict(ADMIN_AUTH, issuer="https://keycloak.qa.example/realms/staff")
+    new = with_admin_auth(deployment("farmer-registry-connector-api"), moved)
+    coordinator.guard(coordinator.admin_auth_preparation_before([old], [new], moved), [new], "farmer", "new@" + DIGEST)
+
+
+@pytest.mark.parametrize("mutation", ["unreviewed-value", "missing-entry", "other-env", "not-rendered"])
+def test_admin_login_preparation_lets_nothing_else_through(mutation):
+    old = deployment("farmer-registry-connector-api")
+    new = with_admin_auth(old)
+    env = new["spec"]["template"]["spec"]["containers"][0]["env"]
+    if mutation == "unreviewed-value":
+        env[-1]["value"] = "another-ui-client"
+    elif mutation == "missing-entry":
+        env.pop()
+    elif mutation == "other-env":
+        env.append({"name": "CONNECTOR_REQUIRE_SIGNING", "value": "false"})
+    else:
+        new = copy.deepcopy(old)
+        new["spec"]["template"]["spec"]["containers"][0]["image"] = "new@" + DIGEST
+    with pytest.raises(coordinator.ServiceError):
+        coordinator.guard(coordinator.admin_auth_preparation_before([old], [new], ADMIN_AUTH), [new], "farmer", "new@" + DIGEST)
+
+
+@pytest.mark.parametrize("admin_auth", [{"issuer": "https://keycloak.example/realms/staff"}, dict(ADMIN_AUTH, role=" "), "x"])
+def test_admin_login_must_be_fully_reviewed(admin_auth):
+    with pytest.raises(coordinator.ServiceError, match="admin-auth-not-reviewed"):
+        coordinator.admin_auth_preparation_before([deployment("api")], [deployment("api")], admin_auth)
+
+
+def test_without_reviewed_admin_login_the_guard_is_unchanged():
+    old = deployment("api")
+    assert coordinator.admin_auth_preparation_before([old], [old], None) == [old]
+
+
+@pytest.mark.parametrize("environment", ["dev", "staging"])
+def test_reviewed_connector_values_declare_the_admin_login(environment):
+    reviewed = yaml.safe_load((ROOT / f"helm/environments/{environment}/services/registry-connector.yaml").read_text())
+    assert set(reviewed["adminAuth"]) == set(coordinator.ADMIN_AUTH_ENV)
+    assert reviewed["adminAuth"]["issuer"].endswith("/realms/staff")
 
 
 def test_optional_upgrade_cannot_rotate_secret_data():
@@ -832,3 +965,300 @@ def test_retire_command_cannot_run_without_acceptance(accepted, tmp_path, monkey
     assert len(uninstall) == 1
     assert "--no-hooks" in uninstall[0] and "--keep-history" in uninstall[0]
     assert uninstall[0][2] == cutover.OLD
+
+
+def failing_run(monkeypatch, stderr):
+    class Result:
+        returncode = 1
+        stdout = ""
+    Result.stderr = stderr
+    monkeypatch.setattr(coordinator.subprocess, "run", lambda *args, **kwargs: Result())
+
+
+@pytest.mark.parametrize("step", ["build", "run", "push"])
+def test_a_failed_docker_command_names_its_step(monkeypatch, step):
+    failing_run(monkeypatch, "some private output")
+    with pytest.raises(coordinator.ServiceError, match="^command-failed-docker-" + step + "$"):
+        coordinator.command(["docker", step, "image"])
+
+
+def test_docker_push_to_a_missing_ecr_repository_is_named(monkeypatch):
+    failing_run(monkeypatch, "name unknown: The repository with name 'openg2p/x' does not exist in the registry")
+    with pytest.raises(coordinator.ServiceError, match="^image-repository-missing$"):
+        coordinator.command(["docker", "push", "registry/openg2p/x:tag"])
+
+
+def test_an_unlisted_docker_subcommand_keeps_the_general_reason(monkeypatch):
+    failing_run(monkeypatch, "boom")
+    with pytest.raises(coordinator.ServiceError, match="^command-failed-docker$"):
+        coordinator.command(["docker", "login", "registry"])
+
+
+def test_a_missing_role_repository_gets_the_standard_settings_not_the_old_ones():
+    # The old repository is MUTABLE and KMS-encrypted; the eoan one is still IMMUTABLE, AES256, scanned and tagged.
+    calls = []
+    def run(args, **kwargs):
+        calls.append(args)
+        if args[2] == "describe-repositories" and args[args.index("--repository-names") + 1].startswith("eoan/"):
+            raise coordinator.ServiceError("image-repository-missing")
+        if args[2] == "describe-repositories":
+            return json.dumps({"repositories": [{"imageTagMutability": "MUTABLE",
+                                                 "encryptionConfiguration": {"encryptionType": "KMS", "kmsKey": "k"}}]})
+        if args[2] == "get-lifecycle-policy":
+            return json.dumps({"lifecyclePolicyText": '{"rules":[]}'})
+        return ""
+    assert coordinator.ensure_image_repository("eoan/farmer-registry/registry-connector-api",
+                                               "openg2p/farmer-registry/registry-connector", run) == "created"
+    create = next(c for c in calls if c[2] == "create-repository")
+    assert create[:2] == ["aws", "ecr"] and create[create.index("--region") + 1] == "ap-south-1"
+    assert create[create.index("--repository-name") + 1] == "eoan/farmer-registry/registry-connector-api"
+    assert create[create.index("--image-tag-mutability") + 1] == "IMMUTABLE"
+    assert create[create.index("--image-scanning-configuration") + 1] == "scanOnPush=true"
+    assert create[create.index("--encryption-configuration") + 1] == "encryptionType=AES256"
+    assert create[create.index("--tags") + 1:] == ["Key=owner,Value=farmer-registry", "Key=naming,Value=eoan-standard"]
+    put = calls[-1]
+    assert put[2] == "put-lifecycle-policy" and put[put.index("--repository-name") + 1].startswith("eoan/")
+    # Only the lifecycle policy is read from the old repository.
+    assert not any(c[2] == "describe-repositories" and "openg2p/farmer-registry/registry-connector" in c for c in calls)
+
+
+def test_a_missing_role_repository_without_an_old_policy_gets_none():
+    def run(args, **kwargs):
+        if args[2] == "describe-repositories":
+            raise coordinator.ServiceError("image-repository-missing")
+        if args[2] == "get-lifecycle-policy":
+            raise coordinator.ServiceError("lifecycle-policy-missing")
+        if args[2] == "put-lifecycle-policy":
+            raise AssertionError("no policy to copy")
+        return ""
+    assert coordinator.ensure_image_repository("eoan/farmer-registry/x-api", "openg2p/farmer-registry/x", run) == "created"
+
+
+def test_an_ecr_access_failure_is_not_taken_for_a_missing_repository():
+    def run(args, **kwargs):
+        raise coordinator.ServiceError("tool-authentication-or-authorization-failed")
+    with pytest.raises(coordinator.ServiceError, match="^tool-authentication-or-authorization-failed$"):
+        coordinator.ensure_image_repository("eoan/farmer-registry/x-api", "openg2p/farmer-registry/x", run)
+
+
+def test_a_refused_push_to_a_taken_immutable_tag_says_so(monkeypatch):
+    # Farmer develop 213: "registry-connector: failed (command-failed-docker-push)" with no diagnostics.
+    failing_run(monkeypatch, "The push refers to repository [1.dkr.ecr.ap-south-1.amazonaws.com/eoan/farmer-registry/"
+                             "registry-connector-api]\ntag invalid: The image tag '1.0.0-develop.213' already exists in the "
+                             "'eoan/farmer-registry/registry-connector-api' repository and cannot be overwritten because "
+                             "the repository is immutable.")
+    with pytest.raises(coordinator.ServiceError, match="^command-failed-docker-push$") as error:
+        coordinator.command(["docker", "push", "image"])
+    said = error.value.provenance["diagnostics"]
+    assert said[0].startswith("The tag is already taken in an immutable ECR repository")
+    assert said[1].startswith("Docker said: tag invalid: The image tag '1.0.0-develop.213' already exists")
+
+
+def test_a_docker_error_line_is_masked_and_other_output_is_not_echoed(monkeypatch):
+    failing_run(monkeypatch, "step 3/9 private build output\nERROR: failed to fetch https://user:hunter2@example.invalid/x "
+                             "token=abcdef")
+    with pytest.raises(coordinator.ServiceError) as error:
+        coordinator.command(["docker", "build", "."])
+    said = " ".join(error.value.provenance["diagnostics"])
+    assert "hunter2" not in said and "abcdef" not in said and "private build output" not in said
+    assert said.startswith("Docker said: ERROR: failed to fetch")
+
+
+@pytest.mark.parametrize("role,rehearsed", [("api", True), ("ui", False)])
+def test_only_the_api_image_runs_the_connector_schema_rehearsal(tmp_path, role, rehearsed):
+    # Farmer develop 156: the rehearsal ran on the UI image (a static web image, no Python) and failed.
+    (tmp_path / role).mkdir()
+    (tmp_path / role / "Dockerfile").write_text("FROM scratch\n")
+    overlay = "integrations/registry-connector" if role == "api" else "docker/registry-connector-ui"
+    spec = {"dockerfile": role + "/Dockerfile", "context": role, "overlay": overlay}
+    if role == "ui":
+        spec["overlayContext"] = "repository"
+    component = {"name": "registry-connector", "repository": "https://example.invalid/c.git", "images": {role: spec}}
+    calls = []
+    passing = {name: True for name in ("schemaRerun", "failedDdlRolledBack", "failureRecovery", "duplicateSentOnce",
+                                       "failedBoundaryRetried", "rollbackReconciled", "pollTimestampPersisted", "isolatedDatabases")}
+    def run(args, **kwargs):
+        calls.append(args)
+        if args[0] == sys.executable:
+            return json.dumps(passing)
+        if args[:2] == ["docker", "push"]:
+            return "latest: digest: sha256:" + "a" * 64 + " size: 1"
+        if args[:3] == ["aws", "ecr", "describe-images"]:
+            return "sha256:" + "a" * 64
+        return ""
+    coordinator.build_image(component, role, spec, SHA, tmp_path, ECR, run)
+    assert any(args[0] == sys.executable for args in calls) is rehearsed
+
+
+def test_the_services_deploy_stash_carries_every_image_overlay():
+    # Farmer develop 157: docker/registry-connector-ui was not stashed, so the deploy stage hashed an
+    # empty overlay and refused the connector with overlay-changed-since-build.
+    for path, name in [("ci/pipelines/dev.groovy", "optional-deployment"), ("ci/pipelines/staging.groovy", "staging-services")]:
+        line = next(line for line in (ROOT / path).read_text().splitlines() if "stash name: '" + name + "'" in line)
+        assert_overlays_stashed(line.split("includes: '", 1)[1].split("'", 1)[0].split(","))
+
+
+def assert_overlays_stashed(includes):
+    import fnmatch
+    catalogue = yaml.safe_load((ROOT / "ci/services/catalogue.yaml").read_text())
+    components = catalogue["oanAddons"]["components"]
+    overlays = [spec["overlay"] for c in components for spec in (c.get("images") or {}).values() if spec.get("overlay")]
+    assert overlays
+    for overlay in overlays:
+        files = [p for p in (ROOT / overlay).rglob("*") if p.is_file()]
+        assert files, overlay
+        for file in files:
+            rel = file.relative_to(ROOT).as_posix()
+            assert any(fnmatch.fnmatch(rel, pattern) for pattern in includes), rel
+
+
+def active_connector(component, release_tools, monkeypatch, smoke_ok=True, override="api:\n  replicaCount: 0\n"):
+    """An active (serving) connector release, with the reviewed paused-cutover overrides on disk."""
+    source, item, state, run = release_tools
+    connector = dict(component, kind="connector")
+    monkeypatch.setattr(coordinator, "connector_settings", lambda *a: None)
+    signing = coordinator.ROOT / "scripts/operations/connector/chart_signing.py"
+    signing.parent.mkdir(parents=True, exist_ok=True)
+    signing.write_text("def apply(chart):\n    pass\n")
+    values = coordinator.ROOT / "helm/environments/dev/services/example.yaml"
+    values.write_text("_coordination:\n  namespace: farmer\n" + override)
+    probe = {"readinessProbe": {"httpGet": {"path": "/health", "port": "http"}}, "ports": [{"name": "http", "containerPort": 8000}]}
+    def with_probe(text):
+        items = [d for d in yaml.safe_load_all(text) if d]
+        for d in items:
+            for c in d.get("spec", {}).get("template", {}).get("spec", {}).get("containers", []):
+                c.update(copy.deepcopy(probe))
+        return yaml.safe_dump_all(items)
+    def active_run(args):
+        if args[:3] == ["helm", "get", "values"]:
+            state["calls"].append(args)
+            return yaml.safe_dump({"cossCutover": {"phase": "active"}})
+        if args[:2] == ["kubectl", "exec"]:
+            state["calls"].append(args)
+            if not smoke_ok:
+                raise coordinator.ServiceError("command-failed-kubectl")
+            return ""
+        if args[:2] == ["helm", "rollback"]:
+            state["calls"].append(args)
+            state["upgraded"] = False
+            return ""
+        result = run(args)
+        if args[:2] == ["helm", "template"] or args[:3] == ["helm", "get", "manifest"]:
+            return with_probe(result)
+        return result
+    return connector, source, item, state, active_run
+
+
+def test_an_active_connector_takes_an_image_only_rollout_with_its_live_values(component, release_tools, monkeypatch):
+    connector, source, item, state, run = active_connector(component, release_tools, monkeypatch)
+    assert coordinator.deploy(connector, "dev", item, source, ECR, run) == 6
+    values_file = next(a for a in state["calls"] if a[:2] == ["helm", "upgrade"])
+    assert "--atomic" in values_file
+    # The paused-cutover override (replicaCount 0) was not applied to the serving connector.
+    template = next(a for a in state["calls"] if a[:2] == ["helm", "template"])
+    assert template  # rendered from live values; guard() would refuse a replica change
+    smoke = next(a for a in state["calls"] if a[:2] == ["kubectl", "exec"])
+    assert "deploy/example" in smoke and "http://127.0.0.1:8000/health" in smoke[-1]
+    assert not any(a[:2] == ["helm", "rollback"] for a in state["calls"])
+
+
+def test_a_failed_smoke_check_rolls_the_active_connector_back(component, release_tools, monkeypatch):
+    connector, source, item, state, run = active_connector(component, release_tools, monkeypatch, smoke_ok=False)
+    with pytest.raises(coordinator.ServiceError, match="smoke-check-failed-rolled-back"):
+        coordinator.deploy(connector, "dev", item, source, ECR, run)
+    rollback = next(a for a in state["calls"] if a[:2] == ["helm", "rollback"])
+    assert rollback[2:4] == ["example", "5"]
+
+
+def test_an_active_connector_never_takes_a_hook_change(component, release_tools, monkeypatch):
+    connector, source, item, state, run = active_connector(component, release_tools, monkeypatch)
+    state["hooks"] = True
+    with pytest.raises(coordinator.SkipService, match="hook-change-requires-accepted-cutover"):
+        coordinator.deploy(connector, "dev", item, source, ECR, run)
+    assert not state["upgraded"]
+
+
+def test_smoke_check_needs_at_least_one_endpoint():
+    with pytest.raises(coordinator.ServiceError, match="no-checkable-endpoint"):
+        coordinator.smoke_check([deployment("example")], "farmer", [], lambda args: "")
+
+
+def test_a_release_saved_before_the_rename_renders_with_the_oan_names():
+    # New Dev's farmer-registry-connector was installed before #234 and still saves cossSigning; the
+    # signing overlay reads .Values.oanSigning.enabled, which failed on the nil map (builds 205-209).
+    saved = {"cossSigning": {"enabled": True, "partnerId": "farmer-partner", "keyId": "k", "secret": "s"},
+             "cossCutover": {"phase": "active"}, "cossQueue": "q", "cossRoutingTarget": "t", "global": {"x": 1}}
+    values = coordinator.current_value_names(saved)
+    assert values == {"oanSigning": saved["cossSigning"], "oanCutover": {"phase": "active"}, "oanQueue": "q",
+                      "oanRoutingTarget": "t", "global": {"x": 1}}
+    assert "cossSigning" in saved  # the saved values themselves are not changed
+
+
+def test_a_value_saved_under_the_new_name_wins():
+    values = coordinator.current_value_names({"oanSigning": {"enabled": True}, "cossSigning": {"enabled": False}})
+    assert values == {"oanSigning": {"enabled": True}}
+
+
+def test_no_saved_values_give_an_empty_map():
+    assert coordinator.current_value_names(None) == {}
+
+
+def test_every_renamed_key_is_read_under_its_new_name():
+    sources = (ROOT / "scripts/operations/connector/chart_signing.py").read_text(encoding="utf-8") +         (ROOT / "scripts/operations/connector/release_handoff.py").read_text(encoding="utf-8") +         (ROOT / "ci/services/coordinator.py").read_text(encoding="utf-8")
+    for old, new in coordinator.RENAMED_VALUES.items():
+        assert new in sources and old.startswith("coss") and new == "oan" + old[len("coss"):]
+
+
+MASTER_DATA = {"masterData": {"url": "http://commons-services-master-data-api.commons.svc.cluster.local/"}}
+MASTER_DATA_ENV = {"name": "MASTER_DATA_URL", "value": "http://commons-services-master-data-api.commons.svc.cluster.local"}
+
+
+def with_master_data(document, entry=MASTER_DATA_ENV):
+    """The dashboard UI Deployment as the central chart renders env.MASTER_DATA_URL, with the new image."""
+    result = copy.deepcopy(document)
+    result["spec"]["template"]["spec"]["containers"][0]["env"].append(dict(entry))
+    result["spec"]["template"]["spec"]["containers"][0]["image"] = "new@" + DIGEST
+    return result
+
+
+def test_dashboard_takes_the_reviewed_master_data_url_with_its_image():
+    old = deployment("farmer-registry-dashboard")
+    new = with_master_data(old)
+    coordinator.guard(coordinator.dashboard_master_data_before([old], [new], MASTER_DATA), [new], "farmer", "new@" + DIGEST)
+    assert old["spec"]["template"]["spec"]["containers"][0]["env"] == deployment("x")["spec"]["template"]["spec"]["containers"][0]["env"]
+
+
+def test_a_dashboard_that_already_has_the_url_keeps_image_only_rollouts():
+    old = with_master_data(deployment("farmer-registry-dashboard"))
+    old["spec"]["template"]["spec"]["containers"][0]["image"] = "old:v1"
+    new = with_master_data(deployment("farmer-registry-dashboard"))
+    coordinator.guard(coordinator.dashboard_master_data_before([old], [new], MASTER_DATA), [new], "farmer", "new@" + DIGEST)
+
+
+@pytest.mark.parametrize("mutation", ["unreviewed-value", "duplicate", "other-env", "not-rendered"])
+def test_master_data_preparation_lets_nothing_else_through(mutation):
+    old = deployment("farmer-registry-dashboard")
+    new = with_master_data(old)
+    env = new["spec"]["template"]["spec"]["containers"][0]["env"]
+    if mutation == "unreviewed-value":
+        env[-1]["value"] = "https://master-data.example.org"
+    elif mutation == "duplicate":
+        env.append(dict(MASTER_DATA_ENV))
+    elif mutation == "other-env":
+        env.append({"name": "AUTH_ENABLED", "value": "false"})
+    else:
+        new = copy.deepcopy(old)
+        new["spec"]["template"]["spec"]["containers"][0]["image"] = "new@" + DIGEST
+    with pytest.raises(coordinator.ServiceError):
+        coordinator.guard(coordinator.dashboard_master_data_before([old], [new], MASTER_DATA), [new], "farmer", "new@" + DIGEST)
+
+
+@pytest.mark.parametrize("overrides", [{"masterData": {"url": " "}}, {"masterData": {"url": 5}}])
+def test_master_data_url_must_be_reviewed(overrides):
+    with pytest.raises(coordinator.ServiceError, match="master-data-not-reviewed"):
+        coordinator.dashboard_master_data_before([deployment("ui")], [deployment("ui")], overrides)
+
+
+def test_without_a_reviewed_master_data_url_the_guard_is_unchanged():
+    old = deployment("ui")
+    assert coordinator.dashboard_master_data_before([old], [old], {}) == [old]

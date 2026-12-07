@@ -40,8 +40,14 @@ export function FileCellWidget({ config, value, onChange, onBlur, isEnabled = tr
     const { t } = useWidgetContext();
     const input = useRef<HTMLInputElement>(null);
     const [error, setError] = useState<string | null>(null);
-    const accept = config['widget-data-options']?.accept as string | undefined;
-    const maxSize = Number(config['widget-data-options']?.maxSize ?? 0);
+    // A dialog table passes its columns to the widgets without
+    // "widget-data-options", so the limits are also read from "oan-file-options"
+    // (site-configuration/93_tables_as_dialogs.sql copies them there).
+    const options = config['widget-data-options'] ?? config['oan-file-options'];
+    const accept = options?.accept as string | undefined;
+    const maxSize = Number(options?.maxSize ?? 0);
+    // A table cell has its column header and no label; a dialog field has one.
+    const fieldLabel = typeof config['widget-label'] === 'string' ? config['widget-label'] : '';
     const enabled = isEnabled && config['widget-readonly'] !== true;
 
     const label = useCallback(
@@ -79,19 +85,19 @@ export function FileCellWidget({ config, value, onChange, onBlur, isEnabled = tr
         onBlur?.();
     };
 
-    return (
+    const cell = (
         <div className="oan-file-cell">
             <style>{`
-                .oan-file-cell { display: flex; align-items: center; gap: 6px; min-width: 160px; }
+                .oan-file-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
                 .oan-file-cell button {
-                    padding: 2px 10px; font-size: 12px; cursor: pointer; white-space: nowrap;
+                    height: 30px; padding: 0 12px; font-size: 14px; cursor: pointer; white-space: nowrap;
                     background: var(--owt-btn-secondary-bg, #fff);
                     color: var(--owt-btn-secondary-color, #374151);
                     border: 1px solid var(--owt-color-primary-dark, #d1d5db);
                 }
                 .oan-file-cell button:disabled { opacity: 0.5; cursor: default; }
                 .oan-file-cell-name {
-                    font-size: 12px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                    font-size: 12px; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
                 }
                 .oan-file-cell-error { font-size: 11px; color: var(--owt-widget-error-color, #dc2626); }
             `}</style>
@@ -130,6 +136,18 @@ export function FileCellWidget({ config, value, onChange, onBlur, isEnabled = tr
                     event.target.value = '';
                 }}
             />
+        </div>
+    );
+    if (!fieldLabel) return cell;
+    // In a dialog table: the label beside the cell, in the library's field layout.
+    const required = config['widget-required'] === true;
+    return (
+        <div className="flex">
+            <label className="owt-field-label">
+                <span>{t ? t(fieldLabel, { defaultValue: fieldLabel }) : fieldLabel}</span>
+                {required && <span style={{ color: 'var(--owt-color-error, #dc2626)' }}> *</span>}
+            </label>
+            {cell}
         </div>
     );
 }

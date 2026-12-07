@@ -4,7 +4,7 @@ import random
 
 from common import base_register_fields, fake, join_search_text
 
-FARMER_CLUSTER_ROLES = ["LEAD", "DEPUTY", "SECRETARY", "ACCOUNTANT", "MEMBER"]
+FARMER_CLUSTER_ROLES = ["lead", "deputy", "secretary", "accountant", "member"]
 
 SEARCH_TEXT_FIELDS = ["primary_cooperative_name", "cooperative_union_name", "farmer_cluster_role"]
 

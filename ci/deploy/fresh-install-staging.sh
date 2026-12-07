@@ -75,7 +75,7 @@ guard() {
     -e DELIVERY_ENVIRONMENT -e DELIVERY_ACTION -e HELM_NAMESPACE -e HELM_RELEASE \
     -v "$STAGING_EVIDENCE_FILE:/staging-evidence.json:ro" -e STAGING_EVIDENCE_FILE=/staging-evidence.json \
     -v "$PWD:/repo:ro" -v "$STATE:$STATE" \
-    "coss-ci/validation:$IMAGE_TAG" python "${GUARD_SCRIPT:-ci/deploy/deployment.py}" "$@"
+    "oan-ci/validation:$IMAGE_TAG" python "${GUARD_SCRIPT:-ci/deploy/deployment.py}" "$@"
 }
 remote() {
   ssh -i "$BACKUP_SSH_KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes \
@@ -97,6 +97,14 @@ if [[ "$MODE" == upgrade && "$BACKUP_AVAILABLE" != true ]]; then
   exit 1
 fi
 guard provenance
+{
+  # Never install a chart older than the one staging runs (staging follows promotions, which install rc charts).
+  if ! helm get metadata "$HELM_RELEASE" -n "$HELM_NAMESPACE" -o json > "$STATE/running-chart.json" 2> "$STATE/metadata.err"; then
+    grep -q 'not found' "$STATE/metadata.err" || { cat "$STATE/metadata.err" >&2; exit 1; }
+    : > "$STATE/running-chart.json"
+  fi
+  GUARD_SCRIPT=ci/deploy/oan_chart.py guard require-current staging "$STATE/running-chart.json"
+}
 
 # 2. The reviewed environment values of the pinned oan-helm commit, checksum verified.
 read -r VALUES_URL VALUES_SHA < <(GUARD_SCRIPT=ci/deploy/oan_chart.py guard values-url staging)
@@ -262,7 +270,7 @@ done
 kubectl exec -i -n "$HELM_NAMESPACE" deploy/farmer-registry-staff-portal-api -c staff-portal-api -- \
   python3 - < scripts/operations/commons/check_geo_schema.py
 # The seed applies metadata with ON_ERROR_STOP=0; fail the delivery if OAN's checks do not hold.
-CHECKS=farmer-extension/src/openg2p_registry_farmer_extension/meta_data/zz-oan/90_checks.sql
+CHECKS=farmer-extension/src/openg2p_registry_farmer_extension/meta_data/site-configuration/90_checks.sql
 python3 scripts/operations/commons/check_seed_metadata.py "$CHECKS" > "$STATE/check_seed_metadata.py"
 kubectl exec -i -n "$HELM_NAMESPACE" deploy/farmer-registry-staff-portal-api -c staff-portal-api -- python3 - < "$STATE/check_seed_metadata.py"
 

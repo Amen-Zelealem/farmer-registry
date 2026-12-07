@@ -6,7 +6,7 @@ uses platform **1.2.2-rc.625**. Forms use section schemas, registered widgets,
 themes and language metadata; behavior uses registered extension services.
 OpenG2P framework and worker sources remain unchanged.
 
-This delivery branch composes the reviewed OAN source with the existing COSS
+This delivery branch composes the reviewed OAN source with the existing OAN
 delivery tooling. **Promotion remains blocked.** Source checks and disposable
 database rehearsals do not establish live acceptance. Read the
 [candidate scope and remaining checks](docs/refactor-candidate.md) before using
@@ -16,8 +16,7 @@ The layout follows the OpenG2P registry repositories (`OpenG2P/farmer-registry`)
 
 | Path | Purpose |
 | --- | --- |
-| `farmer-extension/` | The Farmer extension, `openg2p_registry_farmer_extension`: OpenG2P's Farmer extension (`openg2p_farmer/`, unchanged) with the OAN models, services, metadata (`meta_data/zz-oan/`), ODK enrichment and reporting on top, with its tests |
-| `sample-farmer-extension/` | OpenG2P's Farmer extension as published, for comparison on upgrades; never built |
+| `farmer-extension/` | The Farmer Registry domain package, `openg2p_registry_farmer_extension`, with models, services, migrations, seed metadata, templates and ODK ingestion. |
 | `ui/staff-ui/overrides/` | Registered OAN widgets and supported source overlays |
 | `docker/<component>/Dockerfile` | Images built FROM the registry platform images with the Farmer extension installed: staff-api, partner-api, celery, staff-ui, db-seed, sanity-tests |
 | `docker/db-seed/` | The seed image: the registry platform's db-seed with the Farmer extension's metadata, approval policy, templates, reporting views and sample loader |
@@ -42,7 +41,7 @@ rejects `LOAD_SAMPLE_DATA`, `LOAD_GEO_DATA` and `LOAD_IMAGES`); New Dev already 
 farmers, entered and approved the same way.
 
 Helm ownership is centralized in
-[COSS oan-helm](https://github.com/Centre-for-Open-Societal-Systems/oan-helm).
+[OAN oan-helm](https://github.com/Centre-for-Open-Societal-Systems/oan-helm).
 The [deployment profile](ci/deploy/oan-chart.json) pins an immutable chart and
 SHA-256 checksum. Dashboard UI/API and connector releases have independent
 owners; this candidate does not replace their running releases.
@@ -71,3 +70,26 @@ Following are the images which are created by the CI / CD pipeline from this rep
 Local acceptance runs serially: Commons + Farmer + Crop, then Commons + Farmer +
 Livestock. Existing dev and staging deployments are unchanged by publication
 of this candidate.
+
+## Branches, environments and promotion
+
+| Branch | Purpose | Deploys to |
+| --- | --- | --- |
+| `develop` | Integration branch. Every change is a pull request into `develop`. | New Dev |
+| `staging` | What runs on staging. Changes only through a promotion pull request. | staging |
+| `main` | Released code; release tags are cut here. | (release) |
+
+1. Branch from `develop` (`feat/...`, `fix/...`, `ci/...`, `docs/...`) and open the pull request against `develop`. Merge once the checks are green and the change is reviewed.
+2. The merge builds and delivers to New Dev automatically.
+3. **Promotion:** a maintainer opens one pull request `develop` → `staging` and merges it with a merge commit (no squash or rebase, so `staging` keeps the commits New Dev ran). The push to `staging` builds and delivers to staging. Staging builds are started only by that push, never by a branch scan.
+4. Never commit to `staging` directly. A fix goes into `develop` first and is promoted.
+5. Release: pull request `staging` → `main` after staging sign-off, then tag.
+
+Requested protection for `develop` and `staging` (set by an organisation admin): pull request required, checks green, no force push, no deletion. The default branch should be `develop`.
+
+**This repository**
+
+- Jenkins job: OAN Registries & Dashboard » farmer-registry
+- `develop`: builds, publishes and deploys to New Dev (namespace `farmer`)
+- `staging`: promotes the chart and images New Dev ran for this tree to staging, then the connector and the dashboard UI
+- Versions: `eoan/<repo>/<component>-<platform version>:<init.yaml version>-develop.<build>` on `develop`; staging promotes those same digests under a `<version>-staging.<n>` chart; a release is `<version>` from `main` (OpenG2P versioning: `-develop.N`, `-rc.N` pre-releases)

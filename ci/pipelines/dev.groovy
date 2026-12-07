@@ -4,28 +4,21 @@ pipeline {
     options {
         skipDefaultCheckout(true)
         disableConcurrentBuilds()
+        // Build agents are on-demand spot machines: if one is reclaimed mid-build, run the build again.
+        retry(count: 2, conditions: [agent(), nonresumable()])
         timestamps()
         timeout(time: 60, unit: 'MINUTES')
     }
     environment {
         AWS_REGION = 'ap-south-1'
-        ECR_REPOSITORY = 'openg2p/farmer-registry'
+        // Images: eoan/farmer-registry/<image>-<RP version>:<version>-<branch>.<build>, named by ci/deploy/image_names.py
+        // from helm/openg2p-farmer-registry/Chart.yaml (appVersion is the RP version, version the version).
         HELM_RELEASE = 'farmer-registry'
         HELM_NAMESPACE = 'farmer'
         KUBECONFIG_CREDENTIAL = 'farmer-dev-kubeconfig'
         // GitHub App credential (username + installation token) with Contents and Pull requests write on this repository.
-        PIN_PR_CRED_ID = 'oan-ci-app'
-        // "Username with password" for the very last stage: the GitHub account that owns the fork of oan-helm and its
-        // classic token (public_repo). The image pull request goes from that fork into oan-helm main.
+        // "Username with password" for the very last stage: a maintainer account with push access to oan-helm.
         OAN_HELM_FORK_CRED_ID = 'oan-helm-fork-token'
-    }
-    parameters {
-        choice(name: 'DELIVERY_ACTION', choices: ['deploy', 'fresh-install'],
-            description: 'Leave on deploy: every develop build publishes the images and upgrades the existing dev release with them (the pinned chart, the live values), and Helm rolls back to the previous revision if the upgrade fails. fresh-install backs up the dev registry databases, uninstalls the release, drops the databases and installs the pinned chart again on an empty database (all dev farmer data is lost; Commons is untouched).')
-        booleanParam(name: 'COORDINATE_SERVICES', defaultValue: false,
-            description: 'Build and independently upgrade available optional services; failures mark UNSTABLE.')
-        booleanParam(name: 'APPLY_COMMONS_IDENTITY', defaultValue: false,
-            description: 'Apply reviewed Commons staff identity values; requires fresh farmer-dev-identity-evidence credential.')
     }
     stages {
         stage('Test') {
@@ -39,7 +32,8 @@ pipeline {
                     if (!(commit ==~ /[0-9a-f]{40}/)) {
                         error('Could not resolve the checked-out Git commit')
                     }
-                    env.IMAGE_TAG = commit.take(12)
+                    env.IMAGE_TAG = sh(returnStdout: true,
+                        script: 'python3 ci/deploy/image_names.py tag "$BRANCH_NAME" "$BUILD_NUMBER"').trim()
                     env.SOURCE_COMMIT = commit
                     // Branch-index builds may not yet have the parameter definition, and a build started
                     // before this change still offers the retired publish-only choice: both mean deploy.
@@ -48,9 +42,9 @@ pipeline {
                 }
                 sh '''
                     set -eu
-                    docker build -t "coss-ci/validation:$IMAGE_TAG" ci/validation
+                    docker build -t "oan-ci/validation:$IMAGE_TAG" ci/validation
                     docker run --rm --user "$(id -u):$(id -g)" \
-                      -v "$PWD:/repo:ro" "coss-ci/validation:$IMAGE_TAG" \
+                      -v "$PWD:/repo:ro" "oan-ci/validation:$IMAGE_TAG" \
                       bash ci/validation/validate.sh
                 '''
             }
@@ -86,37 +80,65 @@ pipeline {
                           docker login --username AWS --password-stdin "$ECR_REGISTRY"
                         mkdir -p service-outcomes
                         : > service-outcomes/registry-images.tsv
+                        # The registry images only. The connector images (registry-connector-api, registry-connector-ui) have
+                        # one builder, ci/services/coordinator.py, which pushes them with this build's tag; a second push of
+                        # the same tag is refused by the immutable repository (test_publish_and_coordinator_never_share_a_repository).
                         for component in staff-api partner-api celery db-seed sanity-tests staff-ui; do
-                          image="$ECR_REGISTRY/$ECR_REPOSITORY/$component:$IMAGE_TAG"
-                          docker tag "coss-ci/$component:$IMAGE_TAG" "$image"
+                          repository=$(python3 ci/deploy/image_names.py repository "$component")
+                          image="$ECR_REGISTRY/$repository:$IMAGE_TAG"
+                          # A new platform version is a new repository name, and ECR does not create repositories on push:
+                          # a missing one gets the standard settings (immutable tags, scan on push, AES256, owner and
+                          # naming tags) and the lifecycle policy of the image's repository before eoan. Tags are
+                          # immutable, so a version is pushed once: a taken one fails here.
+                          python3 ci/build/ecr_repository.py ensure "$repository" \
+                            "$(python3 ci/deploy/image_names.py legacy "$component")"
+                          docker tag "oan-ci/$component:$IMAGE_TAG" "$image"
                           docker push "$image"
-                          digest=$(aws ecr describe-images --region "$AWS_REGION" \
-                            --repository-name "$ECR_REPOSITORY/$component" --image-ids "imageTag=$IMAGE_TAG" \
-                            --query 'imageDetails[0].imageDigest' --output text)
-                          printf '%s\t%s\t%s\n' "$component" "$image" "$digest" >> service-outcomes/registry-images.tsv
-                        done
-                        # The connector images (docker/registry-connector, docker/registry-connector-ui) are
-                        # not registry components, so they get their own outcome file, not registry-images.tsv.
-                        : > service-outcomes/registry-connector.tsv
-                        for component in registry-connector registry-connector-ui; do
-                          repository="$ECR_REPOSITORY/$component"
-                          aws ecr describe-repositories --region "$AWS_REGION" --repository-names "$repository" > /dev/null 2>&1 ||
-                            aws ecr create-repository --region "$AWS_REGION" --repository-name "$repository" > /dev/null
-                          docker tag "coss-ci/$component:$IMAGE_TAG" "$ECR_REGISTRY/$repository:$IMAGE_TAG"
-                          docker push "$ECR_REGISTRY/$repository:$IMAGE_TAG"
                           digest=$(aws ecr describe-images --region "$AWS_REGION" --repository-name "$repository" \
                             --image-ids "imageTag=$IMAGE_TAG" --query 'imageDetails[0].imageDigest' --output text)
-                          printf '%s\t%s\t%s\n' "$component" "$ECR_REGISTRY/$repository:$IMAGE_TAG" "$digest" >> service-outcomes/registry-connector.tsv
-                          echo "$component: $ECR_REGISTRY/$repository:$IMAGE_TAG@$digest"
+                          printf '%s\t%s\t%s\n' "$component" "$image" "$digest" >> service-outcomes/registry-images.tsv
                         done
                         docker run --rm --network none --user "$(id -u):$(id -g)" \
                           -e DELIVERY_ACTION \
                           -e ECR_REGISTRY -e IMAGE_TAG -e SOURCE_COMMIT \
-                          -v "$PWD:/repo" "coss-ci/validation:$IMAGE_TAG" \
+                          -v "$PWD:/repo" "oan-ci/validation:$IMAGE_TAG" \
                           python ci/delivery.py publication service-outcomes/publication.json
                     '''
-                    // Only the digests, for the last stage ("Open oan-helm image PR").
+                    // Only the digests, for the stage "Package chart".
                     stash name: 'image-digests', includes: 'service-outcomes/registry-images.tsv'
+                }
+            }
+        }
+        stage('Package chart') {
+            // helm/openg2p-farmer-registry with this build's images (ci/deploy/package_chart.py). The deploy installs this
+            // archive and "Publish chart" publishes the same one, so what runs on New Dev is what oan-helm lists. It needs
+            // the git history for the version, so it is not part of the deployment stash.
+            when {
+                beforeAgent true
+                allOf { branch 'develop'; not { changeRequest() }; expression { env.DELIVERY_ACTION in ['deploy', 'fresh-install'] } }
+            }
+            agent { label 'oan-ci-deploy' }
+            options { timeout(time: 15, unit: 'MINUTES') }
+            steps {
+                checkout scm
+                sh 'mkdir -p service-outcomes && rm -f service-outcomes/registry-images.tsv'
+                unstash 'image-digests'
+                script {
+                    def subject = sh(returnStdout: true, script: 'git log -1 --pretty=%s').trim()
+                    withEnv(["COMMIT_SUBJECT=${subject}"]) {
+                        sh 'python3 ci/deploy/package_chart.py package'
+                    }
+                }
+                stash name: 'built-chart', includes: 'built-chart/**'
+            }
+        }
+        stage('Checks green') {
+            // Nothing reaches New Dev unless every GitHub check of this commit passed (ci/deploy/require-green-checks.sh).
+            // The images were built meanwhile; a red or still-pending commit stops here.
+            when { allOf { branch 'develop'; not { changeRequest() }; expression { env.DELIVERY_ACTION != 'publish-only' } } }
+            steps {
+                withCredentials([usernamePassword(credentialsId: "${OAN_HELM_FORK_CRED_ID}", usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
+                    sh 'REQUIRE_DEVELOP_CHECKS=1 bash ci/deploy/require-green-checks.sh Centre-for-Open-Societal-Systems/farmer-registry "$SOURCE_COMMIT"'
                 }
             }
         }
@@ -131,12 +153,18 @@ pipeline {
                 beforeAgent true
                 allOf { branch 'develop'; not { changeRequest() }; expression { env.DELIVERY_ACTION in ['deploy', 'fresh-install'] } }
             }
-            agent { label 'vpn-agent2' }
+            agent { label 'oan-ci-deploy' }
             steps {
                 dir('dev-deployment') {
                     deleteDir()
                     unstash 'dev-deployment'
+                    unstash 'built-chart'
                     withCredentials([file(credentialsId: env.KUBECONFIG_CREDENTIAL, variable: 'KUBECONFIG')]) {
+                        // New Dev pulls every image the packaged chart pins, by digest, before anything is deployed.
+                        sh '''
+                            set -eu
+                            python3 ci/deploy/pull_check.py --namespace farmer --chart "$(ls built-chart/*.tgz | head -n 1)"
+                        '''
                         script {
                           def deployRegistry = {
                             try {
@@ -146,7 +174,8 @@ pipeline {
                                   sh '''
                             set -eu
                             export REGISTRY_OUTCOME_FILE="$PWD/service-outcomes/registry.json"
-                            docker build -t "coss-ci/validation:$IMAGE_TAG" ci/validation
+                            export BUILT_CHART_DIR="$PWD/built-chart"
+                            docker build -t "oan-ci/validation:$IMAGE_TAG" ci/validation
                             bash ci/deploy/fresh-install-dev.sh
                             '''
                                 }
@@ -154,7 +183,8 @@ pipeline {
                                 sh '''
                             set -eu
                             export REGISTRY_OUTCOME_FILE="$PWD/service-outcomes/registry.json"
-                            docker build -t "coss-ci/validation:$IMAGE_TAG" ci/validation
+                            export BUILT_CHART_DIR="$PWD/built-chart"
+                            docker build -t "oan-ci/validation:$IMAGE_TAG" ci/validation
                             bash ci/deploy/deploy-dev.sh
                             '''
                               }
@@ -163,8 +193,8 @@ pipeline {
                               archiveArtifacts artifacts: 'service-outcomes/*.json,service-outcomes/*.tsv', allowEmptyArchive: true
                             }
                           }
-                          withEnv(["APPLY_COMMONS_IDENTITY=${params.APPLY_COMMONS_IDENTITY}"]) {
-                            if (params.APPLY_COMMONS_IDENTITY) {
+                          withEnv(["APPLY_COMMONS_IDENTITY=${env.APPLY_COMMONS_IDENTITY == 'true'}"]) {
+                            if (env.APPLY_COMMONS_IDENTITY == 'true') {
                               withCredentials([file(credentialsId: 'farmer-dev-identity-evidence', variable: 'IDENTITY_EVIDENCE_FILE')]) {
                                 deployRegistry()
                               }
@@ -179,27 +209,31 @@ pipeline {
             }
         }
         stage('Build (services)') {
-            when { allOf { branch 'develop'; not { changeRequest() }; expression { env.DELIVERY_ACTION == 'deploy' && params.COORDINATE_SERVICES } } }
+            when { allOf { branch 'develop'; not { changeRequest() }; expression { env.DELIVERY_ACTION == 'deploy' && (env.COORDINATE_SERVICES ?: 'true') != 'false' } } }
             steps {
+                // The dashboard API is part of the registry chart this build packaged and "Deploy (registry)" installed;
+                // its pin (built-chart/pin.json) replaces ci/deploy/oan-chart.json for both services stages.
+                unstash 'built-chart'
                 catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE', catchInterruptions: false) {
                     withCredentials([[$class: 'AmazonWebServicesCredentialsBinding', credentialsId: 'aws-ecr-creds']]) {
                         sh '''
                             set -eu
                             set +x
+                            export OAN_BUILT_CHART_PIN="$PWD/built-chart/pin.json"
                             bash ci/services/run-container.sh build \
                               --environment dev --registry "$ECR_REGISTRY" --output service-outcomes/build.json
                         '''
                     }
                 }
-                stash name: 'optional-deployment', includes: 'ci/**,helm/**,scripts/**,integrations/**,test/runtime/**,service-outcomes/build.json', excludes: 'helm/**/charts/**', useDefaultExcludes: false
+                stash name: 'optional-deployment', includes: 'built-chart/**,ci/**,helm/**,scripts/**,integrations/**,docker/registry-connector-ui/**,test/runtime/**,service-outcomes/build.json', excludes: 'helm/**/charts/**', useDefaultExcludes: false
             }
         }
         stage('Deploy (services)') {
             when {
                 beforeAgent true
-                allOf { branch 'develop'; not { changeRequest() }; expression { env.DELIVERY_ACTION == 'deploy' && params.COORDINATE_SERVICES } }
+                allOf { branch 'develop'; not { changeRequest() }; expression { env.DELIVERY_ACTION == 'deploy' && (env.COORDINATE_SERVICES ?: 'true') != 'false' } }
             }
-            agent { label 'vpn-agent2' }
+            agent { label 'oan-ci-deploy' }
             steps {
                 dir('optional-dev-deployment') {
                     deleteDir()
@@ -217,73 +251,66 @@ pipeline {
                             sh '''
                                 set -eu
                                 if ! test -d "$CONNECTOR_BACKUP_DIRECTORY"; then unset CONNECTOR_BACKUP_DIRECTORY; fi
+                                export OAN_BUILT_CHART_PIN="$PWD/built-chart/pin.json"
                                 bash ci/services/run-container.sh deploy \
                                   --environment dev --registry "$ECR_REGISTRY" \
                                   --input service-outcomes/build.json --output service-outcomes/deploy.json
                             '''
                         }
                     }
+                    // The connector definitions declared in git (helm/environments/dev/farmer-connector-definitions.yaml).
+                    catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE', catchInterruptions: false) {
+                        withCredentials([file(credentialsId: env.KUBECONFIG_CREDENTIAL, variable: 'KUBECONFIG')]) {
+                            sh 'bash ci/deploy/connector-definitions.sh dev'
+                        }
+                    }
                     archiveArtifacts artifacts: 'service-outcomes/*.json,service-outcomes/*.tsv', allowEmptyArchive: true
                 }
             }
         }
-        stage('Propose chart pin update') {
-            // Last stage: when oan-helm main has a newer Farmer chart than ci/deploy/oan-chart.json, open a pull
-            // request to develop that moves the pin. It never deploys and never pushes to develop; a person merges
-            // it, and the next develop build deploys it. A failure here marks this stage UNSTABLE and never fails the build.
-            when {
-                beforeAgent true
-                allOf { branch 'develop'; not { changeRequest() }; expression { env.DELIVERY_ACTION == 'deploy' } }
-            }
-            agent { label 'vpn-agent2' }
-            options { timeout(time: 10, unit: 'MINUTES') }
-            steps {
-                checkout scm
-                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
-                    withCredentials([usernamePassword(credentialsId: "${PIN_PR_CRED_ID}", usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
-                        sh '''
-                            set -eu
-                            docker build -t "coss-ci/validation:$IMAGE_TAG" ci/validation
-                            VALIDATION_IMAGE="coss-ci/validation:$IMAGE_TAG" python3 ci/deploy/propose_pin_pr.py
-                        '''
-                    }
-                }
-            }
-        }
-
-        stage('Open oan-helm image PR') {
+        stage('Publish chart') {
             // The last stage. After the images were pushed AND deployed to New Dev (a failed deploy fails the build, so
-            // this stage never runs for it): put this build's image tags and digests into the oan-helm Farmer chart
-            // (charts/openg2p-farmer-registry/values.yaml) through a pull request from the fork of oan-helm (GH_USER/oan-helm)
-            // into Centre-for-Open-Societal-Systems/oan-helm main (ci/deploy/release_images.py). The stage does not wait for
-            // the merge and ends green once the pull request is open; a person with write access merges it and oan-helm's
-            // release workflow then publishes the chart and updates CHANGELOG.md. If the pull request cannot be opened the
-            // stage is UNSTABLE and says why. One pull request per commit merged to develop: a re-run of a commit that
-            // oan-helm main already carries opens nothing, and neither does the merge of a chart-pin pull request.
+            // this stage never runs for it): add the archive of "Package chart" to repository/develop/ of oan-helm. No
+            // pull request and no merge: oan-helm's workflow updates the index, the changelog and the rollback history.
+            // If publishing fails the stage is UNSTABLE and says why; New Dev already runs the build.
             when {
                 beforeAgent true
                 allOf { branch 'develop'; not { changeRequest() }; expression { env.DELIVERY_ACTION == 'deploy' } }
             }
-            agent { label 'vpn-agent2' }
+            agent { label 'oan-ci-deploy' }
             options { timeout(time: 15, unit: 'MINUTES') }
             steps {
                 checkout scm
-                sh 'mkdir -p service-outcomes && rm -f service-outcomes/registry-images.tsv service-outcomes/oan-helm-pr.txt'
-                unstash 'image-digests'
-                script {
-                    def subject = sh(returnStdout: true, script: 'git log -1 --pretty=%s').trim()
-                    catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
-                        withCredentials([usernamePassword(credentialsId: "${OAN_HELM_FORK_CRED_ID}", usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
-                            withEnv(["COMMIT_SUBJECT=${subject}"]) {
-                                sh 'python3 ci/deploy/release_images.py'
-                            }
-                        }
+                sh 'rm -rf built-chart'
+                unstash 'built-chart'
+                catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
+                    // A maintainer's token for now; the GitHub App replaces this credential when it is configured.
+                    withCredentials([usernamePassword(credentialsId: "${OAN_HELM_FORK_CRED_ID}", usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
+                        sh 'python3 ci/deploy/package_chart.py publish'
                     }
                 }
             }
         }
     }
     post {
+        failure {
+            script {
+                // Mail the DevOps list and the commit author; a controller without SMTP must not hide the failure.
+                try {
+                    def author = ''
+                    try { author = sh(script: "git log -1 --pretty=format:'%ae'", returnStdout: true).trim() } catch (ignored) { author = '' }
+                    def recipients = ['simretyibeltal@gmail.com', 'pavanns.ns@gmail.com']
+                    if (author && !author.contains('noreply')) { recipients = [author] + recipients }
+                    mail(
+                        to: recipients.unique().join(', '),
+                        subject: "Build FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                        body: "Farmer Registry build or deploy failed.\n\nJob:     ${env.JOB_NAME}\nBranch:  ${env.BRANCH_NAME}\nBuild:   #${env.BUILD_NUMBER}\nURL:     ${env.BUILD_URL}\nConsole: ${env.BUILD_URL}console\n\nJenkins"
+                    )
+                } catch (err) {
+                    echo "notification not sent: ${err.message}"
+                }
+            }
+        }
         always {
             archiveArtifacts artifacts: 'service-outcomes/*.json,service-outcomes/*.tsv', allowEmptyArchive: true
             archiveArtifacts artifacts: 'ci-output/native-worker-save/**', allowEmptyArchive: true

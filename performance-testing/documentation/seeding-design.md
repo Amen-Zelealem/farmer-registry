@@ -254,9 +254,10 @@ Then warm the cache (representative reads) before measuring.
 - No `poverty_score` generator (model doesn't exist yet).
 - `geo_lowest_level_value_id` / `geo_code_hierarchy_json` left null — no
   geo-hierarchy filter testing without closing this gap.
-- Enum value lists (`common.py`, `generators/*.py`) are hardcoded copies of
-  the real `StrEnum` classes, not imported from the app packages — keep in
-  sync manually if those enums change.
+- Code value lists (`common.py`, `generators/*.py`) are hardcoded copies of
+  the platform's `StrEnum` classes and of the Master Data code lists the
+  registry checks against, not imported or fetched — keep in sync manually
+  if those lists change.
 - Attribute-lookup fields (crop `commodity`, livestock `livestock_type`/
   `breed`, etc.) use plausible hardcoded value lists, not the deployment's
   actual configured attribute lookups.

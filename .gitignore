@@ -208,7 +208,7 @@ helm/**/charts/*.tgz
 # Local dev tooling (docker compose stack, seeds, env) — never shipped
 local/
 
-# --- COSS delivery (Jenkins, local acceptance, operator exports) ---
+# --- OAN delivery (Jenkins, local acceptance, operator exports) ---
 .pytest-staging-*/
 # Retain the lock for the pinned Farmer RC chart; other legacy charts may
 # still use generated locks.
@@ -221,6 +221,7 @@ local/
 .ci-services-venv/
 .ci-services-work/
 service-outcomes/
+built-chart/
 
 # Operator exports and local acceptance artifacts never belong in Git.
 /private-exports/

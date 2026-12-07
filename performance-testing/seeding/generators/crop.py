@@ -6,7 +6,7 @@ from common import base_register_fields, fake, join_search_text
 
 # commodity is an attribute-lookup field in the app (configured per
 # deployment), not a fixed enum -- this list is just plausible seed content.
-COMMODITIES = ["MAIZE", "WHEAT", "RICE", "BEANS", "CASSAVA", "SORGHUM", "MILLET", "COFFEE", "TEA", "COTTON"]
+COMMODITIES = ["maize", "wheat", "rice", "haricot_bean", "cassava", "sorghum", "finger_millet", "coffee", "tea", "CROP_COTTON"]
 SEASONS = ["LONG_RAINS", "SHORT_RAINS", "DRY_SEASON"]
 END_USES = ["FOOD_HUMAN_CONSUMPTION", "FEED_ANIMALS", "BIOFUELS_NONFOOD", "OTHER"]
 

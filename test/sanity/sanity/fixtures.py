@@ -28,10 +28,28 @@ FARMER = {
     "first_name": "Sanity",
     "middle_name": "E2E",
     "last_name": "Testfarmer",
-    "gender": "FEMALE",
+    "gender": "Female",
     "birth_date": "1990-01-01",
-    "marital_status": "SINGLE",
-    "education_level": "CAN_READ_AND_WRITE",
+    "marital_status": "single",
+    "education_level": "read_write",
+    "language_code": "en",
+}
+
+# A second farmer with NO Fayda ID: found by its Farmer ID (or its Fayda registration ID) alone, the
+# case the partner API's FARMER_ID / FID and RID search types exist for. Its Farmer ID deliberately does
+# not contain FARMER_FUNCTIONAL_ID or SEARCH_MARKER, so the search_text searches of the other tests
+# never match it.
+NO_FAYDA_INTERNAL_ID = "00000000-5a11-4e2e-8000-000000000002"
+NO_FAYDA_FUNCTIONAL_ID = "SANITY-NOFAYDA-0002"
+NO_FAYDA_RID = "SANITY-RID-0002"
+NO_FAYDA_FARMER = {
+    "first_name": "Sanity",
+    "middle_name": "E2E",
+    "last_name": "Nofayda",
+    "gender": "Male",
+    "birth_date": "1985-05-05",
+    "marital_status": "married",
+    "education_level": "basic",
     "language_code": "en",
 }
 
@@ -79,6 +97,7 @@ TEARDOWN_SQL = {
         f"DELETE FROM g2p_register_history_farmers WHERE internal_record_id = '{FARMER_INTERNAL_ID}';",
         f"DELETE FROM g2p_register_change_requests WHERE internal_record_id = '{FARMER_INTERNAL_ID}';",
         f"DELETE FROM g2p_register_farmers WHERE internal_record_id = '{FARMER_INTERNAL_ID}';",
+        f"DELETE FROM g2p_register_farmers WHERE internal_record_id = '{NO_FAYDA_INTERNAL_ID}';",
     ],
     "awe": [
         # Orphaned approval requests/tasks for the sanity farmer's change requests

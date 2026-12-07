@@ -2,7 +2,7 @@
 
 The service checks registered lands against NRLAIS and posts what it found to
 the Partner API as a signed envelope (data model NRLAIS_LAND_UPDATE, row id
-nrlais_land_update, meta_data/zz-oan/63_nrlais_ingestion.sql):
+nrlais_land_update, meta_data/site-configuration/63_nrlais_ingestion.sql):
 
   POST /partner/ingest_data?data_model=NRLAIS_LAND_UPDATE
   {"header":  {"message_id": ..., "sender_id": "nrlais-land-partner", "signature": ...,
@@ -13,7 +13,7 @@ nrlais_land_update, meta_data/zz-oan/63_nrlais_ingestion.sql):
 The platform's ingest only adds new records, so this data model is handled here
 (ingest.py): each message becomes one change request on the existing farmer,
 which goes to AWE like any other. nrlais-approver decides it there
-(awe_meta_data/zz-oan/61_nrlais_approver.sql), so the land keeps its history,
+(awe_meta_data/61_nrlais_approver.sql), so the land keeps its history,
 audit and approval trail, and an officer can still reject. Only lands change:
 the farmer's own record (latitude, longitude) never does. The answer's
 correlation id is the change request id; a repeated message id gets it back.

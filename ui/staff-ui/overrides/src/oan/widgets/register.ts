@@ -1,18 +1,22 @@
 import { createElement } from 'react';
 import { FileInputWidget, HeaderSectionWidget, ParentLookupWidget, widgetRegistry } from '@openg2p/registry-widgets';
+import { AGE_FROM_BIRTH_DATE_WIDGET, AgeFromBirthDateWidget } from './AgeFromBirthDateWidget';
 import { DOCUMENT_SLOT_VARIANT, DOCUMENTS_VARIANT, DocumentsWidget } from './DocumentsWidget';
 import { EnumeratorPositionWidget } from './EnumeratorPositionWidget';
+import { FAYDA_ID_WIDGET, FaydaIdWidget } from './FaydaIdWidget';
 import { FileCellWidget } from './FileCellWidget';
 import { FARMER_PHOTO_VARIANT, FarmerPhotoWidget } from './FarmerPhotoWidget';
 import { GeoPointWidget } from './GeoPointWidget';
 import { LocalNameWidget } from './LocalNameWidget';
 import { PARCEL_SHAPE_VARIANT, ParcelShapeWidget } from './ParcelShapeWidget';
+import { installCalendarPopupPlacement } from './calendarPopup';
+import { recordWidgetConfigs } from '../intake/widgetConfigs';
 
-// The widget package uploads a section's photo, and sets the field named by
-// the widget's "image" path (record_image_document_id), only for widgets of
-// type "header-section" (sectionFiles.ts). The farmer photo keeps that type in
-// the section metadata so its upload takes that route, and is told apart by
-// "widget-variant". Every other header-section is upstream's widget, unchanged.
+// The farmer photo is a "header-section" widget in the section metadata, so the
+// widget package leaves its "imageUrl" path out of the saved records
+// (sectionFiles.ts), and is told apart by "widget-variant". It uploads its own
+// photo (FarmerPhotoWidget). Every other header-section is upstream's widget,
+// unchanged.
 type Props = { config: Record<string, unknown> } & Record<string, unknown>;
 
 function HeaderSectionOrVariant(props: Props) {
@@ -38,7 +42,7 @@ function FileOrVariant(props: Props) {
 widgetRegistry.register({ widget: 'file', component: FileOrVariant });
 
 // Dates use upstream's date widget, set to the Ethiopian calendar in metadata
-// ("widget-data-format": {"calendar": "ethiopic"}, zz-oan/15_sections.sql).
+// ("widget-data-format": {"calendar": "ethiopic"}, site-configuration/15_sections.sql).
 
 // OAN's own widget types. A widget with an object "widget-data-path" saves
 // every field it names (sectionSnapshot.ts), so each of these saves its pair
@@ -54,7 +58,7 @@ widgetRegistry.register({ widget: 'oan-local-name', component: LocalNameWidget a
 // an object shows "[object Object]"; only select, date and parent-lookup cells
 // are drawn through a widget when viewed (TableWidget getDisplayValue). The shape
 // column is therefore a parent-lookup with this variant, so the same widget draws
-// it when viewed and when edited (zz-oan/64_parcel_shape_widget.sql). Every other
+// it when viewed and when edited (site-configuration/64_parcel_shape_widget.sql). Every other
 // parent-lookup is upstream's widget, unchanged.
 function ParentLookupOrVariant(props: Props) {
     if (props.config['widget-variant'] === PARCEL_SHAPE_VARIANT) {
@@ -64,3 +68,17 @@ function ParentLookupOrVariant(props: Props) {
 }
 
 widgetRegistry.register({ widget: 'parent-lookup', component: ParentLookupOrVariant });
+
+// The estimated age, filled from the birth date (the library has no calculated fields).
+widgetRegistry.register({ widget: AGE_FROM_BIRTH_DATE_WIDGET, component: AgeFromBirthDateWidget as never });
+// The Fayda ID field: the library's text input, with the whitespace around a
+// typed or pasted ID taken off before it is validated (G2R-595).
+widgetRegistry.register({ widget: FAYDA_ID_WIDGET, component: FaydaIdWidget });
+
+// The Ethiopian-calendar date popup is lifted out of clipping ancestors
+// (G2R-642); one fix covers every date entry that renders it.
+installCalendarPopupPlacement();
+
+// Record every registered widget's config while it is on screen, for the
+// intake Next guard (src/oan/intake/). Last, so it wraps OAN's widgets too.
+recordWidgetConfigs();

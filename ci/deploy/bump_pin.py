@@ -13,9 +13,8 @@ the pin. It never touches a cluster. The pin changes in a reviewed pull request,
 higher version than the pin; a different archive for the same version is an error (published archives are immutable)
 and an older chart is never proposed (no downgrade). The dev release takes its values from the live release, so no
 values file is pinned for dev (ci/deploy/oan-chart-staging.json is a separate pin and is never touched here).
-The last stage of the develop Jenkins build (ci/deploy/propose_pin_pr.py) runs this after every successful deploy and
-opens the pull request, unless the platform version changes: the images and ci/deploy/oan_compat.py have to move with
-that (see NOTE below), so the stage reports it and leaves the change to a person.
+A develop build deploys the chart it packaged itself, so this pin only serves a deploy run by hand. A platform version
+change needs the images and ci/deploy/oan_compat.py to move with it (see NOTE below).
 
 A new platform version is NOT propagated automatically: the Dockerfiles (ARG BASE_IMAGE_VERSION), the chart
 dependency in helm/openg2p-farmer-registry, REVIEWED_PLATFORMS in ci/deploy/oan_compat.py, ci/environments.py,
@@ -176,7 +175,7 @@ def main(argv=None):
         new, reason = proposal(old)
         print(reason)
         if new is None:
-            return 0
+            return
     else:
         if not args.commit:
             parser.error("give an oan-helm commit, or use --latest")
@@ -189,17 +188,16 @@ def main(argv=None):
         if old.get("platformVersion") != new["platformVersion"]:
             print(note)
         print("\n(dry run: nothing written; add --write to update " + str(PROFILE.name) + ")")
-        return 0
+        return
     for path in apply_pin(old, new):
         print("updated " + path)
     if old.get("platformVersion") != new["platformVersion"]:
         print(note)
     print("next: python3 -m pytest -q test/unit/test_oan_chart.py test/unit/test_oan_compat.py")
-    return 0
 
 
 if __name__ == "__main__":
     try:
-        sys.exit(main())
+        main()
     except (ValueError, OSError, KeyError, tarfile.TarError) as error:
         raise SystemExit("FAIL: " + str(error))

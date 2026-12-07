@@ -8,7 +8,7 @@ the farmer itself (fields.py), not a table.
 
 from openg2p_registry_core.models import G2PRegister, G2PRegisterHistory
 from openg2p_registry_core.models.g2p_intake_form import G2PIntakeForm
-from openg2p_registry_farmer_extension.openg2p_farmer.register_domain.models.farmer import (
+from openg2p_registry_farmer_extension.register_domain.models.farmer import (
     G2PIntakeFormFarmer,
 )
 from sqlalchemy import Boolean, String, select
@@ -27,7 +27,7 @@ async def _link_to_submission_farmer(row, session) -> None:
 
 
 class G2PFarmerPhone:
-    phone_type: Mapped[str] = mapped_column(String, nullable=True)  # PRIMARY, SECONDARY, OTHER
+    phone_type: Mapped[str] = mapped_column(String, nullable=True)  # Master Data PHONE_NUMBER_TYPE: primary, secondary, other
     phone_number: Mapped[str] = mapped_column(String, nullable=True)  # national number
     country_code: Mapped[str] = mapped_column(String, nullable=True)
     is_primary: Mapped[bool] = mapped_column(Boolean, nullable=True)

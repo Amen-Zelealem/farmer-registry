@@ -73,13 +73,14 @@ def join_search_text(row: dict, fields: list[str]) -> str | None:
     return joined or None
 
 
-# Mirrors of the real StrEnum values (registry-platform .../models/enum.py,
-# farmer-extension .../models/enums.py). Hardcoded rather than imported so
-# this generator has no runtime dependency on either app package being
-# installed. Keep in sync if those enums change.
-GENDERS = ["MALE", "FEMALE", "OTHERS", "UNKNOWN"]
-MARITAL_STATUSES = ["SINGLE", "MARRIED", "DIVORCED", "WIDOWED", "SEPARATED", "UNKNOWN"]
-EDUCATION_LEVELS = ["ILLITERATE", "CAN_READ_AND_WRITE", "BASIC", "INTERMEDIARY", "HIGHER_EDUCATION"]
+# Codes from the platform's StrEnums (registry-platform .../models/enum.py) and
+# the Master Data code lists the farmer registry checks against (ETH-OAN pack).
+# Hardcoded rather than imported or fetched so this generator has no runtime
+# dependency on either app package or on Master Data. Keep in sync if those
+# lists change.
+GENDERS = ["Male", "Female", "OTHER", "UNKNOWN"]
+MARITAL_STATUSES = ["single", "married", "divorced", "widowed", "SEPARATED", "UNKNOWN"]
+EDUCATION_LEVELS = ["illiterate", "read_write", "basic", "intermediary", "higher_education"]
 LANGUAGES_SPOKEN = ["ENGLISH", "HINDI", "SPANISH", "FRENCH"]
 
 GEO_COUNTRIES = ["KE", "UG", "TZ", "RW", "ET", "GH", "NG"]
@@ -87,7 +88,7 @@ GEO_COUNTRIES = ["KE", "UG", "TZ", "RW", "ET", "GH", "NG"]
 
 def random_person_fields() -> dict:
     gender = random.choice(GENDERS)
-    first_name = fake.first_name_male() if gender == "MALE" else fake.first_name_female()
+    first_name = fake.first_name_male() if gender == "Male" else fake.first_name_female()
     return {
         # Not globally unique on purpose (no unique constraint on this
         # column, and fake.unique's in-memory tracking doesn't scale to

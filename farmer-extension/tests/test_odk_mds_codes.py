@@ -1,9 +1,14 @@
 """A submission of the Master Data driven form (odk/tools/build_mds_form.py)
 reaches the intake with its codes unchanged: the form's choice names are the
-list codes, so no alias table sits between the form and the registry."""
+list codes, so no alias table sits between the form and the registry.
+
+The v4 form published before the ETH-OAN pack renamed its codes sends the old
+codes (CAN_READ_AND_WRITE, SOI_*, WS_*, ...); the transform reads those as the
+new codes, so a phone that has not updated the form still submits valid data."""
+import copy
 from openg2p_registry_farmer_extension.odk.transform import SECTIONS, intake_sections
 
-SUBMISSION = {
+OLD_V4_SUBMISSION = {
     "meta": {"instanceID": "uuid:mds-form"},
     "household_questions": {"household_head": "yes", "head_registered": "no"},
     "national_id_section": {"national_id": "yes", "national_uid": "412345678905",
@@ -37,28 +42,58 @@ SUBMISSION = {
 }
 
 
-def test_master_data_codes_pass_through_unchanged():
-    out = intake_sections(SUBMISSION)
-    assert out[SECTIONS[2]][0]["language_spoken"] == "AFAAN_OROMO"
-    assert out[SECTIONS[2]][0]["gender"] == "FEMALE"
-    assert out[SECTIONS[2]][0]["marital_status"] == "MARRIED"
-    assert out[SECTIONS[2]][0]["farming_type"] == "MIXED"
-    assert out[SECTIONS[5]][0]["education_level"] == "CAN_READ_AND_WRITE"
-    assert out[SECTIONS[5]][0]["income_sources"] == ["SOI_CROP_PRODUCTION", "SOI_LIVESTOCK_PRODUCTION"]
-    assert out[SECTIONS[9]][0]["land_ownership_type"] == "OWNER"
+# The same answers from the v4 form built from the ETH-OAN pack: its codes.
+NEW_CODES = {"AFAAN_OROMO": "Afaan Oromoo", "FEMALE": "Female", "MALE": "Male", "MIXED": "mixed_farming",
+             "MARRIED": "married", "CAN_READ_AND_WRITE": "read_write",
+             "SOI_CROP_PRODUCTION SOI_LIVESTOCK_PRODUCTION": "crop livestock", "CROP_TEFF": "teff",
+             "LEAD": "lead", "OWNER": "owner", "WS_RAINFED WS_IRRIGATION_SURFACE": "rainfall irrigation_surface",
+             "WS_SURFACE_WATER": "surface_water", "LSTK_GOAT": "goat", "MACH_TRACTOR MACH_SPRAYER": "tractor MACH_SPRAYER",
+             "LOAN SAVING": "loan saving"}
+
+
+def _with_new_codes(value):
+    if isinstance(value, dict):
+        return {k: _with_new_codes(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_with_new_codes(v) for v in value]
+    return NEW_CODES.get(value, value)
+
+
+SUBMISSION = _with_new_codes(copy.deepcopy(OLD_V4_SUBMISSION))
+
+
+def _assert_new_codes(out):
+    assert out[SECTIONS[2]][0]["language_spoken"] == "Afaan Oromoo"
+    assert out[SECTIONS[2]][0]["gender"] == "Female"
+    assert out[SECTIONS[2]][0]["marital_status"] == "married"
+    assert out[SECTIONS[2]][0]["farming_type"] == "mixed_farming"
+    assert out[SECTIONS[5]][0]["education_level"] == "read_write"
+    assert out[SECTIONS[5]][0]["income_sources"] == ["crop", "livestock"]
+    assert out[SECTIONS[9]][0]["land_ownership_type"] == "owner"
     crop = out[SECTIONS[10]][0]
     assert (crop["commodity"], crop["season"]) == ("CROP_BREAD_WHEAT", "SEASON_MEHER")
     inputs = out[SECTIONS[11]][0]
     # The form asks the crops' water source once, for the holding's inputs row.
-    assert inputs["water_sources"] == ["WS_RAINFED", "WS_IRRIGATION_SURFACE"]
-    assert inputs["machinery_types"] == ["MACH_TRACTOR", "MACH_SPRAYER"]
-    assert inputs["finance_access_types"] == ["LOAN", "SAVING"]
-    assert inputs["livestock_water_sources"] == ["WS_SURFACE_WATER"]
-    assert out[SECTIONS[12]][0]["livestock_type"] == "LSTK_GOAT"
-    assert out[SECTIONS[13]][0]["farmer_cluster_role"] == "LEAD"
-    assert out[SECTIONS[13]][0]["primary_commodity"] == "CROP_TEFF"
+    assert inputs["water_sources"] == ["rainfall", "irrigation_surface"]
+    assert inputs["machinery_types"] == ["tractor", "MACH_SPRAYER"]
+    assert inputs["finance_access_types"] == ["loan", "saving"]
+    assert inputs["livestock_water_sources"] == ["surface_water"]
+    assert out[SECTIONS[12]][0]["livestock_type"] == "goat"
+    assert out[SECTIONS[13]][0]["farmer_cluster_role"] == "lead"
+    assert out[SECTIONS[13]][0]["primary_commodity"] == "teff"
     assert out[SECTIONS[14]][0]["identity_document_type"] == "KEBELE_WOREDA_ID"
-    assert out[SECTIONS[7]][1]["relationship_to_the_head"] == "CHILD"
+    members = out[SECTIONS[7]]
+    assert [m.get("gender") for m in members] == ["Female", "Male"]
+    # The v4 form's Child is recorded by gender, as Gen1 does.
+    assert members[1]["relationship_to_the_head"] == "Son"
+
+
+def test_master_data_codes_pass_through_unchanged():
+    _assert_new_codes(intake_sections(SUBMISSION))
+
+
+def test_the_old_v4_forms_codes_are_read_as_the_new_codes():
+    _assert_new_codes(intake_sections(OLD_V4_SUBMISSION))
 
 
 def test_pack_geography_codes_become_the_location_hierarchy():

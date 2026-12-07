@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared upgrade of the pinned OAN chart for explicit environment/namespace pairs (dev/farmer and
+# Shared upgrade of the OAN chart (built by this develop build, or the pinned one) for explicit environment/namespace pairs (dev/farmer and
 # staging/farmer). No schema writes.
 set -euo pipefail
 set +x
@@ -21,6 +21,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# A develop build installs the chart it packaged (built-chart/ of ci/deploy/package_chart.py), with that chart's pin.
+if [[ -n "${BUILT_CHART_DIR:-}" ]]; then
+  test "${DELIVERY_ENVIRONMENT:-dev}" = dev
+  cp "$BUILT_CHART_DIR/pin.json" "$STATE/built-chart-pin.json"
+  export OAN_BUILT_CHART_PIN="$STATE/built-chart-pin.json"
+fi
+
 # Python dependencies live in Docker on both agents; host Helm/kubectl keep the
 # existing VPN access. The helper receives no kubeconfig or Docker socket.
 guard() {
@@ -34,13 +41,21 @@ guard() {
     evidence_args+=(-v "$IDENTITY_EVIDENCE_FILE:/identity-evidence.json:ro" -e IDENTITY_EVIDENCE_FILE=/identity-evidence.json)
   fi
   docker run --rm --network none --user "$(id -u):$(id -g)" \
-    -e ECR_REGISTRY -e IMAGE_TAG -e SOURCE_COMMIT -e OAN_CHART_ARCHIVE "${evidence_args[@]}" \
+    -e ECR_REGISTRY -e IMAGE_TAG -e SOURCE_COMMIT -e OAN_CHART_ARCHIVE -e OAN_BUILT_CHART_PIN "${evidence_args[@]}" \
     -v "$PWD:/repo:ro" -v "$STATE:$STATE" \
-    "coss-ci/validation:$IMAGE_TAG" python "${GUARD_SCRIPT:-ci/deploy/deployment.py}" "$@"
+    "oan-ci/validation:$IMAGE_TAG" python "${GUARD_SCRIPT:-ci/deploy/deployment.py}" "$@"
 }
 
 # Dev and staging each deploy only the OAN chart pinned for them.
 GUARD_SCRIPT=ci/deploy/oan_chart.py guard require-deployable "$DELIVERY_ENVIRONMENT"
+if [[ "$DELIVERY_ENVIRONMENT" == staging ]]; then
+  # Never install a chart older than the one staging runs (staging follows promotions, which install rc charts).
+  if ! helm get metadata "$HELM_RELEASE" -n "$HELM_NAMESPACE" -o json > "$STATE/running-chart.json" 2> "$STATE/metadata.err"; then
+    grep -q 'not found' "$STATE/metadata.err" || { cat "$STATE/metadata.err" >&2; exit 1; }
+    : > "$STATE/running-chart.json"
+  fi
+  GUARD_SCRIPT=ci/deploy/oan_chart.py guard require-current staging "$STATE/running-chart.json"
+fi
 
 if [[ "$DELIVERY_ENVIRONMENT" == staging ]]; then
   kubectl config view --minify -o json > "$STATE/cluster.json"
@@ -76,9 +91,13 @@ if [[ "$DELIVERY_ENVIRONMENT" == staging ]]; then
   GUARD_SCRIPT=ci/deploy/staging.py guard cutover "$STATE/status.json" "$STATE/values.json" "$STATE/before.yaml"
 fi
 CHART="$STATE/oan-farmer.tgz"
-URL=$(GUARD_SCRIPT=ci/deploy/oan_chart.py guard url)
-curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
-  --output "$CHART" "$URL"
+if [[ -n "${BUILT_CHART_DIR:-}" ]]; then
+  cp "$BUILT_CHART_DIR"/*.tgz "$CHART"
+else
+  URL=$(GUARD_SCRIPT=ci/deploy/oan_chart.py guard url)
+  curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+    --output "$CHART" "$URL"
+fi
 GUARD_SCRIPT=ci/deploy/oan_chart.py guard verify "$CHART"
 export OAN_CHART_ARCHIVE="$CHART"
 guard prepare "$STATE/values.json" "$STATE/before.yaml" "$STATE/values.yaml"
@@ -129,7 +148,7 @@ helm get hooks "$HELM_RELEASE" -n "$HELM_NAMESPACE" >> "$STATE/deployed.yaml"
 guard validate "$STATE/before.yaml" "$STATE/deployed.yaml"
 check_schema
 # The seed applies metadata with ON_ERROR_STOP=0; fail the delivery if OAN's checks do not hold.
-CHECKS=farmer-extension/src/openg2p_registry_farmer_extension/meta_data/zz-oan/90_checks.sql
+CHECKS=farmer-extension/src/openg2p_registry_farmer_extension/meta_data/site-configuration/90_checks.sql
 python3 scripts/operations/commons/check_seed_metadata.py "$CHECKS" > "$STATE/check_seed_metadata.py"
 kubectl exec -i -n "$HELM_NAMESPACE" deploy/farmer-registry-staff-portal-api -c staff-portal-api -- python3 - < "$STATE/check_seed_metadata.py"
 

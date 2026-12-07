@@ -35,7 +35,8 @@
 
 {# --- Gender & Dates --- #}
 {%- set raw_gender = (personal.get('gender', '') or 'UNKNOWN') | upper -%}
-{%- set gender = 'MALE' if raw_gender in ['M', 'MALE'] else ('FEMALE' if raw_gender in ['F', 'FEMALE'] else 'UNKNOWN') -%}
+{#- Master Data GENDER codes (ETH-OAN pack). -#}
+{%- set gender = 'Male' if raw_gender in ['M', 'MALE'] else ('Female' if raw_gender in ['F', 'FEMALE'] else 'UNKNOWN') -%}
 {%- set dob = (personal.get('date_of_birth', '') or '').split('T')[0] -%}
 {%- set dob_ec = (personal.get('date_of_birth_ec', '') or '').split('T')[0] -%}
 {%- set age = personal.get('age', None) -%}
@@ -77,13 +78,13 @@
 
 {%- set phones_list = [] -%}
 {%- if phone_pri -%}
-  {%- set _ = phones_list.append({"phone_number": phone_pri, "phone_type": "PRIMARY", "country_code": "ETH", "is_primary": true}) -%}
+  {%- set _ = phones_list.append({"phone_number": phone_pri, "phone_type": "primary", "country_code": "ETH", "is_primary": true}) -%}
 {%- endif -%}
 {%- if phone_sec -%}
-  {%- set _ = phones_list.append({"phone_number": phone_sec, "phone_type": "SECONDARY", "country_code": "ETH", "is_primary": false}) -%}
+  {%- set _ = phones_list.append({"phone_number": phone_sec, "phone_type": "secondary", "country_code": "ETH", "is_primary": false}) -%}
 {%- endif -%}
 {%- if phone_oth -%}
-  {%- set _ = phones_list.append({"phone_number": phone_oth, "phone_type": "OTHER", "country_code": "ETH", "is_primary": false}) -%}
+  {%- set _ = phones_list.append({"phone_number": phone_oth, "phone_type": "other", "country_code": "ETH", "is_primary": false}) -%}
 {%- endif -%}
 
 {# --- GPS Parsing ---
@@ -150,7 +151,7 @@
 {%- for l in (raw_lands if raw_lands is iterable and raw_lands is not mapping and raw_lands is not string else []) -%}
   {%- set raw_own = (l.get('land_ownership', '') or 'OWNER') | upper -%}
   {#- The form offers owner / tenant; RENT and SHARE cover older exports. -#}
-  {%- set own_type = 'OWNER' if 'OWN' in raw_own else ('TENANT' if ('TENANT' in raw_own or 'RENT' in raw_own) else ('CROP_SHARE' if 'SHARE' in raw_own else 'FAMILY_GIFT')) -%}
+  {%- set own_type = 'owner' if 'OWN' in raw_own else ('tenant' if ('TENANT' in raw_own or 'RENT' in raw_own) else ('CROP_SHARE' if 'SHARE' in raw_own else 'family_gift')) -%}
   {%- set raw_area = l.get('total_land_area') or l.get('land_area') -%}
   {%- set l_area = (raw_area | float) if (raw_area is not none and (raw_area | string | trim) != '') else none -%}
   {%- set land_dict = {

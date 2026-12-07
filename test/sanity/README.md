@@ -17,9 +17,9 @@ the reference registry's versions at the same paths):
 
 | File | What is farmer-specific |
 |---|---|
-| `sanity/fixtures.py`  | the seeded record + the `g2p_register_farmers` tables |
+| `sanity/fixtures.py`  | the seeded records (a farmer with a Fayda ID, and one without, found by Farmer ID or RID) + the `g2p_register_farmers` tables |
 | `sanity/data_seed.py` | idempotent injection into `g2p_register_farmers` |
-| `tests/test_e2e_dci.py` | the farmer DCI template nests demographics under `<scope>.demographic_info` |
+| `tests/test_e2e_dci.py` | the farmer DCI template nests demographics under `<scope>.demographic_info`; a farmer is found by any ID it has (`FARMER_ID`/`FID`, `UIN`, `RID`, or several at once with `$or`), and its IDs come back each under its own type, never the Farmer ID as `UIN` |
 | `tests/test_e2e_change_request.py` | the register/history rows are verified in the farmer tables |
 
 Everything else (register id, DCI reg-type, search text, consent scopes, CR

@@ -13,9 +13,20 @@ dashboardApi:
   auth:
     enabled: true
 iamSetup:
-  grantUsers: [admin]
+  # The sample approvers (AWE stage 1 and 2) can open the dashboard for testing.
+  # Every user listed must exist once in the staff realm, or the setup fails (iam/grants.mjs).
+  grantUsers: [admin, alex.carter, nina.patel]
   description: Farmer Dashboard
 host: farmer-registry-dashboard.development.oanstaging.com
 ingress:
   public:
     existingGateway: istio-system/development
+# Map boundaries and the region/zone/woreda/kebele filters come from Master Data's
+# public geography catalogue (anonymous, read-only GET /public/geography/...).
+# The dev deploy renders the central oan-helm dashboard chart, which has no
+# masterData setting and reads the URL from env only; env values go through tpl
+# in both charts, so the URL is set once, under masterData, and env follows it.
+masterData:
+  url: http://commons-services-master-data-api.commons.svc.cluster.local
+env:
+  MASTER_DATA_URL: '{{ .Values.masterData.url | trimSuffix "/" }}'

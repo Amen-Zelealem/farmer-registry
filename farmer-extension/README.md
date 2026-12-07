@@ -5,13 +5,12 @@ documentation describes: the registry images are the platform images with this
 package installed, selected with
 `REGISTRY_EXTENSION_MODULE=openg2p_registry_farmer_extension`.
 
-OpenG2P's Farmer extension (1.0.3, the code of the published Farmer images) is
-kept unchanged in `openg2p_farmer/`; `../sample-farmer-extension/` holds it as
-published, to diff against on an upgrade. The OpenAgriNet layer is the package
-top level: each module re-exports `openg2p_farmer` and redefines the classes it
-extends under the same names, because the platform resolves domain classes by
-name on these modules. `__init__.py` makes the platform's
-`openg2p_registry_extensions.*` names resolve to the modules already loaded here.
+The package owns the Farmer Registry domain: models, schemas, services, migration,
+ingestion, metadata and templates. It uses the OpenG2P platform directly;
+no separate Farmer extension is installed. The original Farmer model and service
+behavior was adapted from OpenG2P/farmer-registry at `19597f7c` (MPL-2.0).
+`__init__.py` keeps the platform's `openg2p_registry_extensions.*` aliases pointed
+at the same module objects to avoid declaring tables twice.
 
 | Path | Holds |
 |---|---|
@@ -20,9 +19,9 @@ name on these modules. `__init__.py` makes the platform's
 | `register_domain/derived.py` | the values derived rather than typed (land totals in hectares, location names, Ethiopian calendar dates, phone numbers, the farmer's search text), with no framework imports |
 | `register_domain/ethiopian_calendar.py` | Gregorian and Ethiopian calendar conversion |
 | `register_domain/services/` | the farmer domain services, each extended with the derived values (`derivations.py`) and the section widgets' value rules (`widget_rules.py`); the FarmerPhone service |
-| `app.py` | the farmer initializer, plus migration of OAN registers |
-| `openg2p_farmer/` | OpenG2P's Farmer extension code, unchanged |
-| `meta_data/`, `awe_meta_data/`, `templates/` | OpenG2P's Farmer seed content, with the OAN layer in `zz-oan/` (applied after the Farmer tree) and OAN's templates (`farmer_dci_search_response.j2` is upstream's DCI template plus OAN's `farmer_reference` block) |
+| `app.py` | the platform initializer and Farmer Registry database migrations |
+| `meta_data/`, `awe_meta_data/`, `templates/` | OpenG2P's Farmer seed content, with the OAN layer in `site-configuration/` (applied after the Farmer tree) and OAN's templates (`farmer_dci_search_response.j2` is upstream's DCI template plus OAN's `farmer_reference` block) |
+| `reporting/` | reporting views and geographic-level sync |
 | `tests/` | `uv run --no-project --with pytest pytest farmer-extension/tests` |
 
 Images are built FROM the registry platform images (`docker/<component>/Dockerfile`).
@@ -84,8 +83,9 @@ registry is the source (`meta_data/50_outgestion.sql`, templates in
 | What | How |
 |---|---|
 | Lookup | the signed, consent-checked DCI search on the partner API. Its response is the farmer extension's own template plus a `farmer_reference` block: every Farmer-tab field except the Fayda verification, the documents and the staff who created or approved the record (identity and other IDs, names in English and the farmer's own language, personal, socio-economic and health details, all phone numbers, email, address, map pin and location), and the photo as its bytes with a SHA-256 (`register_domain/services/dci_photo.py`). Its approval time is the latest approval of the farmer or of one of its phone numbers. `templates/farmer_dci_search_response.j2` is upstream's template unchanged with the block as its last object; `test/unit/test_dci_search_response.py` fails when upstream's template changes until it is copied in again. A Consent Manager policy with scope `farmer_reference` releases that block only; `meta_data/data-scopes/farmer_reference.json` lists its fields |
-| Change notice | outgestion publishes `farmer_reference.changed.v1` (event id, farmer id, FIN or FAN; no personal details) to the WebSub topic `oan.farmer-reference.changed.v1` on every approved farmer change; receivers fetch the details through the lookup |
-| Seed | `LOAD_TEMPLATES=true` uploads both templates (`farmer_dci_search_response.j2`, `farmer_reference_changed_v1.j2`); the Farmer register's `outgest_applicable` is on |
+| Search keys | a partner (Crop, Livestock, or a system outside OpenG2P) finds a farmer by any ID it has: `FARMER_ID` or `FID` (Farmer ID, `functional_record_id`, every farmer has one), `UIN` / `FAN` / `FIN` (Fayda ID, `foundational_id`, optional) or `RID` (Fayda registration ID, `rid`, optional), as an `idtype-value` query or an `expression` (`$or` for "any of these IDs"). The types are set in the Helm values (`REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS`, `..._DCI_ALLOWED_SEARCH_FIELDS`), not left to the platform defaults. The record's `identifier` lists send each ID the person has under the same type, so a receiver can search again with any of them; the farmer's Farmer ID is sent as `FARMER_ID` (OpenG2P's G2P-5719) and a household member's own ID as `FID`; a farmer without a Fayda ID is never sent with the Farmer ID labelled `UIN` (`test/unit/test_dci_identifiers.py`) |
+| Change notice | outgestion publishes `farmer-registry.farmer-profile.changed.v1` (event id, farmer id, FIN or FAN; no personal details) to the WebSub topic of the same name (Kafka `farmer_registry_farmer_profile_changed_v1`) on every approved farmer change; receivers fetch the details through the lookup |
+| Seed | `LOAD_TEMPLATES=true` uploads both templates (`farmer_dci_search_response.j2`, `farmer_registry_farmer_profile_changed_v1.j2`); the Farmer register's `outgest_applicable` is on |
 
 Per deployment, outside this repository:
 - the partner API's response signing key;
@@ -102,6 +102,7 @@ Besides the farmer photo, `ui/staff-ui/overrides/src/oan/widgets/` registers:
 | `oan-file-cell` | a file in a table cell, such as a land certificate: the table hides labels in its cells, and upstream's file widget is one |
 | `oan-geo-point` | an OpenStreetMap map to pin a place, as ODK's map question does; saves latitude, longitude and altitude (device altitude, or the ground elevation at the pin from `elevationUrl`), and fills the location hierarchy from the pin |
 | `oan-enumerator-position` | renders nothing; records the device's position once, if allowed |
+| `oan-age-from-birth-date` | renders nothing; fills the estimated age in completed years when the birth date is picked or changed (the widget library has no calculated fields, and upstream disables the age once there is a birth date) |
 | `file` with `"widget-variant": "oan-documents"` | a documents category with several files: the first of the category's file widgets lists them all; the others (`oan-document-slot`) render nothing |
 
 The map needs its tile and elevation hosts in the staff UI's CSP (`CSP_SRC_IMG`,
@@ -199,7 +200,7 @@ OAN's ids name what a row holds or does, without an `oan_` prefix:
 | tab | `farmer_tab_enumerator` |
 | attachment | `<tab_id>__<section_id>` on a register tab, `farmer_intake__<section_id>` and `household_intake__<section_id>` on the intake forms |
 | ODK ingestion | data model `odk_to_farmer_intake` (mnemonic `ODK_TO_FARMER_INTAKE`, which the connector sends), key path `odk_to_farmer_intake_key_path`, pattern `odk_to_farmer_intake_pattern` with the enricher `OdkToFarmerIntakeEnricher`, template `odk_to_farmer_intake_template` and its document `odk_to_farmer_intake_document` (`templates/odk_to_farmer_intake.j2`) |
-| outgestion | `farmer_dci_search_response_document` (`farmer_dci_search_response.j2`, the farmer template with OAN's block as its last object; upstream's `OUT-TMPL-1` points at it), `farmer_reference_changed_v1_template`, `farmer_reference_changed_v1_document` (`templates/farmer_reference_changed_v1.j2`), `farmer_reference_changed_v1_topic`; the data model `FARMER_REFERENCE_CHANGED_V1`, the event type and the topic name are what the subscribers use |
+| outgestion | `farmer_dci_search_response_document` (`farmer_dci_search_response.j2`, the farmer template with OAN's block as its last object; upstream's `OUT-TMPL-1` points at it), `farmer_registry_farmer_profile_changed_v1_template`, `farmer_registry_farmer_profile_changed_v1_document` (`templates/farmer_registry_farmer_profile_changed_v1.j2`), `farmer_registry_farmer_profile_changed_v1_topic`; the data model `FARMER_REGISTRY_FARMER_PROFILE_CHANGED_V1`, the event type and the topic name are what the subscribers use. The earlier `farmer_reference_changed_v1_*` rows stay as history; the seed deactivates their topic |
 
 The staff UI's own labels are `farmer_photo_*`, `geo_point_*` and `documents_*`;
 the server's messages are `rule_*`, `upstream_*`, `form_*`, `fayda_fin_*` and
@@ -214,15 +215,15 @@ fail if a list is written in the registry.
 
 ## Migration from the previous registries
 
-Every field of the previous registries (Gen1 `g2p_ati`, and the COSS farmer
+Every field of the previous registries (Gen1 `g2p_ati`, and the legacy OAN (Gen1) farmer
 registry) has a Gen2 column, so a migration keeps everything. Most keep their
 name; these map:
 
 | Previous field | Gen2 |
 |---|---|
 | `given_name`, `family_name`, `gf_name_eng` | `first_name`, `middle_name`, `last_name` |
-| Gen1 `first_name_amh`, `family_name_amh`, `gf_name_amh` | `first_name_local`, `middle_name_local`, `last_name_local`, with `language_spoken` = `AMHARIC` |
-| COSS `*_om` (Afaan Oromo) | `*_local`, with `language_spoken` = `AFAAN_OROMO` |
+| Gen1 `first_name_amh`, `family_name_amh`, `gf_name_amh` | `first_name_local`, `middle_name_local`, `last_name_local`, with `language_spoken` = `Amharic` |
+| legacy OAN (Gen1) `*_om` (Afaan Oromo) | `*_local`, with `language_spoken` = `Afaan Oromoo` |
 | `birthdate_ec`, `collected_ec`, `expiry_date_ec` | derived again from the Gregorian date (`*_ec`) |
 | `age` | `estimated_age` |
 | `is_disabled` | `disabled` |
@@ -236,7 +237,7 @@ name; these map:
 | livestock `number_of_livestock`, `collected_gc`, `illness_type` | livestock `head_count`, `collected_date`, `disease_type` |
 | reg ids (Fayda FIN, RID, ODK farmer and member ack ids) | `foundational_id`, `rid`, `odk_farmer_id`, `odk_member_id` |
 | `farmer_id`, `rejection_reason`, `state`, `rec_import_source`, `odk_instance_id` | `functional_record_id`, `record_status_reason`, `legacy_state`, `import_source`, `odk_instance_id` |
-| COSS `father_*_name`, `is_duplicated`, member `certificate_*`, `woreda_level_value_id` | the same names; `woreda_level_value_id` is in `geo_code_hierarchy_json` |
+| legacy OAN (Gen1) `father_*_name`, `is_duplicated`, member `certificate_*`, `woreda_level_value_id` | the same names; `woreda_level_value_id` is in `geo_code_hierarchy_json` |
 
 A previous id's expiry date and status have no column: the identifiers are
 attributes of the farmer, as OpenG2P advised, not rows of an id table.
@@ -267,13 +268,34 @@ raise first.
 
 ## Data migrations in the metadata layer
 
-`zz-oan/17_multi_choice.sql` (block 1) and `zz-oan/21_renamed_section_data.sql` rewrite
+`site-configuration/17_multi_choice.sql` (block 1) and `site-configuration/21_renamed_section_data.sql` rewrite
 rows in the register, history and intake tables that earlier seeds wrote. They are data
 migrations, not configuration: retire them once every environment has applied them.
+
+`site-configuration/27_compact_ids.sql` is one too: it takes whitespace out of stored Fayda IDs
+(`foundational_id`) and Fayda registration IDs (`rid`) on the farmer and household-member register and
+intake rows, because partners find a farmer by an exact match on them, and every channel now stores them
+without whitespace. It then reports (a NOTICE in the seed log, never an error) the Fayda IDs and RIDs more
+than one non-archived farmer holds: new saves refuse a shared ID, existing ones are for the registry team
+to resolve.
+
+`site-configuration/87_zz_codelist_codes.sql` is one too: the ETH-OAN pack renamed the codes of the
+lists in `register_domain/codelists.py` (`CAN_READ_AND_WRITE` is `read_write`, `SOI_CROP_PRODUCTION` is
+`crop`, `MALE` is `Male`, ...), and it moves stored rows, change request payloads and the codes' display
+text to the new codes. The ODK transform, the file import and the form metadata use the new codes; the
+ODK transform and the DCI templates still read the old ones.
+
+The server keeps no copy of a Master Data list. Every coded field (education level, source of income,
+land ownership, relationship to the head, ...) is checked against the Master Data list its form widget
+offers (`register_domain/services/coded_values.py`, `CHOICES_BY_REGISTER`), so a code Master Data adds is
+accepted with no code change. When Master Data cannot be read a save still goes through unchecked, and
+Submit waits until the codes can be checked. A few codes the rules depend on stay named in the code
+(`Head`, `owner`/`tenant`/`hybrid`, `livestock_farming`/`mixed_farming`, `other`): renaming one of
+those in Master Data needs a code change and a data migration.
 
 ## Seed data lives in openg2p-data
 
 The db-seed image carries configuration only. The OAN theme (palette, background images,
-logo) and the sample data are checked out from COSS `openg2p-data` at one pinned
+logo) and the sample data are checked out from OAN `openg2p-data` at one pinned
 `OPENG2P_DATA_REF`; `scripts/themes/build_theme_sql.py farmer` renders the theme into
-`zz-oan/90_oan_theme.sql`. The factory `OpenG2P-theme` row stays as it is today.
+`site-configuration/90_oan_theme.sql`. The factory `OpenG2P-theme` row stays as it is today.

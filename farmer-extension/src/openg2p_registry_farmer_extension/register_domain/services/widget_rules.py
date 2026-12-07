@@ -33,6 +33,9 @@ _logger = logging.getLogger("oan-widget-rules")
 
 RULE_KEYS = ("pattern", "minLength", "maxLength", "min", "max")
 
+# The farmer's Fayda ID (FIN or FAN); the staff UI trims it the same way (G2R-595).
+FAYDA_ID_FIELD = "foundational_id"
+
 # register id -> field -> rules
 Rules = dict[str, dict[str, dict]]
 
@@ -50,6 +53,7 @@ MESSAGES = {
     "rule_number": "{label}: \"{value}\" is not a number. Enter a number, for example 2.5.",
     "rule_date": "{label}: \"{value}\" is not a date. Pick the date from the calendar (DD/MM/YYYY).",
     "rule_option": "{label}: \"{value}\" is not one of the choices. Pick one from the list.",
+    "rule_multiple": "{label}: several answers can be chosen, so the answer must be a list of choices, not \"{value}\". Pick them from the list.",
     "rule_required": "{label}: this is required. Fill it in on every row before saving.",
     "rule_year_range": "{label}: enter a whole year from 1900 to {year}, or leave it empty.",
     "rule_future_date": "{label}: the date is in the future. Choose today or an earlier date.",
@@ -111,7 +115,7 @@ def _kind(widget: dict) -> str | None:
 
 def _options(widget: dict) -> list | None:
     source = widget.get("widget-data-source") or {}
-    if widget.get("widget") not in {"select", "multi-select"} or source.get("type") != "static":
+    if widget.get("widget") not in {"select", "multi-select", "radio"} or source.get("type") != "static":
         return None
     values = [o.get("value") for o in source.get("options") or [] if isinstance(o, dict)]
     return values or None
@@ -218,6 +222,16 @@ def _type_problem(kind: str, value) -> str | None:
     return None
 
 
+def _readable(name: str) -> str:
+    """A key or column name as words (birth_date -> Birth date), as
+    upstream_messages.readable; this module is loaded alone in its tests."""
+    name = name.strip()
+    if not re.fullmatch(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*", name):
+        return name
+    words = name.replace("_", " ")
+    return words[0].upper() + words[1:]
+
+
 class _Say:
     """Formats a message key with the translations, falling back to English."""
 
@@ -232,12 +246,13 @@ class _Say:
 
     def label(self, key: str | None, field: str) -> str:
         """The field as the form names it: its label's translation, else the
-        field's, else the label key itself."""
+        field's, else the label key or field name in words (birth_date ->
+        Birth date), never a raw key."""
         for candidate in (key, field):
             found = self.messages.get(candidate) if candidate else None
             if isinstance(found, str) and found:
                 return found
-        return key or field
+        return _readable(key or field)
 
     def __call__(self, key: str, **params) -> str:
         template = self.text(key, MESSAGES.get(key, key))
@@ -245,6 +260,11 @@ class _Say:
             return template.format(**params)
         except (KeyError, IndexError, ValueError):
             return MESSAGES.get(key, key).format(**params)
+
+
+def _choice_list(value) -> bool:
+    """A multi-select answer: a list of non-blank text codes."""
+    return isinstance(value, list) and all(isinstance(item, str) and item.strip() for item in value)
 
 
 def check_record(record: dict, field_rules: dict[str, dict], messages: dict[str, str] | None = None) -> list[str]:
@@ -258,6 +278,13 @@ def check_record(record: dict, field_rules: dict[str, dict], messages: dict[str,
         if value is None or (isinstance(value, str) and not value.strip()) or (rule.get("multiple") and value == []):
             if rule.get("required") and (new or field in record):
                 problems.append(say("rule_required", label=label))
+            continue
+        if rule.get("multiple") and not _choice_list(value):
+            # A multi-select stores a list of codes. A plain string saved here
+            # passes the option check below as one answer, but every reader of
+            # the field (the Crop and Livestock farmer reference among them)
+            # expects a list and refuses the farmer later.
+            problems.append(say("rule_multiple", label=label, value=value))
             continue
         if "type" in rule:
             problem = _type_problem(rule["type"], value)
@@ -302,9 +329,16 @@ def normalize_record(record: dict, field_rules: dict[str, dict]) -> None:
 
     Only a value that is a valid number of the widget's kind is converted; any
     other value is left for check_record to report.
+
+    The Fayda ID (FIN or FAN) loses only the whitespace around it, so the
+    pattern, the duplicate check and the saved value see the digits staff meant;
+    whitespace inside it, and every other character, is left for check_record.
     """
     for field, rule in field_rules.items():
         value = record.get(field)
+        if field == FAYDA_ID_FIELD and isinstance(value, str):
+            record[field] = value.strip()
+            continue
         if rule.get("type") not in ("integer", "number") or not isinstance(value, str) or not value.strip():
             continue
         number = _number(value.strip())

@@ -15,6 +15,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SEED = ROOT / "docker/db-seed"
+LOADER = ROOT / "docker/db-seed/load_sample_data.py"
 
 
 @pytest.fixture(scope="module")
@@ -23,9 +24,12 @@ def loader():
     saved = {name: sys.modules.get(name) for name in stubs}
     sys.modules.update(stubs)
     try:
-        spec = importlib.util.spec_from_file_location("farmer_sample_loader", SEED / "load_sample_data.py")
+        spec = importlib.util.spec_from_file_location("farmer_sample_loader", LOADER)
         module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        # The seed image copies the platform client next to the loader.
+        with pytest.MonkeyPatch.context() as env:
+            env.syspath_prepend(str(SEED))
+            spec.loader.exec_module(module)
         yield module
     finally:
         for name, module in saved.items():
@@ -36,7 +40,7 @@ def loader():
 
 
 def test_loader_signs_in_like_the_portal_and_never_changes_keycloak():
-    source = (SEED / "load_sample_data.py").read_text(encoding="utf-8")
+    source = LOADER.read_text(encoding="utf-8")
     code = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("#"))
     # No password grant, no Keycloak admin API, no direct register writes.
     for forbidden in ("grant_type", "KEYCLOAK_ADMIN", "admin-cli", "/admin/realms", "directAccessGrants",
@@ -205,6 +209,7 @@ class FakeApprover:
 def runner(loader, registry, calls):
     run = loader.Loader.__new__(loader.Loader)
     run.registry, run.approve_timeout, run.ingest_timeout = registry, 5, 5
+    run.deadline = float("inf")
     run.approvers = [FakeApprover("alex.carter", 1, registry, calls), FakeApprover("nina.patel", 2, registry, calls)]
     return run
 
@@ -226,7 +231,9 @@ def run(loader, registry):
 def test_every_intake_is_approved_at_stage_1_then_stage_2_and_members_join_the_heads_household(loader):
     registry = FakeRegistry()
     done, submitted, calls = run(loader, registry)
-    assert done == {"registered": 3, "resumed": 0, "skipped": 0}
+    assert done == {"total": 3, "registered": 3, "resumed": 0, "skipped": 0, "failed": [], "not_tried": 0, "stopped": ""}
+    assert loader.summary(done) == ("[load-sample-data] SUMMARY: OK, 3 of 3 sample farmers in the register "
+                                    "(3 registered now, 0 waiting intakes approved, 0 already farmers); failed 0")
     (_, _, head_sections), (_, child_household, _), (_, other_household, _) = submitted
     assert child_household == "id-1" and other_household is None  # id-1: the household entered with ETH-IND-0001
     assert "household_information" in head_sections
@@ -240,7 +247,7 @@ def test_a_rerun_skips_farmers_resumes_waiting_intakes_and_reuses_their_househol
                             awaiting={"721996394985": ("sub-waiting", "farmer-waiting")})
     registry.pending = ["sub-waiting"]
     done, submitted, _ = run(loader, registry)
-    assert done == {"registered": 1, "resumed": 1, "skipped": 1}
+    assert (done["registered"], done["resumed"], done["skipped"], done["failed"]) == (1, 1, 1, [])
     assert [s[0] for s in submitted] == ["ETH-IND-0003"]
     assert ("g2p_register_farmers", "farmer-waiting") in registry.waited
 
@@ -256,8 +263,97 @@ def test_a_head_whose_household_a_member_already_joined_does_not_enter_it_again(
 def test_a_member_whose_household_is_not_registered_is_not_entered(loader):
     registry = FakeRegistry()
     members_only = [i for i in plan(loader) if not i["is_head"]]
-    with pytest.raises(RuntimeError, match="ETH-HH-001 is not in the register"):
-        runner(loader, registry, []).run(members_only)
+    done = runner(loader, registry, []).run(members_only)
+    assert done["registered"] == 0 and len(done["failed"]) == len(members_only)
+    assert "household ETH-HH-001 is not in the register" in done["failed"][0][1]
+
+
+def test_one_stuck_intake_is_reported_and_the_rest_still_load(loader, capsys):
+    registry = FakeRegistry(awaiting={"502628318720": ("sub-stuck", "farmer-stuck")})  # no task will ever open
+    done, submitted, _ = run(loader, registry)
+    # The stuck head's household never reaches the register, so its member is reported too; the
+    # other household still loads.
+    assert [who for who, _ in done["failed"]] == ["ETH-IND-0001", "ETH-IND-0002"]
+    assert "no stage 1 task for alex.carter on intake sub-stuck" in done["failed"][0][1]
+    assert done["registered"] == 1 and [s[0] for s in submitted] == ["ETH-IND-0003"]
+    assert "ETH-IND-0001 Given1 Father1 Assefa: FAILED, going on with the rest" in capsys.readouterr().out
+    line = loader.summary(done)
+    assert line.startswith("[load-sample-data] SUMMARY: INCOMPLETE, 1 of 3 sample farmers in the register")
+    assert "failed 2: ETH-IND-0001 (RuntimeError: no stage 1 task" in line
+
+
+def test_a_stuck_heads_members_do_not_count_toward_the_stop_and_the_next_household_loads(loader, capsys):
+    head, member, other_head = plan(loader)
+    second_member = {**member, "individual_id": "ETH-IND-0009", "foundational_id": "999999999999",
+                     "farmer_id": "farmer-9"}
+    registry = FakeRegistry(awaiting={head["foundational_id"]: ("sub-stuck", "farmer-stuck")})  # no task ever opens
+    loader_run = runner(loader, registry, [])
+    submitted = []
+
+    def submit(intake, household_id):
+        submitted.append(intake["individual_id"])
+        registry.pending.append(f"sub-{intake['individual_id']}")
+        return f"sub-{intake['individual_id']}"
+
+    loader_run.submit = submit
+    done = loader_run.run([head, member, second_member, other_head])
+    assert [who for who, _ in done["failed"]] == ["ETH-IND-0001", "ETH-IND-0002", "ETH-IND-0009"]
+    assert done["failed"][1][1] == f"not tried: head ETH-IND-0001 of household {head['household']} failed"
+    assert done["stopped"] == "" and done["not_tried"] == 0
+    assert submitted == ["ETH-IND-0003"] and done["registered"] == 1
+    assert "ETH-IND-0009 Given2 Father2 Tesfaye: not tried: head ETH-IND-0001" in capsys.readouterr().out
+
+
+def test_no_sample_people_in_master_data_is_skipped_not_ok(loader, monkeypatch, capsys):
+    monkeypatch.setattr(loader, "main", lambda: None)
+    assert loader.run() == 0
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last.startswith("[load-sample-data] SUMMARY: SKIPPED, nothing loaded: Master Data holds no sample people")
+
+
+def test_the_load_stops_after_three_failures_in_a_row(loader):
+    registry = FakeRegistry()
+    intakes = plan(loader) * 2  # six intakes
+    loader_run = runner(loader, registry, [])
+
+    def submit(intake, household_id):
+        raise RuntimeError("staff API down")
+
+    loader_run.submit = submit
+    done = loader_run.run(intakes)
+    # Heads 0001, 0003 and 0001 again fail on their own; member 0002 is reported because of its head
+    # and does not count, so the stop comes after the fourth intake.
+    assert [who for who, _ in done["failed"]] == ["ETH-IND-0001", "ETH-IND-0002", "ETH-IND-0003", "ETH-IND-0001"]
+    assert done["not_tried"] == 2 and done["stopped"] == "3 failures in a row"
+    assert loader.summary(done).endswith("; not tried 2 (3 failures in a row)")
+
+
+def test_no_wait_goes_past_the_loads_time_budget(loader, monkeypatch):
+    loader_run = runner(loader, FakeRegistry(), [])
+    clock = [1000.0]
+    monkeypatch.setattr(loader.time, "monotonic", lambda: clock[0])
+    loader_run.deadline = 1000.0 + 120
+    assert loader_run.remaining(300) == 120
+    clock[0] = 1200.0
+    assert loader_run.remaining(300) == 0
+    done = loader_run.run(plan(loader), budget=0)
+    assert done["not_tried"] == 3 and "time budget (0s)" in done["stopped"]
+
+
+def test_the_summary_is_always_the_last_line(loader, monkeypatch, capsys):
+    monkeypatch.setattr(loader, "main", lambda: {"total": 21, "registered": 0, "resumed": 0, "skipped": 0,
+                                                 "failed": [], "not_tried": 0, "stopped": ""})
+    assert loader.run() == 0
+    assert capsys.readouterr().out.splitlines()[-1].startswith("[load-sample-data] SUMMARY: INCOMPLETE, 0 of 21")
+
+    def main():
+        raise RuntimeError("Keycloak refused the sign-in of alex.carter (200): Invalid username or password.")
+
+    monkeypatch.setattr(loader, "main", main)
+    assert loader.run() == 0
+    assert capsys.readouterr().out.splitlines()[-1] == (
+        "[load-sample-data] SUMMARY: FAILED, nothing loaded by this run: RuntimeError: Keycloak refused the sign-in "
+        "of alex.carter (200): Invalid username or password.")
 
 
 class FakeSubmitter:
@@ -347,3 +443,61 @@ def test_names_in_the_farmers_script_are_passed_and_empty_ones_skipped(loader):
     assert "last_name_local" not in person
     plain = plan(loader)[0]["sections"]["farmer_personal_details"][0]
     assert not any(key.endswith("_local") for key in plain)
+
+
+def test_a_missing_master_data_setting_ends_the_load_without_failing_the_upgrade(loader, monkeypatch, capsys):
+    for name in ("MDS_API_URL", "MDS_TOKEN_URL", "MDS_CLIENT_ID", "MDS_CLIENT_SECRET", "STAFF_CLIENT_SECRET"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(loader.mds_client.MdsClient, "from_env", lambda **_: pytest.fail("Master Data called"))
+    assert loader.run() == 0
+    assert "SKIPPED, nothing loaded: MDS_API_URL is not set" in capsys.readouterr().err
+
+
+def test_the_staff_client_secret_is_master_datas_secret(loader, monkeypatch):
+    for name, value in (("MDS_API_URL", "http://mds"), ("MDS_TOKEN_URL", "http://kc/token"), ("MDS_CLIENT_ID", "farmer")):
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("MDS_CLIENT_SECRET", raising=False)
+    monkeypatch.setenv("STAFF_CLIENT_SECRET", "s3cret")
+    seen = {}
+
+    def from_env(**_):
+        seen["secret"] = loader.os.environ["MDS_CLIENT_SECRET"]
+        raise loader.mds_client.MdsError("CONFIG", "stop here")
+
+    monkeypatch.setattr(loader.mds_client.MdsClient, "from_env", from_env)
+    assert loader.run() == 0
+    assert seen == {"secret": "s3cret"}
+
+
+def test_a_master_data_refusal_is_reported_but_never_fails_the_upgrade(loader, monkeypatch, capsys):
+    for name in ("MDS_API_URL", "MDS_TOKEN_URL", "MDS_CLIENT_ID", "MDS_CLIENT_SECRET"):
+        monkeypatch.setenv(name, "set")
+
+    def from_env(**_):
+        raise loader.mds_client.MdsError("AUTH", "token refused")
+
+    monkeypatch.setattr(loader.mds_client.MdsClient, "from_env", from_env)
+    assert loader.run() == 0
+    assert "[load-sample-data] FAILED, the upgrade goes on:" in capsys.readouterr().err
+
+
+def test_any_other_error_is_reported_but_never_fails_the_upgrade(loader, monkeypatch, capsys):
+    def main():
+        raise RuntimeError("Keycloak refused the sign-in of alex.carter (200): Invalid username or password.")
+
+    monkeypatch.setattr(loader, "main", main)
+    assert loader.run() == 0
+    err = capsys.readouterr().err
+    assert ("[load-sample-data] FAILED, the upgrade goes on: RuntimeError: Keycloak refused the sign-in "
+            "of alex.carter (200): Invalid username or password.") in err
+    assert "Traceback" in err
+
+
+def test_the_staff_portal_themes_login_error_is_read(loader):
+    staff_portal = ('<div class="custom-message error">\n  Invalid username or password.</div>'
+                    '<span class="input-error" aria-live="polite">Invalid username or password.</span>')
+    assert loader.login_page_error(staff_portal) == "Invalid username or password."
+    keycloak = '<span id="input-error" class="kc-feedback-text">Account is disabled, contact your administrator.</span>'
+    assert loader.login_page_error(keycloak) == "Account is disabled, contact your administrator."
+    assert loader.login_page_error('<form id="kc-form-login" class="login-form"></form>') == ""
+    assert loader.login_page_error('<p class="terrors">x</p>') == ""

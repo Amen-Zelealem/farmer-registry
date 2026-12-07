@@ -8,7 +8,6 @@ import importlib.util
 import re
 from pathlib import Path
 
-_ROOT = Path(__file__).parents[2]
 _PATH = Path(__file__).parents[1] / "src/openg2p_registry_farmer_extension/register_domain/services/upstream_messages.py"
 _spec = importlib.util.spec_from_file_location("upstream_messages", _PATH)
 upstream_messages = importlib.util.module_from_spec(_spec)
@@ -54,6 +53,8 @@ ALREADY_EXPLAINED = (
     "update the members or the size so they match",
     "add every member of the household, including the head",
     "(select the land in the row)",
+    # Crop, livestock and farm-input rows that do not belong to the farmer (land_link_validation.py).
+    "a row does not belong to this farmer. Add the row again from the farmer's record.",
     "is not a phone number",
 )
 
@@ -61,7 +62,14 @@ ALREADY_EXPLAINED = (
 def _upstream_messages():
     """Every message the farmer extension passes to validation_error, with
     each f-string placeholder filled by a sample value."""
-    for path in (_ROOT / "farmer-extension/src/openg2p_registry_farmer_extension/openg2p_farmer").rglob("*.py"):
+    # These are the Farmer validators whose messages pass through reword().
+    validators = (
+        *_PATH.parent.glob("g2p_register_domain_service_*.py"),
+        _PATH.with_name("domain_validation_utils.py"),
+        _PATH.with_name("household_submission_validation.py"),
+        _PATH.with_name("land_link_validation.py"),
+    )
+    for path in validators:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not (isinstance(node, ast.Call) and getattr(node.func, "id", None) == "validation_error" and node.args):
                 continue
@@ -139,3 +147,51 @@ def test_an_unknown_parent_of_another_register_names_that_register():
 def test_an_unknown_household_message_uses_the_translation():
     text = "link_internal_record_id 'x' does not exist in register 'Household'"
     assert reword(text, {"upstream_link_not_found": "No such {register_lower}."}) == "No such household."
+
+def test_the_finalize_members_message_with_its_count_is_reworded():
+    # What finalize raised on New Dev on 16 Nov: the size and a hint after '; '.
+    text = ("Household members must be entered before the submission can be finalized (3 expected); "
+            "add every member of the household, including the head")
+    assert reword(text) == (
+        "Household members: none are entered (3 expected). Add every member, including the head, before submitting.")
+    assert reword("Household members must be entered before the submission can be finalized") == (
+        "Household members: none are entered. Add every member, including the head, before submitting.")
+
+
+def test_the_members_count_message_is_reworded():
+    text = "Household size_of_group is 3 but 1 member(s) were entered; the members must match the size of the group"
+    assert reword(text).startswith("Household members: 1 entered, but the household size is 3.")
+
+
+def test_every_problem_of_a_joined_refusal_is_reworded():
+    text = ("Farmer location: Kebele is empty; Household information must be entered before the submission "
+            "can be finalized; Household size_of_group is 2 but 1 member(s) were entered; the members must "
+            "match the size of the group")
+    assert reword(text) == (
+        "Farmer location: Kebele is empty; "
+        "Household: the household information is empty. Fill it in before submitting.; "
+        "Household members: 1 entered, but the household size is 2. Add or remove members, or correct the "
+        "household size, so they match.")
+    assert reword("Something unknown; another") == "Something unknown; another"
+
+
+def test_the_household_s_own_member_count_check_is_said_plainly():
+    text = ("size_of_group is 3 but 2 household member(s) are recorded; "
+            "update the members or the size so they match")
+    assert reword(text) == ("Household members: 2 entered, but the household size is 3. Add or remove members, "
+                            "or correct the household size, so they match.")
+
+
+def test_a_row_on_a_land_that_is_not_the_farmer_s_names_no_internal_id():
+    text = ("Crop rows must be attached to one of the farmer's lands (select the land in the row); "
+            "not a land: 2b7c1e4a-0000-4000-8000-000000000001")
+    said = reword(text)
+    assert said == "Crop: a row's plot is not one of the farmer's lands. Pick the plot again in each row."
+    assert "2b7c1e4a" not in said
+
+
+def test_a_field_without_a_label_is_named_in_words_not_by_its_column():
+    assert upstream_messages.readable("birth_date") == "Birth date"
+    assert upstream_messages.readable("Gender") == "Gender"
+    assert reword("number_of_cattle must be a whole number") == (
+        "Number of cattle: is not a whole number. Enter digits only, for example 12.")

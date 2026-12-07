@@ -40,15 +40,15 @@ LOAN_PROFILE_GRANT = [
 
 FARMER = {
     "internal_record_id": "i-1", "functional_record_id": "FR-000000000123", "foundational_id": "1234567890123456",
-    "first_name": "Abebe", "middle_name": "K", "last_name": "Bekele", "gender": "MALE", "birth_date": "1980-01-01",
+    "first_name": "Abebe", "middle_name": "K", "last_name": "Bekele", "gender": "Male", "birth_date": "1980-01-01",
     "phone_numbers": [{"number": "+251911000000"}], "has_personal_phone": True, "disabled": True,
-    "disability_type": "VISUAL", "main_crops": ["CROP_TEFF"], "latitude": 9.1, "longitude": 38.7,
+    "disability_type": "VISUAL", "main_crops": ["teff"], "latitude": 9.1, "longitude": 38.7,
     "land": [{"internal_record_id": "l-1", "functional_record_id": "LAND-1-1", "land_size": 1.5, "unit": "H",
-              "land_ownership_type": "OWNER", "latitude": 9.2, "longitude": 38.8,
+              "land_ownership_type": "owner", "latitude": 9.2, "longitude": 38.8,
               "livestock": [{"livestock_type": "CATTLE", "head_count": 3}]}],
     "household": {"internal_record_id": "h-1", "functional_record_id": "HH-1", "address_line_2": "Sheno",
                   "latitude": 9.3, "longitude": 38.9, "size_of_group": 5,
-                  "household_member": [{"first_name": "Almaz", "last_name": "Bekele", "gender": "FEMALE"}],
+                  "household_member": [{"first_name": "Almaz", "last_name": "Bekele", "gender": "Female"}],
                   "score": [{"score_type": "poverty", "computed_score": 42}]},
 }
 
@@ -152,7 +152,7 @@ def test_a_farmer_record_renders_only_the_consented_scopes(published):
     assert person["demographic_info"]["sex"] == "male" and person["demographic_info"]["birth_date"] == "1980-01-01"
     assert record["family_details"]["place"]["name"] == "Sheno"
     assert record["family_details"]["place"]["geo"]["latitude"] == 9.3
-    assert record["main_crops"] == ["CROP_TEFF"]
+    assert record["main_crops"] == ["teff"]
     [parcel] = record["farm_details"]
     assert parcel["land_size"] == 1.5 and parcel["land_tenure"] == "Owned"
     assert parcel["place"]["geo"]["latitude"] == 9.2

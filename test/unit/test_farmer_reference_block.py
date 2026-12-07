@@ -8,6 +8,7 @@ import base64
 import hashlib
 import importlib.util
 import json
+from decimal import Decimal
 from pathlib import Path
 
 from jinja2 import ChainableUndefined, Environment, Undefined
@@ -162,10 +163,68 @@ def test_block_leaves_out_verification_documents_and_staff():
 
 
 def test_notice_event_changes_with_a_phone_only_approval():
-    template = _env().from_string((TEMPLATES / "farmer_reference_changed_v1.j2").read_text(encoding="utf-8"))
+    template = _env().from_string((TEMPLATES / "farmer_registry_farmer_profile_changed_v1.j2").read_text(encoding="utf-8"))
     notice = json.loads(template.render(expanded={**FARMER, "foundational_id": "1234567890123456"}))
-    assert notice == {"event_id": "i-1:2026-11-02T08:30:00", "event_type": "farmer_reference.changed.v1",
+    assert notice == {"event_id": "i-1:2026-11-02T08:30:00:FR-000000000123", "event_type": "farmer-registry.farmer-profile.changed.v1",
                       "farmer_id": "FR-000000000123", "fayda_fan_id": "1234567890123456"}
+
+
+def test_farmer_lands_in_reference_block():
+    land = {
+        "internal_record_id": "land-1",
+        "land_id": "PLOT-1",
+        "land_kebele": "Kebele 01",
+        "land_ownership_type": "OWNER",
+        "land_size": 2.5,
+        "unit": "HECTARE",
+        "area_in_hectare": 2.5,
+        "soil_fertility": "FERTILE",
+        "current_land_use": "CROP",
+        "farming_type": "MIXED",
+    }
+    block = _block({**FARMER, "land": [land]})
+    assert block["lands"] == [{
+        "land_uuid": "land-1",
+        "land_id": "PLOT-1",
+        "land_kebele": "Kebele 01",
+        "ownership_type": "OWNER",
+        "land_size": 2.5,
+        "unit": "HECTARE",
+        "area_in_hectare": 2.5,
+        "soil_fertility": "FERTILE",
+        "current_land_use": "CROP",
+        "farming_type": "MIXED",
+    }]
+    no_lands = _block(FARMER)
+    assert no_lands["lands"] == []
+
+
+def _strict_env():
+    """The registry's JSON policy refuses Decimal, as json.dumps does."""
+    env = _env()
+    env.policies["json.dumps_kwargs"] = {"sort_keys": True}
+    return env
+
+
+def _strict_block(record):
+    template = _strict_env().from_string(
+        (TEMPLATES / "farmer_dci_search_response.j2").read_text(encoding="utf-8"))
+    return json.loads(template.render(expanded=record))["farmer_reference"]
+
+
+def test_decimal_measurements_render_as_json_numbers_keeping_null_and_zero():
+    # The database returns NUMERIC columns as Decimal (G2R-611: not JSON serializable).
+    farmer = {**FARMER, "latitude": Decimal("9.1000000"), "longitude": Decimal("0"), "altitude": None,
+              "land": [
+                  {"land_size": Decimal("2.50"), "area_in_hectare": Decimal("0.000000"), "unit": "HECTARE"},
+                  {"land_size": None, "area_in_hectare": None, "unit": None}]}
+    block = _strict_block(farmer)
+    assert block["latitude"] == 9.1 and block["longitude"] == 0 and block["altitude"] is None
+    assert block["lands"][0]["land_size"] == 2.5 and block["lands"][0]["area_in_hectare"] == 0
+    assert block["lands"][0]["area_in_hectare"] is not None
+    assert block["lands"][1]["land_size"] is None and block["lands"][1]["area_in_hectare"] is None
+    # JSON numbers, not strings
+    assert not isinstance(block["latitude"], str) and not isinstance(block["lands"][0]["land_size"], str)
 
 
 def test_scope_releases_every_field_the_block_reads():
@@ -180,4 +239,25 @@ def test_scope_releases_every_field_the_block_reads():
     assert {f"Farmer.{name}" for name in read} <= fields
     phone_read = set(re.findall(r"item\.get\('([a-z0-9_]+)'\)", block))
     assert {f"FarmerPhone.{name}" for name in phone_read} <= fields
+    land_read = set(re.findall(r"land\.get\('([a-z0-9_]+)'\)", block))
+    assert {f"Land.{name}" for name in land_read} <= fields
     assert not any("authentication" in f or "documents" in f or f.endswith("_by") for f in fields)
+
+
+def _response(record):
+    template = _env().from_string((TEMPLATES / "farmer_dci_search_response.j2").read_text(encoding="utf-8"))
+    return json.loads(template.render(expanded=record))
+
+
+def test_known_coordinates_are_sent_and_unknown_ones_are_left_out():
+    land_known = {"land_id": "L-1", "locality": "Plot 1", "latitude": 9.2, "longitude": 38.8}
+    land_unknown = {"land_id": "L-2", "locality": "Plot 2", "latitude": None, "longitude": ""}
+    household = {"size_of_group": 2, "locality": "Kebele 01", "latitude": None, "longitude": None}
+    response = _response({**FARMER, "household": household, "land": [land_known, land_unknown]})
+    assert response["farmer_personal_details"]["demographic_info"]["place"]["geo"] == {
+        "@type": "spdci:GeoLocation", "latitude": 9.1, "longitude": 38.7}
+    assert "geo" not in response["family_details"]["place"]
+    assert response["family_details"]["place"]["name"] == "Kebele 01"
+    places = [farm["place"] for farm in response["farm_details"]]
+    assert places[0]["geo"] == {"@type": "spdci:GeoLocation", "latitude": 9.2, "longitude": 38.8}
+    assert places[1] == {"name": "Plot 2"}

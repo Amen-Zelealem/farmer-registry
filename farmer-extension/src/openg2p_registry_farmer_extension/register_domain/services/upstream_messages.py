@@ -50,8 +50,8 @@ REWORDED: list[tuple[str, str, str]] = [
      "Household members: more than one member is marked as the head. Tick Head of household for one member only."),
     ("upstream_relationship_missing", r"relationship_to_the_head is required for every member who is not the head",
      "Relationship to the head: missing for a member who is not the head. Pick it for every other member."),
-    ("upstream_relationship_self", r"relationship_to_the_head SELF is reserved for the head; tick is_head instead",
-     ("Relationship to the head: Self is only for the head. Tick Head of household for that member, or pick "
+    ("upstream_relationship_self", r"relationship_to_the_head Head is reserved for the head; tick is_head instead",
+     ("Relationship to the head: Head is only for the head. Tick Head of household for that member, or pick "
      "their relationship.")),
     ("upstream_relationship_option", r"relationship_to_the_head must be one of (.+)",
      "Relationship to the head: not one of the choices. Pick one from the list."),
@@ -63,8 +63,23 @@ REWORDED: list[tuple[str, str, str]] = [
      "Livestock: the same livestock type is listed twice. Keep one row per type and add up the head count."),
     ("upstream_household_missing", r"Household information must be entered before the submission can be finalized",
      "Household: the household information is empty. Fill it in before submitting."),
-    ("upstream_members_missing", r"Household members must be entered before the submission can be finalized",
-     "Household members: none are entered. Add every member, including the head, before submitting."),
+    # Upstream adds the household size and a hint: "... finalized (3 expected); add every member ...".
+    ("upstream_members_missing", (r"Household members must be entered before the submission can be finalized"
+                                  r"(?: \((\d+) expected\))?(?:; add every member of the household, including the head)?"),
+     "Household members: none are entered{expected}. Add every member, including the head, before submitting."),
+    ("upstream_members_count", (r"Household size_of_group is (\d+) but (\d+) member\(s\) were entered; "
+                                r"the members must match the size of the group"),
+     ("Household members: {2} entered, but the household size is {1}. Add or remove members, or correct "
+     "the household size, so they match.")),
+    # The household's own check (g2p_register_domain_service_household) says the same with "recorded".
+    ("upstream_members_recorded", (r"size_of_group is (\d+) but (\d+) household member\(s\) are recorded; "
+                                   r"update the members or the size so they match"),
+     ("Household members: {2} entered, but the household size is {1}. Add or remove members, or correct "
+     "the household size, so they match.")),
+    # land_link_validation lists the internal ids of the rows' lands, which mean nothing to an officer.
+    ("upstream_land_link", (r"(.+?) rows must be attached to one of the farmer's lands "
+                            r"\(select the land in the row\); not a land: .+"),
+     "{label}: a row's plot is not one of the farmer's lands. Pick the plot again in each row."),
     ("upstream_household_fields", r"Required household fields missing: (.+)",
      "Household: {fields} are empty. Fill them in before submitting."),
     ("upstream_member_genders", r"Members entered: (\S+) male / (\S+) female, but the household says (\S+) male / (\S+) female",
@@ -90,13 +105,45 @@ def _words(name: str) -> str:
     return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name.strip()).lower()
 
 
+def readable(name: str) -> str:
+    """A database or key name as words, for a field with no label:
+    birth_date -> Birth date. Any other text is returned as it is."""
+    name = name.strip()
+    if not re.fullmatch(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*", name):
+        return name
+    words = name.replace("_", " ")
+    return words[0].upper() + words[1:]
+
+
 def _label(name: str, messages: dict[str, str]) -> str:
     name = name.strip()
     found = messages.get(name)
-    return found if isinstance(found, str) and found else name
+    return found if isinstance(found, str) and found else readable(name)
 
 
 def reword(message: str, messages: dict[str, str] | None = None) -> str:
+    """The OAN wording of an upstream message, or the message unchanged.
+
+    Several problems joined with '; ' are reworded one by one, so a refusal
+    that lists them all says each one plainly."""
+    messages = messages or {}
+    whole = _reword_one(message, messages)
+    if whole != message or "; " not in message:
+        return whole
+    parts, said, i = message.strip().split("; "), [], 0
+    while i < len(parts):
+        # An upstream message may itself hold '; ': try two parts together first.
+        pair = "; ".join(parts[i:i + 2])
+        if i + 1 < len(parts) and _reword_one(pair, messages) != pair:
+            said.append(_reword_one(pair, messages))
+            i += 2
+        else:
+            said.append(_reword_one(parts[i], messages))
+            i += 1
+    return "; ".join(said)
+
+
+def _reword_one(message: str, messages: dict[str, str]) -> str:
     """The OAN wording of one upstream message, or the message unchanged."""
     messages = messages or {}
     # Core joins independently generated problems with '; '. Parse its quoted
@@ -123,11 +170,13 @@ def reword(message: str, messages: dict[str, str] | None = None) -> str:
             continue
         template = messages.get(key) if isinstance(messages.get(key), str) and messages.get(key) else english
         groups = match.groups()
+        first = groups[0] if groups and groups[0] is not None else None
         params = {
-            "label": _label(groups[0], messages) if groups else "",
-            "fields": ", ".join(_label(f, messages) for f in groups[0].split(",")) if groups else "",
-            "register": _words(groups[0]).capitalize() if groups else "",
-            "register_lower": _words(groups[0]) if groups else "",
+            "label": _label(first, messages) if first else "",
+            "fields": ", ".join(_label(f, messages) for f in first.split(",")) if first else "",
+            "register": _words(first).capitalize() if first else "",
+            "register_lower": _words(first) if first else "",
+            "expected": f" ({first} expected)" if key == "upstream_members_missing" and first else "",
         }
         try:
             return template.format(*([match.group(0), *groups]), **params)

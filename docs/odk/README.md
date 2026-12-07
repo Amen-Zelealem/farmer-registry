@@ -4,7 +4,7 @@ Form assets remain under odk/: the XLSForm, location media, ingestion transform,
 and legacy setup assets. The published live form is farmer_profile; its permanent
 connector configuration is private.
 
-The canonical dev ODK Central is [odk-central-development.oanstaging.com](https://odk-central-development.oanstaging.com), with Farmer project `1`, Crop project `2` and migrated Livestock project `6`. See [hostname migration and archived old projects](../operations/odk-dev-hostname.md). The former Commons hostname remains a compatibility alias. Public staging remains the separate `odk-central.oanstaging.com` VM.
+The canonical dev ODK Central is [odk-central.development.oanstaging.com](https://odk-central.development.oanstaging.com), with Farmer project `1`, Crop project `2` and migrated Livestock project `6`. See [hostname migration and archived old projects](../operations/odk-dev-hostname.md). The former Commons hostname remains a compatibility alias. Public staging remains the separate `odk-central.oanstaging.com` VM.
 
 ```sh
 python odk/build_location_media.py --check
@@ -69,7 +69,9 @@ union parent is not a region of the geography. A row whose region has no match i
 and listed in the build report (none are, against the ETH-OAN pack). The animal, number of
 animals and livestock water source questions are required for mixed farmers as well as
 livestock farmers, for the farmer and for household members. Output:
-`odk/ATI_Farmers_Profile_ODK_Form_v4.xlsx`, version `2026.10.31.3`;
+`odk/ATI_Farmers_Profile_ODK_Form_v4.xlsx`, version `2026.12.03.1` (the ETH-OAN pack's renamed codes:
+`read_write`, `crop`, `rainfall`, `tractor`, ...; the transform still reads a submission of the earlier
+`2026.11.17.1` form, whose codes it maps to the new ones);
 `test/unit/test_odk_mds_form.py` checks the build against a small pack and
 `farmer-extension/tests/test_odk_mds_codes.py` the transform's pass-through.
 

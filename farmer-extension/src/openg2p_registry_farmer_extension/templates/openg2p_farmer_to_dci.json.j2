@@ -122,6 +122,31 @@
 {%- endif -%}
 {%- endmacro -%}
 
+{#- The IDs a person is known by, each under a DCI identifier type the registry's partner API
+    searches it by (dci_id_type_columns in the Helm values), so a receiver can search the person
+    again with any of them: UIN is the Fayda ID (foundational_id); FARMER_ID the farmer's Farmer ID
+    (functional_record_id, the type OpenG2P's G2P-5719 gave it), FID a household member's own
+    registry ID (functional_record_id); RID the Fayda registration ID (rid). An ID the person does
+    not have is left out, never filled with another one, and a TEMP- ID (the platform's placeholder
+    before the real ID is issued) is not an ID to keep. UIN comes first when there is one, so a
+    receiver that reads only the first entry gets the value it always did. -#}
+{%- macro person_identifiers(person, functional_type='FARMER_ID') -%}
+{%- set ids = [] -%}
+{%- set uin = (person.get('foundational_id') or '') | string | trim -%}
+{%- set fid = (person.get('functional_record_id') or '') | string | trim -%}
+{%- set rid = (person.get('rid') or '') | string | trim -%}
+{%- if uin -%}{%- set _ = ids.append({"@type": "Identifier", "identifier_type": "UIN", "identifier_value": uin}) -%}{%- endif -%}
+{%- if fid and not fid.startswith('TEMP-') -%}{%- set _ = ids.append({"@type": "Identifier", "identifier_type": functional_type, "identifier_value": fid}) -%}{%- endif -%}
+{%- if rid -%}{%- set _ = ids.append({"@type": "Identifier", "identifier_type": "RID", "identifier_value": rid}) -%}{%- endif -%}
+{{- ids | tojson -}}
+{%- endmacro -%}
+
+{#- A household is known by its own Farmer-registry ID only (FID). -#}
+{%- macro group_identifiers(group) -%}
+{%- set fid = (group.get('functional_record_id') or '') | string | trim -%}
+{{- ([{"@type": "Identifier", "identifier_type": "FID", "identifier_value": fid}] if fid and not fid.startswith('TEMP-') else []) | tojson -}}
+{%- endmacro -%}
+
 {%- macro support_activities(farm_input) -%}
 {%- set items = [] -%}
 {%- if farm_input.get('access_to_finance', false) or farm_input.get('improved_seed_use', false) or farm_input.get('pesticide_use', false) or farm_input.get('insecticide_use', false) -%}
@@ -145,23 +170,20 @@
 {%- set first_score = selected_score.record or (score_records[0] if score_records else {}) -%}
 {%- set land_list = farmer.get('land') or [] -%}
 {%- set machinery_list = farmer.get('machinery') or [] -%}
+{#- Contact and location: the primary farmer_phone child row (phone_e164 first), else the flat
+    primary_phone_number / phone_numbers columns; email / emails; and the flat address,
+    administrative-name and coordinate columns. The bare phone_number / mobile_number names are
+    not columns. -#}
+{%- set phone_rows = farmer.get('farmer_phone') if farmer.get('farmer_phone') is sequence and farmer.get('farmer_phone') is not string else [] -%}
+{%- set phone_entries = farmer.get('phone_numbers') if farmer.get('phone_numbers') is sequence and farmer.get('phone_numbers') is not string else [] -%}
+{%- set contact_phone = (phone_rows | selectattr('is_primary') | map(attribute='phone_e164') | select | first) or (phone_rows | selectattr('is_primary') | map(attribute='phone_number') | select | first) or (phone_rows | map(attribute='phone_e164') | select | first) or (phone_rows | map(attribute='phone_number') | select | first) or farmer.get('primary_phone_number') or (phone_entries | selectattr('is_primary') | map(attribute='number') | select | first) or (phone_entries | map(attribute='number') | select | first) or farmer.get('phone_number') or farmer.get('mobile_number') or '' -%}
+{%- set email_entries = farmer.get('emails') if farmer.get('emails') is sequence and farmer.get('emails') is not string else [] -%}
+{%- set farmer_email = farmer.get('email') or (email_entries | selectattr('is_primary') | map(attribute='address') | select | first) or (email_entries | map(attribute='address') | select | first) or '' -%}
 {
   "farmer_personal_details": {
-    "member_identifier": [
-      {
-        "@type": "Identifier",
-        "identifier_type": "UIN",
-        "identifier_value": {{ (farmer.get('foundational_id') or farmer.get('functional_record_id') or '') | tojson }}
-      }
-    ],
+    "member_identifier": {{ person_identifiers(farmer) }},
     "demographic_info": {
-      "identifier": [
-        {
-          "@type": "Identifier",
-          "identifier_type": "UIN",
-          "identifier_value": {{ (farmer.get('foundational_id') or farmer.get('functional_record_id') or '') | tojson }}
-        }
-      ],
+      "identifier": {{ person_identifiers(farmer) }},
       "name": {
         "@type": "Name",
         "given_name": {{ (farmer.get('first_name') or '') | tojson }},
@@ -173,10 +195,23 @@
       "sex": {{ sex(farmer.get('gender')) | tojson }},
       "birth_date": {{ (farmer.get('birth_date') or '') | tojson }},
       "phone_number": [
-        {%- if farmer.get('phone_number') or farmer.get('mobile_number') or farmer.get('has_personal_phone') -%}
-        {{ (farmer.get('phone_number') or farmer.get('mobile_number') or '') | tojson }}
+        {%- if contact_phone -%}
+        {{ contact_phone | tojson }}
         {%- endif -%}
       ],
+      "email": [
+        {%- if farmer_email -%}
+        {{ farmer_email | tojson }}
+        {%- endif -%}
+      ],
+      "place": {
+        "name": {{ (farmer.get('address_line_2') or farmer.get('address_line_1') or ([farmer.get('kebele_name'), farmer.get('woreda_name'), farmer.get('zone_name'), farmer.get('region_name')] | select | join(', ')) or '') | tojson }}{% if farmer.get('latitude') not in [none, ''] and farmer.get('longitude') not in [none, ''] %},
+        "geo": {
+          "@type": "spdci:GeoLocation",
+          "latitude": {{ farmer.get('latitude') }},
+          "longitude": {{ farmer.get('longitude') }}
+        }{% endif %}
+      },
       "registration_date": {{ (farmer.get('registration_date') or farmer.get('created_at') or '') | tojson }},
       "last_updated": {{ (farmer.get('last_approved_at') or '') | tojson }}
     },
@@ -192,40 +227,22 @@
     "last_updated": {{ (farmer.get('last_approved_at') or '') | tojson }}
   },
   "family_details": {
-    "group_identifier": [
-      {
-        "@type": "Identifier",
-        "identifier_type": "UIN",
-        "identifier_value": {{ (household.get('functional_record_id') or '') | tojson }}
-      }
-    ],
+    "group_identifier": {{ group_identifiers(household) }},
     "group_type": "family",
     "place": {
-      "name": {{ (household.get('address_line_2') or household.get('locality') or '') | tojson }},
+      "name": {{ (household.get('address_line_2') or household.get('locality') or '') | tojson }}{% if household.get('latitude') not in [none, ''] and household.get('longitude') not in [none, ''] %},
       "geo": {
         "@type": "spdci:GeoLocation",
-        "latitude": {{ household.get('latitude') or 0 }},
-        "longitude": {{ household.get('longitude') or 0 }}
-      }
+        "latitude": {{ household.get('latitude') }},
+        "longitude": {{ household.get('longitude') }}
+      }{% endif %}
     },
     "poverty_score": {{ first_score.get('computed_score') if first_score.get('computed_score') is not none else 'null' }},
     "poverty_score_type": {{ (first_score.get('score_type') or '') | tojson }},
     "group_head_info": {
-      "member_identifier": [
-        {
-          "@type": "Identifier",
-          "identifier_type": "UIN",
-          "identifier_value": {{ (farmer.get('foundational_id') or farmer.get('functional_record_id') or '') | tojson }}
-        }
-      ],
+      "member_identifier": {{ person_identifiers(farmer) }},
       "demographic_info": {
-        "identifier": [
-          {
-            "@type": "Identifier",
-            "identifier_type": "UIN",
-            "identifier_value": {{ (farmer.get('foundational_id') or farmer.get('functional_record_id') or '') | tojson }}
-          }
-        ],
+        "identifier": {{ person_identifiers(farmer) }},
         "name": {
           "@type": "Name",
           "given_name": {{ (farmer.get('first_name') or '') | tojson }},
@@ -247,21 +264,9 @@
     "member_list": [
       {%- for member in household_members %}
       {
-        "member_identifier": [
-          {
-            "@type": "Identifier",
-            "identifier_type": "UIN",
-            "identifier_value": {{ (member.get('foundational_id') or member.get('functional_record_id') or '') | tojson }}
-          }
-        ],
+        "member_identifier": {{ person_identifiers(member, 'FID') }},
         "demographic_info": {
-          "identifier": [
-            {
-              "@type": "Identifier",
-              "identifier_type": "UIN",
-              "identifier_value": {{ (member.get('foundational_id') or member.get('functional_record_id') or '') | tojson }}
-            }
-          ],
+          "identifier": {{ person_identifiers(member, 'FID') }},
           "name": {
             "@type": "Name",
             "given_name": {{ (member.get('first_name') or '') | tojson }},
@@ -292,12 +297,12 @@
     {
       "farm_type": {{ farm_type(land.get('farm_type') or land.get('farm_type_enum') or '') | tojson }},
       "place": {
-        "name": {{ (land.get('address_line_2') or land.get('locality') or '') | tojson }},
+        "name": {{ (land.get('address_line_2') or land.get('locality') or '') | tojson }}{% if land.get('latitude') not in [none, ''] and land.get('longitude') not in [none, ''] %},
         "geo": {
           "@type": "spdci:GeoLocation",
-          "latitude": {{ land.get('latitude') or 0 }},
-          "longitude": {{ land.get('longitude') or 0 }}
-        }
+          "latitude": {{ land.get('latitude') }},
+          "longitude": {{ land.get('longitude') }}
+        }{% endif %}
       },
       "land_tenure": {{ land_tenure(land.get('land_ownership_type')) | tojson }},
       "land_size": {{ land.get('land_size') or 0 }},

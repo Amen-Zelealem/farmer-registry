@@ -1,8 +1,11 @@
-cossAddons:
+oanAddons:
   components:
   - name: registry-connector
     repository: https://github.com/OpenG2P/registry-connector.git
-    sourceBranch: develop
+    # The release runs this upstream commit, the last one with the api/ chart and Dockerfile layout. Upstream
+    # moved packaging to docker/ and deployments/charts/registry-connector (chart renamed, DB names derived
+    # from the release name); moving to it is its own change, made against the live release values.
+    sourceCommit: bc565efd47c129ff0ce25809bd946afc2b5e70f5
     dockerfile: api/Dockerfile
     context: api
     chart: api/deploy/charts/openg2p-connector
@@ -24,10 +27,12 @@ cossAddons:
       ui:
         dockerfile: ui/Dockerfile
         context: ui
+        overlay: docker/registry-connector-ui
+        overlayContext: repository
         imageValues:
         - ui.image
   - name: farmer-registry-dashboard
-    imageRepository: openg2p/farmer-registry/dashboard-ui
+    imageRepository: eoan/farmer-registry/dashboard-ui
     repository: https://github.com/Centre-for-Open-Societal-Systems/oan_farmerregistry_dashboard.git
     dockerfile: Dockerfile
     chart: helm/farmer-registry-dashboard
@@ -44,5 +49,5 @@ cossAddons:
     release: farmer-registry
     namespace: farmer
     kind: registry-dashboard-api
-    imageRepository: openg2p/farmer-registry/dashboard-api
+    imageRepository: eoan/farmer-registry/dashboard-api
     imageValues: dashboardApi.image

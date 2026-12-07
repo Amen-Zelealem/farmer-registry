@@ -16,10 +16,10 @@ Celery's signals; no platform file is changed.
 # The data model row id. The connector names the model by its mnemonic,
 # ODK_TO_FARMER_INTAKE; the platform resolves it to this id.
 ODK_DATA_MODEL = "odk_to_farmer_intake"
-# Pula (Mavuno) farmers from oan-pula-integration (pula/, meta_data/zz-oan/61_pula_ingestion.sql).
+# Pula (Mavuno) farmers from oan-pula-integration (pula/, meta_data/site-configuration/61_pula_ingestion.sql).
 PULA_DATA_MODEL = "pula_to_farmer_intake"
 # Core's own signature check is off, so a model left out of this set takes unsigned writes.
-# NRLAIS land data from oan-land-api-integration (nrlais/, meta_data/zz-oan/63_nrlais_ingestion.sql).
+# NRLAIS land data from oan-land-api-integration (nrlais/, meta_data/site-configuration/63_nrlais_ingestion.sql).
 NRLAIS_DATA_MODEL = "nrlais_land_update"
 SIGNED_DATA_MODELS = frozenset({ODK_DATA_MODEL, PULA_DATA_MODEL, NRLAIS_DATA_MODEL})
 

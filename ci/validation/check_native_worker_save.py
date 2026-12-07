@@ -86,7 +86,8 @@ def initialize(host):
         resolved[name] = {"module": method.__module__, "qualname": method.__qualname__,
             "sha256": hashlib.sha256(source.encode()).hexdigest(), "source": source}
     print(json.dumps({"resolved_worker_save_callables": resolved}), flush=True)
-    package_names = ("openg2p-registry-core", "openg2p-registry-celery-worker", "openg2p-registry-farmer-extension")
+    package_names = ("openg2p-registry-core", "openg2p-registry-celery-worker",
+                     "openg2p-registry-farmer-extension")
     packages = {name: importlib.metadata.version(name) for name in package_names}
     contract = json.loads((ROOT / "ci/validation/native-release-contract.json").read_text(encoding="utf-8"))
     assert packages == contract["observedInstalledPackages"], "Installed native package contract changed without review"
@@ -189,7 +190,7 @@ async def save_probe(Engine, task):
                 # The worker does not fail: the refused crop section is taken
                 # back whole (savepoint) and its reason waits for the draft's
                 # remarks at finalize (required_fields.hold_back).
-                assert len(held) == 1 and "land" in held[0].lower(), "Refusal did not identify the invalid child land: %r" % held
+                assert len(held) == 1 and "farmer" in held[0].lower() and "land" not in held[0].lower(), "Refusal did not identify the child row outside its farmer: %r" % held
                 crops = list((await session.execute(select(G2PIntakeFormCrop).where(G2PIntakeFormCrop.submission_id == submission_id))).scalars())
                 expect(len(crops), 0, "refused crop section left no rows")
                 lands = list((await session.execute(select(G2PIntakeFormLand).where(G2PIntakeFormLand.submission_id == submission_id))).scalars())
@@ -208,16 +209,24 @@ async def save_probe(Engine, task):
                 household, = await rows(G2PIntakeFormHousehold)
                 members = await rows(G2PIntakeFormHouseholdMember)
                 docs = await rows(G2PIntakeFormSectionDocuments)
-                mapping = {land.land_id: str(land.internal_record_id) for land in lands}
+                # Crops, livestock and farm inputs belong to the Farmer (their master register).
+                # The payload's per-parcel land answers (land_id P1/P2) are still sent by the form
+                # but are not recorded, so every child links directly to the farmer's UUID and
+                # never to a parcel.
+                farmer_id = str(farmer.internal_record_id)
+                parcel_ids = {str(land.internal_record_id) for land in lands}
                 expect((len(lands), len(crops)), (2, 2), "persisted parent and crop counts")
-                expect({crop.commodity: str(crop.link_internal_record_id) for crop in crops}, {"CROP_BREAD_WHEAT": mapping["P1"], "CROP_MAIZE": mapping["P2"]}, "exact catalogue crop/land links")
-                expect((str(inputs.link_internal_record_id), str(animal.link_internal_record_id)), (mapping["P2"], mapping["P2"]), "input and livestock land links")
+                expect({crop.commodity: str(crop.link_internal_record_id) for crop in crops}, {"wheat": farmer_id, "maize": farmer_id}, "exact catalogue crop/farmer links")
+                expect((str(inputs.link_internal_record_id), str(animal.link_internal_record_id)), (farmer_id, farmer_id), "input and livestock farmer links")
+                expect(bool(parcel_ids & {str(crop.link_internal_record_id) for crop in crops}
+                            | parcel_ids & {str(inputs.link_internal_record_id), str(animal.link_internal_record_id)}), False,
+                       "no child row links to a parcel")
                 expect((farmer.foundational_id, farmer.is_household_head), ("009900000123", True), "Farmer FIN and household head")
                 expect((household.size_of_group, household.number_of_male_members, household.number_of_female_members), (2, 1, 1), "household size and gender counts")
                 expect((len(members), sum(bool(m.is_head) for m in members)), (2, 1), "household roster and unique head")
-                expect(farmer.income_sources, ["SOI_CROP_PRODUCTION", "SOI_LIVESTOCK_PRODUCTION"], "income multi-choice preservation")
-                expect((inputs.machinery_types, inputs.finance_access_types), (["MACH_TRACTOR", "MACH_COMBINE"], ["LOAN", "INSURANCE"]), "machinery and finance multi-choice preservation")
-                expect((inputs.water_sources, inputs.livestock_water_sources), (["WS_RAINFED", "WS_IRRIGATION_GROUND"], ["WS_WELL_GROUND", "WS_SURFACE_WATER"]), "crop and livestock water multi-choice preservation")
+                expect(farmer.income_sources, ["crop", "livestock"], "income multi-choice preservation")
+                expect((inputs.machinery_types, inputs.finance_access_types), (["tractor", "combine_harvester"], ["loan", "insurance"]), "machinery and finance multi-choice preservation")
+                expect((inputs.water_sources, inputs.livestock_water_sources), (["rainfall", "irrigation_ground"], ["well_water", "surface_water"]), "crop and livestock water multi-choice preservation")
                 expect((inputs.machinery_type, inputs.finance_access_type, animal.head_count), (None, None, 2), "no invented singular choices and livestock count")
                 expect([(d.document_id, d.label) for d in docs], [(document_id, "identity_document_1")], "scoped identity attachment and unrelated-document exclusion")
                 doc_section = next(s.section_id for s in sections if s.section_mnemonic == SECTIONS[SECTIONS.index("farmer_documents")])
@@ -260,7 +269,7 @@ def permitted_ci(platform, environment):
     """Keep local Docker off; allow the existing hosted CI and Jenkins route."""
     github = environment.get("GITHUB_ACTIONS") == "true"
     jenkins = (bool(environment.get("JENKINS_URL"))
-               and environment.get("JOB_NAME") == "Gen2-Package/farmer-registry/develop"
+               and environment.get("JOB_NAME") == "OAN Registries/farmer-registry/develop"
                and environment.get("BRANCH_NAME") == "develop"
                and str(environment.get("BUILD_NUMBER", "")).isdigit()
                and not environment.get("CHANGE_ID"))
@@ -308,7 +317,8 @@ def run():
             "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "-e", "POSTGRES_DB=native_worker_save", "postgres:15-alpine")
         command("docker", "start", db)
         for _ in range(120):
-            ready = subprocess.run(["docker", "exec", db, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"], capture_output=True, check=False, timeout=10)
+            # A real query over TCP, not only pg_isready: the first-boot server restarts before it accepts connections.
+            ready = subprocess.run(["docker", "exec", db, "psql", "-X", "-h", "127.0.0.1", "-U", "postgres", "-Atc", "SELECT 1"], capture_output=True, check=False, timeout=10)
             if ready.returncode == 0:
                 break
             time.sleep(0.25)

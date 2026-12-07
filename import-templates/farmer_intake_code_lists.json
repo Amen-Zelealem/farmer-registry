@@ -1,0 +1,947 @@
+{
+ "openg2p_data_ref": "cda0281a3922b070294f3581cf881b1f991640da",
+ "lists": {
+  "CROP_COMMODITY": [
+   [
+    "teff",
+    "Teff"
+   ],
+   [
+    "CROP_QUINOA",
+    "Quinoa"
+   ],
+   [
+    "CROP_BREAD_WHEAT",
+    "Bread wheat"
+   ],
+   [
+    "CROP_DURUM_WHEAT",
+    "Durum wheat"
+   ],
+   [
+    "CROP_TRITICALE",
+    "Triticale"
+   ],
+   [
+    "CROP_EMMER_WHEAT",
+    "Emmer wheat"
+   ],
+   [
+    "CROP_BUCKWHEAT",
+    "Buckwheat"
+   ],
+   [
+    "food_barley",
+    "Food Barley"
+   ],
+   [
+    "malt_barley",
+    "Malt Barley"
+   ],
+   [
+    "sorghum",
+    "Sorghum"
+   ],
+   [
+    "finger_millet",
+    "Finger Millet"
+   ],
+   [
+    "CROP_PEARL_MILLET",
+    "Pearl millet"
+   ],
+   [
+    "CROP_FOXTAIL_MILLET",
+    "Foxtail millet"
+   ],
+   [
+    "maize",
+    "Maize (Corn)"
+   ],
+   [
+    "rice",
+    "Rice"
+   ],
+   [
+    "faba_bean",
+    "Faba Bean"
+   ],
+   [
+    "chickpea",
+    "Chickpea"
+   ],
+   [
+    "lentil",
+    "Lentil"
+   ],
+   [
+    "field_pea",
+    "Field Pea"
+   ],
+   [
+    "CROP_DEKOKO",
+    "Dekoko"
+   ],
+   [
+    "CROP_COWPEA",
+    "Cowpea"
+   ],
+   [
+    "haricot_bean",
+    "Haricot Bean"
+   ],
+   [
+    "CROP_GRASS_PEA",
+    "Grass pea"
+   ],
+   [
+    "CROP_MUNG_BEAN",
+    "Mung bean"
+   ],
+   [
+    "CROP_ADZUKI_BEAN",
+    "Adzuki bean"
+   ],
+   [
+    "CROP_LIMA_BEAN",
+    "Lima bean"
+   ],
+   [
+    "CROP_COMMON_BEAN",
+    "Common bean"
+   ],
+   [
+    "nug",
+    "Nug"
+   ],
+   [
+    "CROP_LINSEED",
+    "Linseed"
+   ],
+   [
+    "CROP_RAPESEED",
+    "Rapeseed"
+   ],
+   [
+    "CROP_ETHIOPIAN_MUSTARD",
+    "Ethiopian mustard"
+   ],
+   [
+    "sunflower",
+    "Sunflower"
+   ],
+   [
+    "CROP_SAFFLOWER",
+    "Safflower"
+   ],
+   [
+    "soybean",
+    "Soybean"
+   ],
+   [
+    "sesame",
+    "Sesame"
+   ],
+   [
+    "CROP_GROUNDNUT",
+    "Groundnut"
+   ],
+   [
+    "CROP_WINE_GRAPE",
+    "Wine grape"
+   ],
+   [
+    "CROP_PEACH",
+    "Peach"
+   ],
+   [
+    "banana",
+    "Banana"
+   ],
+   [
+    "mango",
+    "Mango"
+   ],
+   [
+    "pineapple",
+    "Pineapple"
+   ],
+   [
+    "avocado",
+    "Avocado"
+   ],
+   [
+    "CROP_ZIZIPHUS",
+    "Ziziphus"
+   ],
+   [
+    "CROP_FIG",
+    "Fig"
+   ],
+   [
+    "papaya",
+    "Papaya"
+   ],
+   [
+    "CROP_DATE_PALM",
+    "Date palm"
+   ],
+   [
+    "garlic",
+    "Garlic"
+   ],
+   [
+    "shallot",
+    "Shallot"
+   ],
+   [
+    "carrot",
+    "Carrot"
+   ],
+   [
+    "CROP_LETTUCE",
+    "Lettuce"
+   ],
+   [
+    "CROP_SNAP_BEAN",
+    "Snap bean"
+   ],
+   [
+    "CROP_CAULIFLOWER",
+    "Cauliflower"
+   ],
+   [
+    "CROP_SNOW_PEA",
+    "Snow pea"
+   ],
+   [
+    "pepper",
+    "Pepper"
+   ],
+   [
+    "tomato",
+    "Tomato"
+   ],
+   [
+    "onion",
+    "Onion"
+   ],
+   [
+    "cabbage",
+    "Cabbage"
+   ],
+   [
+    "CROP_WATERMELON",
+    "Watermelon"
+   ],
+   [
+    "CROP_MUSKMELON",
+    "Muskmelon"
+   ],
+   [
+    "CROP_GREEN_COURGETTE",
+    "Green courgette"
+   ],
+   [
+    "CROP_YELLOW_COURGETTE",
+    "Yellow courgette"
+   ],
+   [
+    "CROP_BROCCOLI",
+    "Broccoli"
+   ],
+   [
+    "CROP_SNAP_PEA",
+    "Snap pea"
+   ],
+   [
+    "CROP_SWEET_CORN",
+    "Sweet corn"
+   ],
+   [
+    "CROP_FINE_BUSH_BEAN",
+    "Fine bush bean"
+   ],
+   [
+    "CROP_OKRA",
+    "Okra"
+   ],
+   [
+    "CROP_ANCHOTE",
+    "Anchote"
+   ],
+   [
+    "CROP_AMARANTH",
+    "Amaranth"
+   ],
+   [
+    "CROP_PAK_CHOI",
+    "Pak choi"
+   ],
+   [
+    "CROP_EGGPLANT",
+    "Eggplant"
+   ],
+   [
+    "CROP_CUCUMBER",
+    "Cucumber"
+   ],
+   [
+    "CROP_SUMMER_SQUASH",
+    "Summer squash"
+   ],
+   [
+    "potato",
+    "Potato"
+   ],
+   [
+    "sweet_potato",
+    "Sweet Potato"
+   ],
+   [
+    "CROP_RED_BEET",
+    "Red beet"
+   ],
+   [
+    "taro",
+    "Taro"
+   ],
+   [
+    "cassava",
+    "Cassava"
+   ],
+   [
+    "enset",
+    "Enset"
+   ],
+   [
+    "yam",
+    "Yam"
+   ],
+   [
+    "coffee",
+    "Coffee"
+   ],
+   [
+    "CROP_COTTON",
+    "Cotton"
+   ],
+   [
+    "CROP_KENAF",
+    "Kenaf"
+   ],
+   [
+    "CROP_VERNONIA",
+    "Vernonia"
+   ],
+   [
+    "CROP_CASTOR",
+    "Castor"
+   ],
+   [
+    "CROP_CAMELINA",
+    "Camelina"
+   ],
+   [
+    "CROP_SUGARCANE",
+    "Sugarcane"
+   ],
+   [
+    "CROP_TOBACCO",
+    "Tobacco"
+   ],
+   [
+    "CROP_CACAO",
+    "Cacao"
+   ],
+   [
+    "CROP_SWEET_ANNIE",
+    "Sweet annie"
+   ],
+   [
+    "CROP_PYRETHRUM",
+    "Pyrethrum"
+   ],
+   [
+    "CROP_AFRICAN_MARIGOLD",
+    "African marigold"
+   ],
+   [
+    "CROP_CHAMOMILE",
+    "Chamomile"
+   ],
+   [
+    "CROP_STEVIA",
+    "Stevia"
+   ],
+   [
+    "CROP_HIBISCUS",
+    "Hibiscus"
+   ],
+   [
+    "CROP_CITRONELLA_GRASS",
+    "Citronella grass"
+   ],
+   [
+    "CROP_LEMONGRASS",
+    "Lemongrass"
+   ],
+   [
+    "CROP_PEPPERMINT",
+    "Peppermint"
+   ],
+   [
+    "CROP_SPEARMINT",
+    "Spearmint"
+   ],
+   [
+    "CROP_JAPANESE_MINT",
+    "Japanese mint"
+   ],
+   [
+    "CROP_SPANISH_MINT",
+    "Spanish mint"
+   ],
+   [
+    "CROP_GERANIUM",
+    "Geranium"
+   ],
+   [
+    "CROP_LEMON_VERBENA",
+    "Lemon verbena"
+   ],
+   [
+    "CROP_LAVENDER",
+    "Lavender"
+   ],
+   [
+    "CROP_MARJORAM_OREGANO",
+    "Marjoram / oregano"
+   ],
+   [
+    "CROP_SAGE",
+    "Sage"
+   ],
+   [
+    "CROP_ROSEMARY",
+    "Rosemary"
+   ],
+   [
+    "CROP_LEMON_SCENTED_EUCALYPTUS",
+    "Lemon-scented eucalyptus"
+   ],
+   [
+    "CROP_PALMAROSA",
+    "Palmarosa"
+   ],
+   [
+    "black_pepper",
+    "Black Pepper"
+   ],
+   [
+    "ginger",
+    "Ginger"
+   ],
+   [
+    "turmeric",
+    "Turmeric"
+   ],
+   [
+    "cardamom",
+    "Cardamom"
+   ],
+   [
+    "CROP_VANILLA",
+    "Vanilla"
+   ],
+   [
+    "CROP_CORIANDER",
+    "Coriander"
+   ],
+   [
+    "CROP_BLACK_CUMIN",
+    "Black cumin"
+   ],
+   [
+    "CROP_WHITE_CUMIN",
+    "White cumin"
+   ],
+   [
+    "fenugreek",
+    "Fenugreek"
+   ],
+   [
+    "CROP_BASIL",
+    "Basil"
+   ],
+   [
+    "korerima",
+    "Korerima"
+   ],
+   [
+    "CROP_ROSE",
+    "Rose"
+   ],
+   [
+    "CROP_OTHER",
+    "Other"
+   ],
+   [
+    "CROP_OAT",
+    "Oat"
+   ],
+   [
+    "CROP_PIGEON_PEA",
+    "Pigeon pea"
+   ],
+   [
+    "CROP_ALFALFA",
+    "Alfalfa"
+   ],
+   [
+    "CROP_BRACHIARIA",
+    "Brachiaria"
+   ],
+   [
+    "wheat",
+    "Wheat"
+   ],
+   [
+    "tea",
+    "Tea"
+   ],
+   [
+    "cumin",
+    "Cumin"
+   ],
+   [
+    "CROP_MILLET",
+    "Millet"
+   ],
+   [
+    "CROP_FOOD_OAT",
+    "Food oat"
+   ],
+   [
+    "CROP_SUMMARSQUASH",
+    "Summarsquash"
+   ],
+   [
+    "CROP_TREE_LUCERNE",
+    "Tree lucerne"
+   ],
+   [
+    "CROP_ELEPHANT_GRASS",
+    "Elephant grass"
+   ],
+   [
+    "CROP_RHODE",
+    "Rhode"
+   ],
+   [
+    "CROP_PANICUM",
+    "Panicum"
+   ],
+   [
+    "CROP_DOLICOS_LABLAB",
+    "Dolicos lablab"
+   ],
+   [
+    "CROP_PHALARIES",
+    "Phalaries"
+   ],
+   [
+    "CROP_TRIFOLIUM",
+    "Trifolium"
+   ],
+   [
+    "CROP_VETCH",
+    "Vetch"
+   ],
+   [
+    "CROP_COW_PEA_FORAGE",
+    "Cow pea"
+   ],
+   [
+    "CROP_ANDROPOGON",
+    "Andropogon"
+   ],
+   [
+    "CROP_SESBANIA",
+    "Sesbania"
+   ],
+   [
+    "CROP_PENNISETUM_POLYSTACHION",
+    "Pennisetum polystachion"
+   ],
+   [
+    "CROP_PANICUM_MAXIMUM",
+    "Panicum maximum"
+   ],
+   [
+    "CROP_LUPIN",
+    "Lupin"
+   ],
+   [
+    "CROP_PENNISETUM_SPHACELATUM",
+    "Pennisetum sphacelatum"
+   ],
+   [
+    "CROP_PERENNIAL_GRASS",
+    "Perennial grass"
+   ],
+   [
+    "CROP_DESHO_GRASS",
+    "Desho grass"
+   ],
+   [
+    "CROP_NAPIER_GRASS",
+    "Napier grass"
+   ],
+   [
+    "CROP_LOCAL_FORAGE_LEGUME",
+    "Local forage legume"
+   ],
+   [
+    "CROP_MULBERRY",
+    "Mulberry"
+   ],
+   [
+    "CROP_SORGHUM_FORAGE",
+    "Sorghum forage"
+   ],
+   [
+    "CROP_FORAGE_SOYABEAN",
+    "Forage Soyabean"
+   ]
+  ],
+  "DISABILITY_DOMAIN": [
+   [
+    "VISION",
+    "Vision"
+   ],
+   [
+    "HEARING",
+    "Hearing"
+   ],
+   [
+    "MOBILITY",
+    "Mobility"
+   ],
+   [
+    "COGNITION",
+    "Cognition"
+   ],
+   [
+    "SELF_CARE",
+    "Self care"
+   ],
+   [
+    "COMMUNICATION",
+    "Communication"
+   ]
+  ],
+  "DISABILITY_SEVERITY": [
+   [
+    "NO_DIFFICULTY",
+    "No difficulty"
+   ],
+   [
+    "SOME_DIFFICULTY",
+    "Some difficulty"
+   ],
+   [
+    "A_LOT_OF_DIFFICULTY",
+    "A lot of difficulty"
+   ],
+   [
+    "CANNOT_DO_AT_ALL",
+    "Cannot do at all"
+   ]
+  ],
+  "EDUCATION_LEVEL": [
+   [
+    "illiterate",
+    "Illiterate"
+   ],
+   [
+    "read_write",
+    "Can Read and Write"
+   ],
+   [
+    "NON_FORMAL",
+    "Non-formal education"
+   ],
+   [
+    "NEVER_ATTEND",
+    "Never attended"
+   ],
+   [
+    "basic",
+    "Basic(1-8)"
+   ],
+   [
+    "PRIMARY",
+    "Primary"
+   ],
+   [
+    "intermediary",
+    "Intermediary(9-12)"
+   ],
+   [
+    "SECONDARY",
+    "Secondary"
+   ],
+   [
+    "TERTIARY",
+    "Tertiary"
+   ],
+   [
+    "higher_education",
+    "Higher Education(University and College)"
+   ]
+  ],
+  "FARMER_CLUSTER_ROLE": [
+   [
+    "lead",
+    "Lead"
+   ],
+   [
+    "deputy",
+    "Deputy"
+   ],
+   [
+    "secretary",
+    "Secretary"
+   ],
+   [
+    "accountant",
+    "Accountant"
+   ],
+   [
+    "member",
+    "Member"
+   ]
+  ],
+  "FARMING_TYPE": [
+   [
+    "crop_farming",
+    "Crop Farming"
+   ],
+   [
+    "livestock_farming",
+    "Livestock Farming"
+   ],
+   [
+    "mixed_farming",
+    "Mixed Farming"
+   ],
+   [
+    "AQUACULTURE",
+    "Aquaculture"
+   ],
+   [
+    "AGROFORESTRY",
+    "Agroforestry"
+   ]
+  ],
+  "GENDER": [
+   [
+    "Female",
+    "Female"
+   ],
+   [
+    "Male",
+    "Male"
+   ],
+   [
+    "OTHER",
+    "Other"
+   ],
+   [
+    "UNKNOWN",
+    "Unknown"
+   ]
+  ],
+  "IDENTITY_DOCUMENT_TYPE": [
+   [
+    "FAYDA",
+    "Fayda ID"
+   ],
+   [
+    "KEBELE_WOREDA_ID",
+    "Kebele/Woreda resident ID"
+   ],
+   [
+    "PASSPORT",
+    "Ethiopian passport"
+   ],
+   [
+    "DRIVING_LICENCE",
+    "Driving licence"
+   ],
+   [
+    "KEBELE_CONFIRMATION_LETTER",
+    "Kebele confirmation letter with photo"
+   ],
+   [
+    "OTHER_GOVERNMENT_ID",
+    "Other government photo ID"
+   ]
+  ],
+  "LAND_OWNERSHIP_TYPE": [
+   [
+    "owner",
+    "Owner"
+   ],
+   [
+    "tenant",
+    "Tenant"
+   ],
+   [
+    "crop_share",
+    "Crop Sharing"
+   ],
+   [
+    "family_gift",
+    "Family Gift"
+   ],
+   [
+    "hybrid",
+    "Hybrid"
+   ]
+  ],
+  "LAND_SIZE_UNIT": [
+   [
+    "HECTARE",
+    "Hectare"
+   ],
+   [
+    "ACRE",
+    "Acre"
+   ],
+   [
+    "SQUARE_METER",
+    "Square meter"
+   ],
+   [
+    "SQUARE_KM",
+    "Square kilometre"
+   ],
+   [
+    "SQUARE_FOOT",
+    "Square foot"
+   ],
+   [
+    "SQUARE_YARD",
+    "Square yard"
+   ]
+  ],
+  "LANGUAGE": [
+   [
+    "Amharic",
+    "Amharic"
+   ],
+   [
+    "Afaan Oromoo",
+    "Afaan Oromoo"
+   ],
+   [
+    "Tigrinya",
+    "Tigrinya"
+   ],
+   [
+    "Sidamo",
+    "Sidamo"
+   ],
+   [
+    "Afar",
+    "Afar"
+   ],
+   [
+    "Somali",
+    "Somali"
+   ],
+   [
+    "Gurage",
+    "Gurage"
+   ],
+   [
+    "Wolaytta",
+    "Wolaytta"
+   ],
+   [
+    "Hadiyya",
+    "Hadiyya"
+   ],
+   [
+    "Gedeo",
+    "Gedeo"
+   ],
+   [
+    "Gamo",
+    "Gamo"
+   ],
+   [
+    "Silte",
+    "Silte"
+   ],
+   [
+    "Kafa",
+    "Kafa"
+   ],
+   [
+    "Other",
+    "Other Languages"
+   ]
+  ],
+  "MARITAL_STATUS": [
+   [
+    "single",
+    "Single"
+   ],
+   [
+    "married",
+    "Married"
+   ],
+   [
+    "widowed",
+    "Widowed"
+   ],
+   [
+    "divorced",
+    "Divorced"
+   ],
+   [
+    "SEPARATED",
+    "Separated"
+   ],
+   [
+    "UNKNOWN",
+    "Unknown"
+   ]
+  ],
+  "SOURCE_OF_INCOME": [
+   [
+    "crop",
+    "Crop Production"
+   ],
+   [
+    "livestock",
+    "Livestock Production"
+   ],
+   [
+    "gov_ngo",
+    "Government/ NGO support"
+   ],
+   [
+    "other",
+    "Others"
+   ],
+   [
+    "shop",
+    "own small shop"
+   ]
+  ]
+ }
+}

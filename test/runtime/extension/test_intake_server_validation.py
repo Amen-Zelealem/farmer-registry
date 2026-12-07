@@ -90,7 +90,7 @@ class TestFarmerNameValidation(unittest.TestCase):
     def test_absent_key_is_not_a_blank_value(self):
         """A partial update of, say, marital_status carries no name keys at all
         and must not be read as an attempt to clear the name."""
-        record = {"import_source": "INTAKE_FORM", "marital_status": "MARRIED"}
+        record = {"import_source": "INTAKE_FORM", "marital_status": "married"}
         self.validate(record)  # must not raise
 
     def test_overlong_name_rejected(self):

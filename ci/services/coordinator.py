@@ -47,6 +47,9 @@ class SkipService(Exception):
     pass
 
 
+DOCKER_STEPS = ("build", "run", "push", "pull", "exec", "network")
+
+
 def command(args, cwd=None, input=None):
     # No shell expansion; Git/Helm output may contain credentials or private values.
     try:
@@ -58,15 +61,43 @@ def command(args, cwd=None, input=None):
     if result.returncode:
         if re.search(r"AccessDenied|Unauthorized|forbidden|authentication failed|permission denied", result.stderr, re.I):
             raise ServiceError("tool-authentication-or-authorization-failed")
-        if "RepositoryNotFoundException" in result.stderr:
+        # docker push answers a missing ECR repository with "name unknown" rather than the AWS exception name.
+        if "RepositoryNotFoundException" in result.stderr or re.search(r"name unknown|repository with name \S+ does not exist", result.stderr, re.I):
             raise ServiceError("image-repository-missing")
+        if "LifecyclePolicyNotFoundException" in result.stderr:
+            raise ServiceError("lifecycle-policy-missing")
         if Path(args[0]).stem == "helm":
             from deployment import upgrade_diagnostic
             raise ServiceError("command-failed-helm", {
                 "diagnostics": upgrade_diagnostic(result.stdout + "\n" + result.stderr),
             })
+        if Path(args[0]).name == "docker" and len(args) > 1 and args[1] in DOCKER_STEPS:
+            # A fixed word from our own arguments, so a failed image build, test run or push can be told apart; the
+            # tool's own first error line goes into the diagnostics, masked, as for Helm.
+            raise ServiceError("command-failed-docker-" + args[1], {
+                "diagnostics": docker_diagnostic(result.stderr + "\n" + result.stdout),
+            })
         raise ServiceError("command-failed-" + Path(args[0]).name)
     return result.stdout
+
+
+DOCKER_ERROR = re.compile(r"error|denied|invalid|failed|unknown|not found|cannot|refused", re.I)
+
+
+def docker_diagnostic(log):
+    """What a failed docker step said: a class for the known cases, then its first error line, masked (deployment.masked)
+    and cut to 600 characters. Other output lines are never echoed."""
+    from deployment import _ERROR_LINE_LIMIT, masked
+
+    said = []
+    if re.search(r"tag invalid|already exists .* cannot be overwritten|repository is immutable", log, re.I):
+        said.append("The tag is already taken in an immutable ECR repository: this build pushed it, or another image "
+                    "was pushed under the same tag first.")
+    line = next((line.strip() for line in log.splitlines() if DOCKER_ERROR.search(line)), None)
+    if line:
+        line = masked(line)
+        said.append("Docker said: " + (line if len(line) <= _ERROR_LINE_LIMIT else line[:_ERROR_LINE_LIMIT] + "…"))
+    return said or ["Docker failed without an error line."]
 
 
 def relative_file(root, path):
@@ -87,7 +118,7 @@ def image_specs(component):
 def configuration(path=MANIFEST, environment="dev"):
     if environment not in ("dev", "staging"):
         raise ValueError("Unknown environment")
-    items = yaml.safe_load(path.read_text(encoding="utf-8"))["cossAddons"]["components"]
+    items = yaml.safe_load(path.read_text(encoding="utf-8"))["oanAddons"]["components"]
     seen = set()
     for item in items:
         for field in ("name", "release", "namespace"):
@@ -111,12 +142,12 @@ def configuration(path=MANIFEST, environment="dev"):
             "name": "farmer-registry-dashboard-api", "release": "farmer-registry",
             "repository": "https://github.com/Centre-for-Open-Societal-Systems/farmer-registry-dashboard-api.git",
             "chart": "helm/openg2p-farmer-registry", "imageValues": "dashboardApi.image",
-            "imageRepository": "openg2p/farmer-registry/dashboard-api",
+            "imageRepository": "eoan/farmer-registry/dashboard-api",
         }.items()):
             raise ValueError("Dashboard API must retain its Farmer chart ownership")
         if item["release"] in ("commons", "commons-services", "farmer-connector") or (item["release"] == "farmer-registry" and not embedded):
             raise ValueError("Optional service must not adopt an existing shared/Registry/old connector release")
-        if item.get("imageRepository") and not re.fullmatch(r"openg2p/[a-z0-9/-]+", item["imageRepository"]):
+        if item.get("imageRepository") and not re.fullmatch(r"eoan/[a-z0-9/-]+", item["imageRepository"]):
             raise ValueError("Invalid image repository")
     if environment == "staging":
         items = copy.deepcopy(items)
@@ -127,8 +158,8 @@ def configuration(path=MANIFEST, environment="dev"):
 
 def configuration_hash():
     # Delivery metadata owns the catalogue independently of chart source.
-    # Hash semantics remain the exact existing cossAddons JSON contract.
-    addons = yaml.safe_load(MANIFEST.read_text(encoding="utf-8"))["cossAddons"]
+    # Hash semantics remain the exact existing oanAddons JSON contract.
+    addons = yaml.safe_load(MANIFEST.read_text(encoding="utf-8"))["oanAddons"]
     return hashlib.sha256(json.dumps(addons, sort_keys=True).encode()).hexdigest()
 
 
@@ -140,6 +171,8 @@ def branch(environment, component):
 
 def checkout(component, environment, destination, run=command, commit=None):
     repo = component["repository"]
+    # A component may pin an exact upstream commit (sourceCommit) instead of following a branch.
+    commit = commit or component.get("sourceCommit")
     if commit is None:
         wanted = branch(environment, component)
         # ls-remote --exit-code returns 2 ONLY for no matching reference.
@@ -254,6 +287,14 @@ def selected_chart(component, environment, source):
             yield chart, provenance_hash(provenance), provenance
 
 
+def built_chart_archive(name):
+    """The archive next to OAN_BUILT_CHART_PIN (built-chart/ of ci/deploy/package_chart.py), by its exact name."""
+    archive = Path(os.environ.get("OAN_BUILT_CHART_PIN", "")).with_name(name)
+    if not os.environ.get("OAN_BUILT_CHART_PIN") or not archive.is_file():
+        raise ValueError("Built chart archive missing")
+    return archive
+
+
 def prepare_dashboard_chart(state, values, before, installed_chart):
     """Render the installed OAN chart with its existing bounded compatibility fixes."""
     from oan_chart import profile, verify
@@ -264,8 +305,12 @@ def prepare_dashboard_chart(state, values, before, installed_chart):
         raise ServiceError("dashboard-api-installed-chart-mismatch")
     archive = state / (pin["name"] + "-" + pin["version"] + ".tgz")
     try:
-        with urllib.request.urlopen(pin["repository"] + archive.name, timeout=30) as response:
-            content = response.read(20 * 1024 * 1024 + 1)
+        if "repository" in pin:
+            with urllib.request.urlopen(pin["repository"] + archive.name, timeout=30) as response:
+                content = response.read(20 * 1024 * 1024 + 1)
+        else:
+            # A develop build's own chart (OAN_BUILT_CHART_PIN) is not published yet: read the archive it packaged.
+            content = built_chart_archive(archive.name).read_bytes()
         if len(content) > 20 * 1024 * 1024:
             raise ValueError("Chart archive too large")
         archive.write_bytes(content)
@@ -305,7 +350,8 @@ def prepare_dashboard_chart(state, values, before, installed_chart):
 
 def dashboard_hook_rehearsal(component, environment, record, chart, registry, run):
     tools = os.environ.get("COORDINATOR_IMAGE", "")
-    if not re.fullmatch(r"coss-ci/services:[a-f0-9]{12}", tools):
+    if not re.fullmatch(r"oan-ci/services:[a-f0-9]{12}", tools) and not (
+            tools.startswith("oan-ci/services:") and BUILD_TAG.fullmatch(tools.split(":", 1)[1])):
         raise ServiceError("dashboard-hook-rehearsal-tools-required")
     values_file = ROOT / "helm/environments" / environment / "services" / (component["name"] + ".yaml")
     overrides = yaml.safe_load(values_file.read_text(encoding="utf-8")) or {}
@@ -328,8 +374,54 @@ def dashboard_hook_rehearsal(component, environment, record, chart, registry, ru
     return result
 
 
+IMAGE_PATH = "eoan/farmer-registry/"
+LEGACY_IMAGE_PATH = "openg2p/farmer-registry/"
+# The build version of the Farmer develop build that runs this coordinator (ci/deploy/image_names.py tag): every
+# service image of that build is tagged with it, as the registry images are (oan-helm docs/release/naming-standard.md).
+BUILD_TAG = re.compile(r"\d+\.\d+\.\d+-[a-z0-9]+(?:-[a-z0-9]+)*\.[1-9]\d*")
+
+
 def image_repository(component, suffix):
-    return component.get("imageRepository", "openg2p/farmer-registry/" + component["name"] + suffix)
+    """eoan/farmer-registry/<image>: the service images carry no platform suffix (they are not built on it)."""
+    return component.get("imageRepository", IMAGE_PATH + component["name"] + suffix)
+
+
+def legacy_image_repository(component, suffix):
+    """The repository before the eoan names, which records of earlier builds still name."""
+    return image_repository(component, suffix).replace(IMAGE_PATH, LEGACY_IMAGE_PATH, 1)
+
+
+def build_tag(commit, overlays=None):
+    """IMAGE_TAG of this build when the pipeline sets one, else the older <commit12>[-<overlay hash12>] tag.
+
+    ECR repositories under eoan/ have immutable tags: a commit tag would be pushed again by the next build of the same
+    service commit and refused, while a build version is new on every build.
+    """
+    tag = os.environ.get("IMAGE_TAG", "")
+    if BUILD_TAG.fullmatch(tag):
+        return tag
+    tag = commit[:12]
+    if overlays:
+        tag += "-" + hashlib.sha256(json.dumps(overlays, sort_keys=True).encode()).hexdigest()[:12]
+    return tag
+
+
+def ensure_image_repository(name, template, run):
+    """Create a missing ECR repository with the naming standard's settings (ci/build/ecr_repository.py: immutable tags,
+    scan on push, AES256, the owner and naming tags) and the lifecycle policy of `template`, the image's repository
+    before the eoan names. Nothing else is read from `template`: an old MUTABLE repository makes no MUTABLE eoan one."""
+    sys.path.insert(0, str(ROOT / "ci/build"))
+    import ecr_repository
+
+    def call(args):
+        try:
+            return run(["aws", "ecr"] + args[:1] + ["--region", ecr_repository.REGION] + args[1:])
+        except ServiceError as error:
+            if str(error) in ("image-repository-missing", "lifecycle-policy-missing"):
+                raise ecr_repository.Missing() from None
+            raise
+
+    return ecr_repository.ensure(name, template, call)
 
 
 def build_image(component, role, spec, commit, source, registry, run, tag=None):
@@ -344,21 +436,31 @@ def build_image(component, role, spec, commit, source, registry, run, tag=None):
     rehearsal_result = None
     if spec.get("overlay"):
         overlay = relative_file(ROOT, spec["overlay"])
+        # An overlay that copies from the repository root names that root as its context.
+        context = ROOT if spec.get("overlayContext") == "repository" else overlay
         run(["docker", "build", "--build-arg", "UPSTREAM_IMAGE=" + upstream_image,
              "--label", "org.opencontainers.image.source=" + component["repository"],
              "--label", "org.opencontainers.image.revision=" + commit,
              "--label", "org.openg2p.overlay.sha256=" + chart_hash(overlay),
-             "-t", image, str(overlay)])
+             "-f", str(overlay / "Dockerfile"), "-t", image, str(context)])
         runtime_test = ROOT / "test/runtime/test_connector_media.py"
         rehearsal = ROOT / "scripts/operations/connector/rehearse.py"
-        if runtime_test.is_file():
+        if role == "api" and runtime_test.is_file():
             run(["docker", "run", "--rm", "--network", "none", "--entrypoint", "python",
                  "-v", str(runtime_test) + ":/tests/test_media.py:ro", image, "/tests/test_media.py"])
-        if rehearsal.is_file():
+        # The schema rehearsal runs the connector's Python code; the UI role is a static web image without it.
+        if role == "api" and rehearsal.is_file():
             rehearsal_result = json.loads(run([sys.executable, str(rehearsal), image]).strip().splitlines()[-1])
             if not all(rehearsal_result.get(name) is True for name in ("schemaRerun", "failedDdlRolledBack", "failureRecovery", "duplicateSentOnce", "failedBoundaryRetried", "rollbackReconciled", "pollTimestampPersisted", "isolatedDatabases")):
                 raise ServiceError("connector-schema-rehearsal-failed")
-    pushed = run(["docker", "push", image])
+    try:
+        pushed = run(["docker", "push", image])
+    except ServiceError as error:
+        if str(error) != "image-repository-missing" or not suffix:
+            raise
+        # A role image (-api, -ui) whose repository was never made: create it like the component's own one, push again.
+        ensure_image_repository(image_repository(component, suffix), legacy_image_repository(component, ""), run)
+        pushed = run(["docker", "push", image])
     matches = re.findall(r"digest: (sha256:[0-9a-f]{64})\b", pushed)
     if len(set(matches)) != 1:
         raise ServiceError("missing-pushed-digest")
@@ -398,9 +500,7 @@ def _build_resolved(component, environment, source, registry, commit, run):
                 run(["bash", str(ROOT / "ci/dashboard/verify-source.sh"), str(source)])
             overlays = {role: chart_hash(relative_file(ROOT, spec["overlay"]))
                         for role, spec in image_specs(component).items() if spec.get("overlay")}
-            tag = commit[:12]
-            if overlays:
-                tag += "-" + hashlib.sha256(json.dumps(overlays, sort_keys=True).encode()).hexdigest()[:12]
+            tag = build_tag(commit, overlays)
             for role, spec in image_specs(component).items():
                 built[role] = build_image(component, role, spec, commit, source, registry, run, tag)
             if environment == "dev" and component.get("chartSource") == "registry":
@@ -433,6 +533,25 @@ def pod(doc):
     if doc.get("kind") == "CronJob":
         spec = spec.get("jobTemplate", {}).get("spec", {})
     return spec.get("template", {}).get("spec", {})
+
+
+# Release values renamed from coss* to oan* (#234). The chart overlays and this module read the oan* names
+# only (chart_signing.py: .Values.oanSigning, .Values.oanQueue; release_handoff.py: oanRoutingTarget and
+# oanCutover), so a release installed before the rename rendered nothing for them, or failed to render
+# (.Values.oanSigning.enabled on a nil map). The upgrade saves the values under the new names.
+RENAMED_VALUES = {"cossSigning": "oanSigning", "cossQueue": "oanQueue", "cossRoutingTarget": "oanRoutingTarget",
+                  "cossCutover": "oanCutover"}
+
+
+def current_value_names(values):
+    """The release's saved values with the pre-rename keys under their oan* names; a key already saved
+    under the new name wins, and the old one is dropped either way."""
+    values = dict(values or {})
+    for old, new in RENAMED_VALUES.items():
+        if old in values:
+            value = values.pop(old)
+            values.setdefault(new, value)
+    return values
 
 
 def guard(before, after, namespace, image, release=None):
@@ -513,9 +632,9 @@ def signing_preparation_before(before, after, environment="dev"):
     if environment == "staging":
         # The reviewed staging values name the isolated database, queue and signing key.
         reviewed = yaml.safe_load((ROOT / "helm/environments/staging/services/registry-connector.yaml").read_text(encoding="utf-8"))
-        expected["CONNECTOR_SIGNING_KEY_ID"] = {"value": reviewed["cossSigning"]["keyId"]}
-        expected["CONNECTOR_SIGNING_PRIVATE_KEY_PEM"] = {"valueFrom": {"secretKeyRef": {"name": reviewed["cossSigning"]["secret"], "key": "private-key.pem"}}}
-        expected["CONNECTOR_CELERY_QUEUE"] = {"value": reviewed["cossQueue"]}
+        expected["CONNECTOR_SIGNING_KEY_ID"] = {"value": reviewed["oanSigning"]["keyId"]}
+        expected["CONNECTOR_SIGNING_PRIVATE_KEY_PEM"] = {"valueFrom": {"secretKeyRef": {"name": reviewed["oanSigning"]["secret"], "key": "private-key.pem"}}}
+        expected["CONNECTOR_CELERY_QUEUE"] = {"value": reviewed["oanQueue"]}
         for document in after:
             if document["kind"] != "Deployment" or document["metadata"]["name"].endswith("-ui"):
                 continue
@@ -537,6 +656,97 @@ def signing_preparation_before(before, after, environment="dev"):
                 raise ServiceError("connector-signing-config-not-verified")
             existing = {e["name"] for e in old.get("env", [])}
             old.setdefault("env", []).extend(e for e in new["env"] if e["name"] in expected and e["name"] not in existing)
+    return result
+
+
+ADMIN_AUTH_ENV = {"issuer": "CONNECTOR_ADMIN_AUTH_ISSUER", "jwksUrl": "CONNECTOR_ADMIN_AUTH_JWKS_URL",
+                  "clientId": "CONNECTOR_ADMIN_AUTH_CLIENT_ID", "role": "CONNECTOR_ADMIN_AUTH_ROLE",
+                  "uiClientId": "CONNECTOR_ADMIN_AUTH_UI_CLIENT_ID"}
+
+
+def admin_auth_preparation_before(before, after, admin_auth):
+    """Allow only the reviewed connector admin login env (adminAuth, rendered by chart_signing) as a change.
+
+    The connector image refuses every admin route (503) until it knows its issuer, so the reviewed adminAuth
+    must reach the release even while it only takes image-only rollouts. Every container that renders any
+    CONNECTOR_ADMIN_AUTH_* entry must render exactly the reviewed five; the returned copy of the old manifest
+    carries them in the new order, so guard() still refuses any other configuration change.
+    """
+    if not admin_auth:
+        return before
+    if not isinstance(admin_auth, dict) or any(not isinstance(admin_auth.get(k), str) or not admin_auth[k].strip()
+                                               for k in ADMIN_AUTH_ENV):
+        raise ServiceError("connector-admin-auth-not-reviewed")
+    expected = {name: {"name": name, "value": admin_auth[key]} for key, name in ADMIN_AUTH_ENV.items()}
+    result = copy.deepcopy(before)
+    newer = {(d["kind"], d["metadata"]["name"]): d for d in after}
+    rendered = False
+    for document in result:
+        current = newer.get((document["kind"], document["metadata"]["name"]))
+        if document["kind"] != "Deployment" or current is None:
+            continue
+        olds = {c["name"]: c for c in pod(document).get("containers", [])}
+        for new in pod(current).get("containers", []):
+            env = {e["name"]: e for e in new.get("env", [])}
+            if not set(env) & set(expected):
+                continue
+            if any(env.get(name) != value for name, value in expected.items()):
+                raise ServiceError("connector-admin-auth-config-not-verified")
+            old = olds.get(new["name"])
+            if old is None:
+                continue
+            rendered = True
+            previous = {e["name"]: e for e in old.get("env", [])}
+            aligned = [expected[e["name"]] if e["name"] in expected else previous[e["name"]]
+                       for e in new.get("env", []) if e["name"] in expected or e["name"] in previous]
+            aligned += [e for e in old.get("env", []) if e["name"] not in env]
+            old["env"] = aligned
+    if not rendered:
+        raise ServiceError("connector-admin-auth-not-rendered")
+    return result
+
+
+def dashboard_master_data_before(before, after, overrides):
+    """Allow only the reviewed Master Data URL (masterData.url in the dev overlay) as a dashboard UI change.
+
+    The dashboard reads map boundaries and location units from Master Data and fails the map and the
+    location filters without MASTER_DATA_URL, so the reviewed address must reach a release that otherwise
+    takes image-only rollouts. A container that renders MASTER_DATA_URL must render exactly the reviewed
+    value; the returned copy of the old manifest carries it in the new order, so guard() still refuses any
+    other configuration change.
+    """
+    url = (overrides or {}).get("masterData", {}).get("url")
+    if url is None:
+        return before
+    if not isinstance(url, str) or not url.strip():
+        raise ServiceError("dashboard-master-data-not-reviewed")
+    expected = {"name": "MASTER_DATA_URL", "value": url.strip().rstrip("/")}
+    result = copy.deepcopy(before)
+    newer = {(d["kind"], d["metadata"]["name"]): d for d in after}
+    rendered = False
+    for document in result:
+        current = newer.get((document["kind"], document["metadata"]["name"]))
+        if document["kind"] != "Deployment" or current is None:
+            continue
+        olds = {c["name"]: c for c in pod(document).get("containers", [])}
+        for new in pod(current).get("containers", []):
+            entries = [e for e in new.get("env", []) if e.get("name") == expected["name"]]
+            if not entries:
+                continue
+            if entries != [expected]:
+                raise ServiceError("dashboard-master-data-config-not-verified")
+            old = olds.get(new["name"])
+            if old is None:
+                continue
+            rendered = True
+            env = {e["name"]: e for e in new.get("env", [])}
+            previous = {e["name"]: e for e in old.get("env", [])}
+            aligned = [expected if e["name"] == expected["name"] else previous[e["name"]]
+                       for e in new.get("env", []) if e["name"] == expected["name"] or e["name"] in previous]
+            aligned += [e for e in old.get("env", []) if e["name"] not in env]
+            old["env"] = aligned
+    if not rendered:
+        raise ServiceError("dashboard-master-data-not-rendered")
     return result
 
 
@@ -610,12 +820,14 @@ def artifact(component, record, registry):
     if not SHA.fullmatch(record.get("commit", "")) or not DIGEST.fullmatch(record.get("digest", "")):
         raise ServiceError("invalid-promotion-artifact")
     suffix = "-" + next(iter(image_specs(component))) if component.get("images") else ""
-    if record.get("repository") != registry + "/" + image_repository(component, suffix):
+    if record.get("repository") not in (registry + "/" + image_repository(component, suffix),
+                                        registry + "/" + legacy_image_repository(component, suffix)):
         raise ServiceError("promotion-repository-mismatch")
     expected_tag = record["commit"][:12]
     if record.get("overlayHashes"):
         expected_tag += "-" + hashlib.sha256(json.dumps(record["overlayHashes"], sort_keys=True).encode()).hexdigest()[:12]
-    if record.get("tag") != expected_tag or not re.fullmatch(r"[0-9a-f]{64}", record.get("chartHash", "")):
+    if (record.get("tag") != expected_tag and not BUILD_TAG.fullmatch(record.get("tag", ""))) \
+            or not re.fullmatch(r"[0-9a-f]{64}", record.get("chartHash", "")):
         raise ServiceError("invalid-promotion-artifact")
     return record["repository"] + ":" + record["tag"] + "@" + record["digest"]
 
@@ -629,7 +841,9 @@ def image_artifacts(component, record, registry):
     images = {}
     for role in component["images"]:
         image = record["images"][role]
-        if image.get("repository") != registry + "/" + image_repository(component, "-" + role) or image.get("tag") != record["tag"] or not DIGEST.fullmatch(image.get("digest", "")):
+        if image.get("repository") not in (registry + "/" + image_repository(component, "-" + role),
+                                           registry + "/" + legacy_image_repository(component, "-" + role)) \
+                or image.get("tag") != record["tag"] or not DIGEST.fullmatch(image.get("digest", "")):
             raise ServiceError("invalid-component-image-digest")
         images[role] = image["repository"] + ":" + image["tag"] + "@" + image["digest"]
     if next(iter(images.values())) != primary:
@@ -701,15 +915,30 @@ def deploy(component, environment, record, source, registry, run=command):
             if status.get("name") != release or status.get("namespace") != namespace or status.get("info", {}).get("status") != "deployed":
                 raise ServiceError("existing-deployed-release-required")
             before = docs(run(["helm", "get", "manifest", release, *args]))
-            values = yaml.safe_load(run(["helm", "get", "values", release, *args, "-o", "yaml"])) or {}
+            values = current_value_names(yaml.safe_load(run(["helm", "get", "values", release, *args, "-o", "yaml"])))
         else:
             if component.get("allowInstall") is not True:
                 raise SkipService("no-existing-release")
             before, values = [], {}
-        if component.get("kind") == "connector" and values.get("cossCutover", {}).get("phase") == "active":
-            raise SkipService("active-connector-requires-accepted-image-rollout")
+        # A connector that is already serving (cutover phase active) takes image-only rollouts: guard()
+        # refuses any other change, the upgrade is atomic, and a failed smoke check rolls it back.
+        # Chart, values or hook changes still go through the accepted cutover (connector_cutover.py).
+        cutover = values.get("oanCutover") or {}
+        active = component.get("kind") == "connector" and cutover.get("phase") == "active"
+        if active and not status:
+            raise ServiceError("active-connector-release-missing")
         auth = dashboard_auth(overrides) if approved_dashboard else None
-        merge(values, overrides)
+        if not active:
+            # An active connector keeps its live values; the reviewed overrides describe the paused
+            # cutover preparation (no replicas, no route) and would switch the serving connector off.
+            merge(values, overrides)
+        else:
+            # Values the live release needs because the pinned chart renders them differently from the
+            # chart it was installed with (for example the Istio gateway). Reviewed in the environment file.
+            merge(values, settings.get("activeValues") or {})
+            # The reviewed admin login (admin_auth_preparation_before lets exactly this env through guard()).
+            if component.get("kind") == "connector" and overrides.get("adminAuth"):
+                values["adminAuth"] = copy.deepcopy(overrides["adminAuth"])
         for role, spec in image_specs(component).items():
             selected = record["images"][role] if component.get("images") else record
             for value_path in spec["imageValues"]:
@@ -741,12 +970,16 @@ def deploy(component, environment, record, source, registry, run=command):
                 render_options = ["--no-hooks", "--post-renderer", str(renderer)]
             after = docs(run(["helm", "template", release, str(chart), *args, "-f", str(path),
                               "--dry-run=server", *render_options, *(["--is-upgrade"] if status else [])]))
-            guard_before = signing_preparation_before(before, after, environment) if component.get("kind") == "connector" else before
+            guard_before = signing_preparation_before(before, after, environment) if component.get("kind") == "connector" and not active else before
+            if component.get("kind") == "connector":
+                guard_before = admin_auth_preparation_before(guard_before, after, overrides.get("adminAuth"))
+            if component.get("chartSource") == "registry":
+                guard_before = dashboard_master_data_before(guard_before, after, overrides)
             if embedded:
                 guard_dashboard_api(before, after, images["main"], namespace, auth=auth)
             else:
                 guard(guard_before, after, namespace, images.values(), release)
-            if component.get("kind") == "connector":
+            if component.get("kind") == "connector" and not active:
                 from connector_cutover import verify_backup
                 backup_dir = os.environ.get("CONNECTOR_BACKUP_DIRECTORY")
                 if not backup_dir or not (Path(backup_dir) / "backup.json").is_file():
@@ -760,7 +993,9 @@ def deploy(component, environment, record, source, registry, run=command):
             # unreviewed migrations/setup jobs during an optional image deployment.
             old_hooks = docs(run(["helm", "get", "hooks", release, *args])) if status and not embedded else []
             hooks = [d for d in after if d.get("metadata", {}).get("annotations", {}).get("helm.sh/hook")]
-            if hooks or old_hooks:
+            if active and hooks != old_hooks:
+                raise SkipService("active-connector-hook-change-requires-accepted-cutover")
+            if (hooks or old_hooks) and not active:
                 rehearsal(component, environment, record, overrides)
             if status:
                 current = json.loads(run(["helm", "status", release, *args, "-o", "json"]))
@@ -774,12 +1009,45 @@ def deploy(component, environment, record, source, registry, run=command):
         if final.get("info", {}).get("status") != "deployed":
             raise ServiceError("release-not-deployed")
         final_manifest = docs(run(["helm", "get", "manifest", release, *args]))
+        if active:
+            try:
+                smoke_check(final_manifest, namespace, args, run)
+            except ServiceError:
+                run(["helm", "rollback", release, str(status["version"]), *args, "--wait", "--timeout", "10m"])
+                raise ServiceError("active-connector-smoke-check-failed-rolled-back") from None
         if embedded:
             guard_dashboard_api(before, final_manifest, images["main"], namespace, auth=auth)
         else:
-            guard(signing_preparation_before(before, final_manifest, environment) if component.get("kind") == "connector" else before,
-                  final_manifest, namespace, images.values(), release)
+            final_before = signing_preparation_before(before, final_manifest, environment) if component.get("kind") == "connector" and not active else before
+            if component.get("kind") == "connector":
+                final_before = admin_auth_preparation_before(final_before, final_manifest, overrides.get("adminAuth"))
+            if component.get("chartSource") == "registry":
+                final_before = dashboard_master_data_before(final_before, final_manifest, overrides)
+            guard(final_before, final_manifest, namespace, images.values(), release)
         return final["version"]
+
+
+def smoke_check(manifest, namespace, args, run):
+    """Every Deployment's readiness endpoint answers 2xx from inside its own pod after the rollout."""
+    checked = 0
+    for d in manifest:
+        if d.get("kind") != "Deployment" or not d.get("spec", {}).get("replicas", 1):
+            continue
+        for container in pod(d).get("containers", []):
+            probe = (container.get("readinessProbe") or container.get("livenessProbe") or {}).get("httpGet")
+            if not probe:
+                continue
+            port = probe.get("port")
+            if not isinstance(port, int):
+                port = next((p["containerPort"] for p in container.get("ports", []) if p.get("name") == port), None)
+            if not isinstance(port, int):
+                continue
+            url = "http://127.0.0.1:%d%s" % (port, probe.get("path", "/"))
+            run(["kubectl", "exec", "-n", namespace, "deploy/" + d["metadata"]["name"], "-c", container["name"], "--",
+                 "sh", "-c", "wget -q -O /dev/null %s || curl -fsS -o /dev/null %s || python -c \"import urllib.request;urllib.request.urlopen('%s', timeout=10)\"" % (url, url, url)])
+            checked += 1
+    if not checked:
+        raise ServiceError("active-connector-has-no-checkable-endpoint")
 
 
 def merge(target, overlay):

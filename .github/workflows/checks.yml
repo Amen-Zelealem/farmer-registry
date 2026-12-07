@@ -3,6 +3,7 @@ on:
   push:
     branches: ["**", "!dependabot/**"]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -18,6 +19,12 @@ jobs:
         run: |
           python -m ruff check --select E9,F63,F7,F82 farmer-extension/src farmer-extension/tests
           bash ci/validation/validate.sh
+      - name: Release version tests
+        run: python -m unittest discover -s ci/release -v
+      - name: The staff UI's platform commit is the one of the Dockerfiles' platform version
+        run: |
+          python3 ci/build/check_rp_commit.py "$(python3 ci/deploy/image_names.py platform)" \
+            "$(python3 ci/deploy/image_names.py platform-commit)"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -35,5 +42,22 @@ jobs:
             if curl --fail --silent http://127.0.0.1:49216/pm/health >/dev/null; then break; fi
             sleep 1
           done
-          python -m pytest -q -p no:cacheprovider farmer-extension/tests/test_odk_signature_http.py test/unit/test_reporting_geography.py
+          python -m pytest -q -p no:cacheprovider farmer-extension/tests/test_odk_signature_http.py test/unit/test_reporting_geography.py test/unit/test_sample_approver_password.py
 
+
+  chart:
+    # Required check: the registry chart must build its dependencies, lint and render.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4.3.0
+        with:
+          version: v3.16.4
+      - name: Build chart dependencies
+        run: |
+          helm repo add openg2p https://openg2p.github.io/openg2p-helm
+          helm dependency build helm/openg2p-farmer-registry
+      - name: Lint
+        run: helm lint helm/openg2p-farmer-registry
+      - name: Render with default values
+        run: helm template oan-check helm/openg2p-farmer-registry --namespace oan-check > /dev/null

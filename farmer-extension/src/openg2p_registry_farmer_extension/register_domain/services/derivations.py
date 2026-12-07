@@ -22,7 +22,7 @@ from collections import OrderedDict
 
 from openg2p_registry_core.models import G2PRegisterChangeRequestPayload
 from openg2p_registry_core.models.enum import ChangeActionEnum
-from openg2p_registry_farmer_extension.openg2p_farmer.register_domain.services.domain_validation_utils import (
+from openg2p_registry_farmer_extension.register_domain.services.domain_validation_utils import (
     as_bool,
     is_blank,
     validation_error,
@@ -40,6 +40,7 @@ from ..derived import (
     land_rollup,
     local_name_problems,
     normalize_phone,
+    primary_phone_of,
     sync_email,
 )
 from ..name_rules import NAME_LABELS, name_problems
@@ -114,8 +115,19 @@ def _farmer_record(record: dict) -> None:
         validation_error("; ".join(problems))
 
 
+# PHONE_NUMBER_TYPE values that are the farmer's own phone, for a row saved
+# before it was asked (an "other" number is someone else's).
+OWN_PHONE_TYPES = ("primary", "secondary")
+
+
+def is_own_phone(phone) -> bool:
+    """The row's answer to whether it is the farmer's own phone, else its type's."""
+    own = getattr(phone, "is_own_phone", None)
+    return own if own is not None else str(phone.phone_type or "").lower() in OWN_PHONE_TYPES
+
+
 async def refresh_farmer(session, farmer_id: str | None) -> None:
-    """Land totals and phone list of one farmer, from its own approved rows.
+    """Land totals, plot count, phone list and primary phone of one farmer, from its own approved rows.
 
     The household head is the household's attribute and changes only through a
     change request on the household (household_intake.py), never from here."""
@@ -151,7 +163,24 @@ async def refresh_farmer(session, farmer_id: str | None) -> None:
              "is_primary": index == 0}
             for index, p in enumerate(phones)
         ]
-        farmer.has_personal_phone = True
+        farmer.has_personal_phone = any(is_own_phone(p) for p in phones)
+    farmer.primary_phone_number = primary_phone_of(_json(farmer.phone_numbers))
+    farmer.registration_date = registration_date_of(farmer)
+
+
+def registration_date_of(farmer):
+    """The day the farmer was registered: the date of its first approval.
+
+    refresh_farmer runs on every approval, so a farmer without the date gets the
+    day it is approved (last_approved_at, which is that approval), else the day
+    the record was created. A date already set is kept, so a later change never
+    moves it. Farmers approved before the date was kept are filled at migration
+    from their history (app.LIST_SUMMARY_BACKFILL).
+    """
+    if farmer.registration_date is not None:
+        return farmer.registration_date
+    stamp = farmer.last_approved_at or farmer.created_at
+    return stamp.date() if stamp is not None else None
 
 
 async def _phones_from_list(farmer, session) -> None:
@@ -174,9 +203,9 @@ async def _phones_from_list(farmer, session) -> None:
         session.add(G2PRegisterFarmerPhone(
             internal_record_id=str(uuid.uuid4()),
             link_internal_record_id=farmer.internal_record_id,
-            phone_type="PRIMARY" if entry.get("is_primary") or index == 0 else "SECONDARY",
+            phone_type="primary" if entry.get("is_primary") or index == 0 else "secondary",
             phone_number=national, phone_e164=e164, country_code=farmer.country_code or "ET",
-            is_primary=bool(entry.get("is_primary")) or index == 0,
+            is_primary=bool(entry.get("is_primary")) or index == 0, is_own_phone=True,
             record_status="ACTIVE", created_by=farmer.created_by, created_at=farmer.created_at,
             last_approved_by=farmer.last_approved_by, last_approved_at=farmer.last_approved_at,
         ))
@@ -364,11 +393,25 @@ class HouseholdMemberDerivations(_DatesOnly):
     ethiopic_dates = (("birth_date", "birth_date_ec"),)
 
     async def derive(self, records: list[dict]) -> None:
-        members = {f: NAME_LABELS[f] for f in ("first_name", "middle_name", "last_name")}
+        # Every name a member has: English, the farmer's language and Amharic.
         for record in records:
-            if problems := name_problems(record, members):
+            if problems := name_problems(record, NAME_LABELS) + birth_date_or_age_problems(record):
                 validation_error("; ".join(problems))
         await super().derive(records)
+
+
+def birth_date_or_age_problems(record: dict) -> list[str]:
+    """A member needs a birth date or, when it is not known, an estimated age
+    (the ODK form asks the age only then). A row that sends neither field, such
+    as a partial update, or a row being removed is not judged."""
+    if str(record.get("edit_action") or "").upper() in ("DELETE", "NO_CHANGE"):
+        return []
+    if "birth_date" not in record and "estimated_age" not in record:
+        return []
+    if str(record.get("birth_date") or "").strip() or str(record.get("estimated_age") if record.get("estimated_age") is not None else "").strip():
+        return []
+    name = " ".join(str(record.get(f) or "").strip() for f in ("first_name", "middle_name", "last_name")).strip()
+    return [f"Household member{' ' + name if name else ''}: enter the birth date or, if it is not known, the estimated age."]
 
 
 def _household_record(record: dict) -> None:

@@ -79,20 +79,20 @@ class TestRollupArithmetic(unittest.IsolatedAsyncioTestCase):
 
     async def test_owner_and_tenant_make_hybrid_and_sum_in_hectares(self):
         values = await self._values(
-            [_land("OWNER", 2.0), _land("TENANT", 1.0, unit="ACRE"), _land("CROP_SHARE", 0.5)]
+            [_land("owner", 2.0), _land("tenant", 1.0, unit="ACRE"), _land("CROP_SHARE", 0.5)]
         )
         got = values
         self.assertEqual(got["total_land_owned_area"], 2.0)
         self.assertEqual(got["total_land_rent_area"], 0.404686)
         self.assertEqual(got["total_land_crop_sharing_area"], 0.5)
         self.assertEqual(got["total_land_area"], 2.904686)
-        self.assertEqual(got["land_ownership"], "HYBRID")
+        self.assertEqual(got["land_ownership"], "hybrid")
 
     async def test_single_owner_is_owner(self):
-        values = await self._values([_land("OWNER", 54.0)])
+        values = await self._values([_land("owner", 54.0)])
         got = values
         self.assertEqual(got["total_land_area"], 54.0)
-        self.assertEqual(got["land_ownership"], "OWNER")
+        self.assertEqual(got["land_ownership"], "owner")
 
 
 if __name__ == "__main__":

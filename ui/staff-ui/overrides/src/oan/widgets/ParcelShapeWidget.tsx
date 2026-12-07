@@ -96,7 +96,7 @@ const bounds = (parcel: Parcel) => {
  * official size is its own column (land_size, unit). Read-only: the land
  * service writes the shape.
  *
- * Section metadata (a table column, zz-oan/64_parcel_shape_widget.sql):
+ * Section metadata (a table column, site-configuration/64_parcel_shape_widget.sql):
  *   widget: "parent-lookup", widget-variant: "oan-parcel-shape" (register.ts says why)
  *   widget-data-format: {tileUrl, attribution} (optional)
  */

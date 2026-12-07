@@ -1,0 +1,18 @@
+{
+  "land_internal_record_id": "7a1d9e4b-2c3f-4a5b-8e6d-9f0a1b2c3d4e",
+  "land_id": "OR/07/06/0002",
+  "origin": "intake",
+  "source": "ODK",
+  "status": "valid",
+  "in_register": true,
+  "matched_by": "upid",
+  "checked_at": "2026-12-02T09:00:06Z",
+  "applied_at": "2026-12-02T09:04:30Z",
+  "payload_hash": "sha256:544ea3d65e341f03085f343b69926334a0d0c8821fb696e64eadf3e9df778007",
+  "change_request_ids": [
+    "CR-LAND-000731",
+    "CR-FARMER-000732"
+  ],
+  "open_failure": null,
+  "updated_at": "2026-12-02T09:04:30Z"
+}

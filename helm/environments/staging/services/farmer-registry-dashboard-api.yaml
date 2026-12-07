@@ -1,0 +1,3 @@
+# Image-only update; installed database, auth, routes and Secret refs survive.
+_coordination:
+  namespace: farmer

@@ -1,3 +1,5 @@
+> Workload assets now live in performance-testing/. Run commands from the repository root unless specified. Stored results are historical.
+
 # Test Scenarios for staff-api
 
 ## 1. Objectives

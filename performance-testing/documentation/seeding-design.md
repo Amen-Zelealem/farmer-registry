@@ -1,10 +1,12 @@
+> Workload assets now live in performance-testing/. Run commands from the repository root unless specified. Stored results are historical.
+
 # Seeding Design
 
 Read-path latency (search, dedup, history) is **highly sensitive to table size**.
 The DB must be seeded to the target volume — and warmed — **before** the app-tier
 benchmark, not after. This document is the design rationale for the bulk
-generator at [`../seeding/`](../seeding/); for the install/run commands, see
-[`../seeding/README.md`](../seeding/README.md).
+generator at [`../seeding/`](../../seeding); for the install/run commands, see
+[`../seeding/README.md`](seeding/README.md).
 
 ## Target data volumes (Volume-Tier)
 

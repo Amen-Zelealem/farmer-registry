@@ -1,6 +1,6 @@
 # Farmer Registry — values overlay for the openg2p-registry chart.
 #
-# This chart owns only the analytics jobs (templates/); everything else comes from
+# This chart owns analytics jobs and the optional COSS dashboard API; core services come from
 # the openg2p-registry subchart (pinned in Chart.yaml, aliased `registry`) with the
 # overrides below. Install:
 #
@@ -16,9 +16,21 @@
 
 # ── Globals (propagate to the openg2p-registry subchart) ──────────────────────
 global:
+  # THE single source of truth for every public hostname. Declared here as well
+  # as in the openg2p-registry subchart because Helm globals flow parent -> child
+  # only: without this, the parent's own templates resolve it to "" and hosts
+  # render as 'fr.' with no domain at all.
+  baseDomain: '{{ .Release.Namespace }}.openg2p.org'
+
   registryVariant: 'farmer-registry'
   # Ingress host for this registry. Overrides the subchart's generic default.
-  registryHostname: '{{ .Release.Name }}.{{ .Release.Namespace }}.openg2p.org'
+  # Derived from baseDomain (defaulted by the openg2p-registry subchart) so that
+  # overriding the domain once moves every host, here and in the platform chart.
+  registryHostname: '{{ .Release.Name }}.{{ tpl .Values.global.baseDomain $ }}'
+
+  # This RC uses Commons Base 2.3.3's MinIO, before upstream moved to Garage.
+  minioHost: 'commons-minio:9000'
+  minioSecure: false
 
   # Database wiring, mirroring openg2p-registry's own defaults. Declared here
   # rather than inherited because a parent chart's templates cannot read a
@@ -32,69 +44,85 @@ global:
   registryDBUser: '{{ printf "%s_user" .Release.Name | replace "-" "_" }}'
   registryDBSecret: '{{ .Release.Name }}'
   registryDBUserPasswordKey: '{{ .Release.Name }}-db-user'
-  masterDataDB: 'master_data'
-  masterDataDBPort: 5432
-  masterDataDBUser: 'master_data_user'
-  # Must be 'master-data-db', NOT 'master-data': keycloak-init names its
-  # client-secret Secret after the clientId, and a 'master-data' Keycloak client
-  # exists. Both templates create-if-absent with resource-policy keep, so
-  # whichever ran first won and the other silently skipped — leaving a Secret
-  # holding only client_secret. Every consumer then failed to start with
-  # "couldn't find key master-data-db-user in Secret master-data".
-  # commons-services renamed it; this must match.
-  masterDataDBSecret: 'master-data-db'
-  masterDataDBUserPasswordKey: 'master-data-db-user'
+
+  # Master Data API wiring, mirroring openg2p-registry's own defaults for the
+  # same reason as the database wiring above: the bulk-sample and
+  # reporting-views Jobs in templates/ read the geography from Master Data's
+  # API (never its database), authenticated with a client-credentials token as
+  # this registry's own Keycloak client. IDENTICAL to the subchart's values —
+  # drifting them would authenticate the Jobs differently from the services.
+  keycloakBaseUrl: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}'
+  keycloakRealm: 'staff'
+  keycloakIssuerUrl: '{{ tpl .Values.global.keycloakBaseUrl $ }}/realms/{{ tpl .Values.global.keycloakRealm $ }}'
+  masterDataApiUrl: 'http://commons-services-master-data-api'
+  masterDataTokenUrl: '{{ tpl .Values.global.keycloakIssuerUrl $ }}/protocol/openid-connect/token'
+  authClientId: '{{ .Release.Name }}-staff-portal'
+  authClientSecret: '{{ .Release.Name }}-staff-portal'
+  authClientSecretKey: 'client_secret'
 
 # ── openg2p-registry subchart overrides ───────────────────────────────────────
 registry:
+  # The COSS intake overlay is built here from the pinned platform staff UI.
+  # Supply the COSS-published repository/tag for a deployment; the default
+  # follows upstream's image naming, like the other Farmer image placeholders.
+  staffUi:
+    image:
+      repository: openg2p/openg2p-farmer-registry-staff-ui
+      tag: 0.0.0-rc.0
   # Farmer-built images (each FROM the matching openg2p-registry base image).
   # CI rewrites these tags to the freshly built farmer version (lockstep); the
   # base image they extend is pinned by the openg2p-registry dependency version.
   staffApi:
     image:
-      repository: registry.gitlab.com/openg2p/registry/farmer-registry/staff-api
-      tag: 0.0.0-develop
+      repository: openg2p/openg2p-farmer-registry-staff-api
+      tag: 0.0.0-rc.0
   partnerApi:
     image:
-      repository: registry.gitlab.com/openg2p/registry/farmer-registry/partner-api
-      tag: 0.0.0-develop
+      repository: openg2p/openg2p-farmer-registry-partner-api
+      tag: 0.0.0-rc.0
   celeryWorker:
     image:
-      repository: registry.gitlab.com/openg2p/registry/farmer-registry/celery
-      tag: 0.0.0-develop
+      repository: openg2p/openg2p-farmer-registry-celery
+      tag: 0.0.0-rc.0
   celeryBeat:
     image:
-      repository: registry.gitlab.com/openg2p/registry/farmer-registry/celery
-      tag: 0.0.0-develop
+      repository: openg2p/openg2p-farmer-registry-celery
+      tag: 0.0.0-rc.0
   dbSeed:
     image:
-      repository: registry.gitlab.com/openg2p/registry/farmer-registry/db-seed
-      tag: 0.0.0-develop
-    # The subchart defaults these OFF (minimal reference registry). Farmer ships
-    # demo records/geo/images, so turn the db-seed loaders on. NB these are
-    # `dbSeed.*`, not `global.*` — the db-seed Job reads .Values.dbSeed.load*
-    # and there is no global fallback, so setting them under global is inert.
-    # Geo is seeded by the master-data chart now (geoSeed.countryPack there),
-    # not as a side effect of the registry seed. Leaving this on would load a
-    # second, unrelated hierarchy over the one MDS already holds.
-    loadGeoData: false
-    loadSampleData: true
-    loadImages: true
+      repository: openg2p/openg2p-farmer-registry-db-seed
+      tag: 0.0.0-rc.0
+    # Demo data is OFF by default — an install creates no sample farmers or
+    # photos unless asked. Both are opt-in from the Rancher form ("Load Sample
+    # Data", "Load Sample Images" under DB Seed). NB these are `dbSeed.*`, not
+    # `global.*` — the db-seed Job reads .Values.dbSeed.load* and there is no
+    # global fallback, so setting them under global is inert.
+    # Geography is not seeded here: the master-data chart loads it
+    # (geoSeed.countryPack there) and the registry reads it from Master Data's
+    # API — the register geo widgets get their levels at runtime.
+    loadSampleData: false    # a few dozen demo farmers from the country pack
+    loadImages: false        # their profile photos; needs loadSampleData
     loadTemplates: true
-    # Copy the country's code lists from Master Data, and match the geo dropdowns
-    # to the hierarchy it holds. Both are country-agnostic: they take whatever
-    # pack this environment loaded. They no-op when Master Data carries neither.
-    loadAttributes: true
-    # A Farmer Registry needs the agriculture lists (crops, livestock) on top of
-    # the core ones; a social registry has no use for them.
-    attributeDomains:
-      - agriculture
-    syncGeoWidgets: true
+    # Code lists are NOT copied into this registry: dropdowns and the attribute
+    # validator read them live from Master Data. The Farmer Registry needs the
+    # pack's agriculture domain (e.g. SOURCE_OF_INCOME) loaded into MDS, which is
+    # set on the master-data chart — geoSeed.domains: [agriculture] — not here.
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
 
   # Name of this registry's tile in IAM. The roles/permissions catalog itself is
   # registry-agnostic and comes from the subchart.
   iamRegister:
     applicationDescription: "Farmer Registry"
+    # Rancher may skip Helm hooks: run IAM registration as a regular resource
+    # (same as commons does for master-data / AWE / PM). Needs a platform chart
+    # with iamRegister.runAsHook; a parent `null` cannot clear the subchart's
+    # hook annotations (Helm warns "cannot overwrite table with non table").
+    runAsHook: false
 
   # Functional-ID pools, one per register. The subchart defaults to the REFERENCE
   # registry's registers (individual + household), so the farmer register must be
@@ -110,9 +138,7 @@ registry:
           household:
             idLength: 10
 
-  # staffUi and beneApi are consumed as-is from the openg2p-registry base images
-  # (subchart defaults already point at openg2p/openg2p-registry-*), so they are
-  # intentionally not overridden.
+  # beneApi is consumed as-is from the platform subchart.
 
   # ── Farmer e2e sanity suite (image built here; Set 2 field tests) ───────────
   # The subchart ships the reference (Individual) sanity values; override them
@@ -121,164 +147,33 @@ registry:
   sanity:
     enabled: true
     image:
-      repository: registry.gitlab.com/openg2p/registry/farmer-registry/sanity-tests
-      tag: 0.0.0-develop
+      repository: openg2p/openg2p-farmer-registry-sanity-tests
+      tag: 0.0.0-rc.0
     regType: Farmer
     regRecordType: 'spdci-extensions-dci:Farmer'
     # farmer functional_record_id of the injected sanity record (see
     # test/sanity/sanity/fixtures.py).
     searchText: SANITY-FARMER-0001
-    # Consented scope + scopes asserted absent — top-level keys of the farmer
-    # outgoing DCI template (openg2p_farmer_to_dci.json.j2).
-    dataScopes: "farmer_personal_details"
-    deniedScopes: "family_details,farm_details,machineries_details"
+    # Data scopes the sanity consent asks for, and scopes whose seeded values
+    # must not come back: names from the Farmer Registry's scope catalogue
+    # (farmer-extension .../meta_data/data-scopes/, GET /partner/data_scopes),
+    # prefixed with the consent data controller (farmer-registry.<name>).
+    # personal_details covers the seeded name and birth date; farmer_identifiers
+    # covers the seeded national ID.
+    dataScopes: "personal_details"
+    deniedScopes: "farmer_identifiers,contact"
     # The Farmer register + the UI coordinates the change-request test edits
     # (must match the farmer-extension seed metadata).
-    farmerRegisterId: a1a4d25a-1cd4-4356-abac-985a0b3c6bcd
+    registerId: a1a4d25a-1cd4-4356-abac-985a0b3c6bcd
     crTabId: "farmer_farmer_tab"
     crSectionId: "farmer_farmer_personal_identification_section_01"
 
 
-  # ── Verifiable credentials (agent-issued farmer credential) ────────────────
-  #
-  # MASTER SWITCH: agentPortalApi.enabled.
-  #   false (default) → nothing at all: no Agent Portal API, no UI, no route, no
-  #                     card ConfigMap, no credential_config registration. The
-  #                     farmer_vc_view is still created by the db-seed (it is a
-  #                     view over existing columns and costs nothing unread), but
-  #                     nothing reads it. A registry that does not issue
-  #                     credentials is completely unaffected.
-  #   true            → the Agent Portal is deployed. vcIssuance.enabled then
-  #                     controls whether the issuance routes are mounted inside
-  #                     it, so the portal can be run without issuance if ever
-  #                     needed.
-  #
-  # Before turning it on, the environment also needs (see the VC Issuance docs):
-  #   * Inji Certify installed (commons layer) and global.vcIssuer.did set to the
-  #     SAME DID — the chart refuses to install with it empty;
-  #   * the Keycloak `agent` realm (uncomment keycloak-init.realms.agent in the
-  #     registry subchart) and iam-agent-portal-api enabled in the IAM chart;
-  #   * an eSignet provider row for registrant authentication.
+  # Agent Portal / credential issuance is not shipped by rc.544.
   agentPortalApi:
-    # The farmer-built variant of the RP agent-portal-api base image: same
-    # service, plus the farmer-extension, with REGISTRY_EXTENSION_MODULE baked
-    # in. The RP image carries only the reference extension and would create
-    # the register tables in that shape, breaking db-seed — see
-    # docker/agent-portal-api/Dockerfile.
-    image:
-      repository: registry.gitlab.com/openg2p/registry/farmer-registry/agent-portal-api
-      tag: 0.0.0-develop
-    # ON by default: the Farmer Registry ships the agent portal as part of the
-    # product. Set to false to remove it entirely.
-    enabled: true
-    vcIssuance:
-      # OFF by default, and it cannot sensibly be otherwise: issuance needs
-      # global.vcIssuer.did, which is environment-specific (it must equal the DID
-      # configured at Inji Certify install) and has no meaningful default. The
-      # chart deliberately FAILS the install if this is on with an empty DID,
-      # rather than registering credential configs that sign with a blank issuer.
-      #
-      # To turn issuance on: set global.vcIssuer.did, then set this true.
-      enabled: true
-      # The register credentials are issued from. Farmer records live in the
-      # Farmer register — same id the sanity suite uses.
-      registerId: a1a4d25a-1cd4-4356-abac-985a0b3c6bcd
-    # Card designs shipped by this chart (templates/vc-card-templates-configmap.yaml).
-    svgConfigMap: '{{ .Release.Name }}-vc-card-templates'
-    pdf:
-      title: "Farmer Registry Credential"
-      issuerName: "Department of Agriculture"
-
-    # The farmer credential. Identity fields only — see the header of
-    # farmer-extension/.../meta_data/vc-views/farmer_vc_view.sql for why the rest
-    # of the farmer profile is deliberately not on the card.
-    vcDefinitions:
-      - config_id: OpenG2PFarmerCredential
-        credential_types: ["VerifiableCredential", "OpenG2PFarmerCredential"]
-        view: farmer_vc_view
-        claim_columns: ["functionalRecordId", "fullName", "dateOfBirth", "gender"]
-        svg_template: farmer-card.svg
-        display_name: "Farmer Credential"
-        # Registered with Certify by the subchart's credential-config-register
-        # Job. The issuer (DID + signing key) is added from global.vcIssuer —
-        # deliberately not repeated here, since it is environment-level.
-        certifyConfig:
-          credentialConfigKeyId: OpenG2PFarmerCredential
-          credentialFormat: ldp_vc
-          credentialTypes: ["VerifiableCredential", "OpenG2PFarmerCredential"]
-          contextURLs: ["https://www.w3.org/2018/credentials/v1"]
-          scope: openg2p_farmer_vc_ldp
-          # ── Compact claim-169 QR ──────────────────────────────────────
-          # What actually goes in the printed QR. Without this Certify produces
-          # no claim-169 payload, the renderer finds nothing at qr_claim_path
-          # and falls back to stuffing the whole signed VC into the QR -- about
-          # four times the data, and not a form Inji Verify recognises.
-          #
-          # The entry KEY ("claim169") names the payload. The inner keys must be
-          # claim-169 attribute names from MOSIP's pixelpass mapper and nothing
-          # else: "Full Name", "Date of Birth", "Gender", "Address",
-          # "Phone Number", "Binary Image" (the optional photo), and so on. There
-          # is no slot for a programme id, so functionalRecordId stays in the
-          # JSON-LD credential only.
-          #
-          # Certify exposes the signed result to the template as
-          # ${claim_169_values}, which is why vcTemplateJson below reads
-          # ${claim_169_values.get(0)} INSIDE credentialSubject -- the renderer
-          # resolves qr_claim_path relative to the subject.
-          qrSettings:
-            - claim169:
-                Version: '1.0'
-                Language: eng
-                Full Name: '${fullName}'
-                Date of Birth: '${dateOfBirth}'
-                Gender: '${gender}'
-          # COSE algorithm for the QR signature. Must be one of Certify's
-          # key-alias-mapper entries: RS256 | EdDSA | ES256K | ES256.
-          qrSignatureAlgo: ES256
-          displayOrder: ["functionalRecordId", "fullName", "dateOfBirth", "gender"]
-          metaDataDisplay:
-            - name: "OpenG2P Farmer Credential"
-              locale: en
-          credentialSubjectDefinition:
-            functionalRecordId: { display: [{ name: "Farmer ID", locale: en }] }
-            fullName: { display: [{ name: "Full Name", locale: en }] }
-            dateOfBirth: { display: [{ name: "Date of Birth", locale: en }] }
-            gender: { display: [{ name: "Gender", locale: en }] }
-          # Authored as readable JSON so a reviewer can see exactly what a farmer
-          # credential contains; the register Job base64-encodes it for Certify.
-          # ${_issuer} / ${_holderId} / ${validFrom} / ${validUntil} are filled by
-          # Certify; the rest are the pushed claims.
-          vcTemplateJson: |
-            {
-              "@context": [
-                "https://www.w3.org/2018/credentials/v1",
-                {
-                  "OpenG2PFarmerCredential": "https://openg2p.org/ns#OpenG2PFarmerCredential",
-                  "functionalRecordId": "https://schema.org/identifier",
-                  "fullName": "https://schema.org/name",
-                  "dateOfBirth": "https://schema.org/birthDate",
-                  "gender": "https://schema.org/gender"
-                },
-                "https://w3id.org/security/suites/ed25519-2020/v1"
-              ],
-              "issuer": "${_issuer}",
-              "type": ["VerifiableCredential", "OpenG2PFarmerCredential"],
-              "issuanceDate": "${validFrom}",
-              "expirationDate": "${validUntil}",
-              "credentialSubject": {
-                "id": "${_holderId}",
-                "functionalRecordId": "${functionalRecordId}",
-                "fullName": "${fullName}",
-                "dateOfBirth": "${dateOfBirth}",
-                "gender": "${gender}",
-                "claim169": { "qrCode": "${claim_169_values.get(0)}" }
-              }
-            }
-
-  # The agent's reference web portal — the only way an agent actually uses the
-  # portal, so it follows the API rather than being opt-in separately.
+    enabled: false
   agentPortalUi:
-    enabled: true
+    enabled: false
 
 
 # ── Analytics: sample data, reporting views, dashboards ──────────────────────
@@ -299,10 +194,13 @@ analytics:
   # copied into /seed by the db-seed image. They used to be read from the shared
   # openg2p-data clone at /openg2p-data, which is what let them drift out of step
   # with the enums they write.
-  waitImage: jbergknoff/postgresql-client:latest
 
   bulkSample:
-    enabled: true
+    # Bulk demo data — 100,000 invented farmers for load tests and to give the
+    # dashboards volume. OFF by default and never for production. Independent of
+    # reportingViews: the views and dashboards install either way, over whatever
+    # data the register holds. Opt-in from the Rancher form (Analytics group).
+    enabled: false
     # ~250k individuals over ~62.5k households, sized against the DEFAULT geo
     # pack (Kamuntu, 668 villages) so the deepest level averages ~90 households
     # and its percentages are reportable rather than suppressed as unreliable.
@@ -325,11 +223,9 @@ analytics:
   reportingViews:
     enabled: true
 
-    # Generate the mechanical views from the schema, after the hand-written
-    # ones. Off means this registry reports on exactly the entities somebody
-    # remembered to write SQL for — which is how livestock ended up with no
-    # view while the register held 132,824 of them.
-    generate: true
+    # rc.544 does not ship generate_reporting_views.py. Keep the maintained
+    # SQL views enabled; schema-generated views require a later supported image.
+    generate: false
 
     # How often the snapshots behind the dashboards are rebuilt.
     #
@@ -474,3 +370,102 @@ mapsContent:
   # Defaults to <release>-maps-content. Whatever this resolves to is what goes
   # into the Insights chart as insightMaps.build.content.configMap.
   nameOverride: ""
+
+# Retain staging's optional second staff UI and its existing Service name.
+# Saved environment values own its origin, IAM, volumes and cookie settings.
+publicStaffUi:
+  enabled: false
+  replicas: 1
+  env: {}
+  volumes: []
+  volumeMounts: []
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      memory: 768Mi
+
+# COSS optional dashboard API: retain the existing release-owned service.
+# Its image is independently built; registry CI preserves the deployed tag.
+dashboardApi:
+  # Generic auth interface; environment-specific trust remains in registry Helm.
+  auth:
+    enabled: true
+    issuer: '{{ tpl .Values.global.keycloakBaseUrl $ }}/realms/{{ .Values.global.keycloakRealm | default "staff" }}'
+    iamUrl: ""
+    audience: farmer-registry-dashboard-api
+    role: charts:read
+  enabled: false
+  image:
+    repository: ''
+    tag: ''
+  replicas: 1
+  workers: 2
+  dbPool:
+    minSize: 1
+    maxSize: 5
+  geoLevelTotals: {}
+  allowedOrigins: []
+  env: {}
+  virtualService:
+    enabled: false
+    host: ''
+    gateway: ''
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+# COSS add-ons: application Git repositories and separate-release coordination.
+# Jenkins reads this catalogue directly; these are not Helm repository URLs.
+# The dashboard API's resources remain in this chart. The dashboard and connector
+# are coordinated by registry CI; the dashboard chart is maintained here. Keeping
+# them out of dependencies prevents a Registry upgrade from starting ingestion
+# or deleting a service when its application code is absent.
+cossAddons:
+  components:
+    - name: registry-connector
+      repository: https://github.com/OpenG2P/registry-connector.git
+      sourceBranch: develop
+      dockerfile: api/Dockerfile
+      context: api
+      chart: api/deploy/charts/openg2p-connector
+      release: farmer-registry-connector
+      namespace: farmer
+      kind: connector
+      allowInstall: true
+      imageValues: api.image
+      images:
+        api:
+          dockerfile: api/Dockerfile
+          context: api
+          overlay: integrations/registry-connector
+          imageValues: [api.image, worker.image, beat.image, consumer.image]
+        ui:
+          dockerfile: ui/Dockerfile
+          context: ui
+          imageValues: [ui.image]
+    - name: farmer-registry-dashboard
+      imageRepository: openg2p/farmer-registry/dashboard-ui
+      repository: https://github.com/Centre-for-Open-Societal-Systems/oan_farmerregistry_dashboard.git
+      dockerfile: Dockerfile
+      chart: helm/farmer-registry-dashboard
+      chartSource: registry
+      # First installation is explicit; ownership and hook-rehearsal guards still apply.
+      allowInstall: true
+      dependsOn: farmer-registry-dashboard-api
+      release: farmer-registry-dashboard
+      namespace: farmer
+      imageValues: image
+    - name: farmer-registry-dashboard-api
+      repository: https://github.com/Centre-for-Open-Societal-Systems/farmer-registry-dashboard-api.git
+      dockerfile: Dockerfile
+      chart: helm/openg2p-farmer-registry
+      release: farmer-registry
+      namespace: farmer
+      kind: registry-dashboard-api
+      imageRepository: openg2p/farmer-registry/dashboard-api
+      imageValues: dashboardApi.image

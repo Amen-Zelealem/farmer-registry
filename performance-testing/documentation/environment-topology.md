@@ -1,3 +1,5 @@
+> Workload assets now live in performance-testing/. Run commands from the repository root unless specified. Stored results are historical.
+
 # Environment & Topology
 
 The benchmark targets the **OpenG2P 3-node production deployment** defined in

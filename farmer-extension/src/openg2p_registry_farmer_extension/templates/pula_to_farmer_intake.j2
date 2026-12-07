@@ -1,0 +1,3 @@
+{# The connector builds the sections and the Pula enricher makes them safe to save.
+   Do not accept an un-enriched payload: undefined input must fail transformation. #}
+{{ expanded.oan_intake_sections | tojson }}

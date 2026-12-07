@@ -1,0 +1,77 @@
+{
+  "lookup_id": "lk_01JDX52B1C3D4E5F6G7H8J9K0L",
+  "source": "PULA",
+  "elapsed_ms": 4180,
+  "farmer_fields": {
+    "latitude": "9.0013205",
+    "longitude": "38.7016508",
+    "is_orphan": true
+  },
+  "farmer_fields_from": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+  "results": [
+    {
+      "land_internal_record_id": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "land_id": "AM-ADJ-2231-0098",
+      "status": "found",
+      "matched_by": "adjudication-id",
+      "from_cache": false,
+      "land_fields": {
+        "shape_type": "MULTIPOLYGON",
+        "shape_coordinates_json": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [
+              [
+                [
+                  38.7,
+                  9.0
+                ],
+                [
+                  38.701,
+                  9.0
+                ],
+                [
+                  38.701,
+                  9.001
+                ],
+                [
+                  38.7,
+                  9.0
+                ]
+              ]
+            ],
+            [
+              [
+                [
+                  38.8,
+                  9.1
+                ],
+                [
+                  38.8001,
+                  9.1
+                ],
+                [
+                  38.8001,
+                  9.1001
+                ],
+                [
+                  38.8,
+                  9.1
+                ]
+              ]
+            ]
+          ]
+        },
+        "land_size": "1250",
+        "unit": "SQUARE_METER",
+        "current_land_use": "AGRICULTURAL",
+        "nrlais_status": "valid",
+        "nrlais_checked_at": "2026-12-02T08:21:47Z"
+      },
+      "warnings": [],
+      "reason_code": null,
+      "reason": null,
+      "payload_hash": "sha256:89c5655e552ccfdfe1c90c0cf15b67bb0e54a3dd934aeb137e4d359fff35601d"
+    }
+  ]
+}

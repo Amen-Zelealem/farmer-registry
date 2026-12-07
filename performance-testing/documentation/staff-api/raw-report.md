@@ -1,3 +1,5 @@
+> Workload assets now live in performance-testing/. Run commands from the repository root unless specified. Stored results are historical.
+
 # Raw Report
 
 Every measurement Locust actually recorded, verbatim -- no curation to a headline endpoint set, no SLO comparison, no PASS/FAIL. That interpretation lives in [`final-report.md`](final-report.md), built from this document.

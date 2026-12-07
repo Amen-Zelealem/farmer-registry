@@ -1,0 +1,10 @@
+{
+  "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/aac0608403a89aa625b96a6d3e4aa76e7e6d3f88/repository/",
+  "name": "openg2p-farmer-registry",
+  "version": "1.0.0-dev.21",
+  "sha256": "a3e6ca1260c8ac5f2c15809d46e816a615df69ddb6b18b305e61192508ec76c3",
+  "platformVersion": "1.2.2-rc.625",
+  "environment": "dev",
+  "namespace": "farmer",
+  "release": "farmer-registry"
+}

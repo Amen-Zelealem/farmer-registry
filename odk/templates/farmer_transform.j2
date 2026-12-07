@@ -1,0 +1,364 @@
+{# ============================================================================== #}
+{# OpenG2P Gen 2 Farmer Registry Jinja2 Transformation Template                  #}
+{# Transforms ODK Central submissions into OpenG2P Gen 2 Intake Form Schema     #}
+{# Used by Registry Celery Worker when ingesting via OpenG2P Connector Service   #}
+{# ============================================================================== #}
+
+{%- set raw_d = expanded if expanded is defined else (data if data is defined else (submission if submission is defined else {})) -%}
+{%- set d = raw_d.get('payload', raw_d) if (raw_d is mapping and 'payload' in raw_d and raw_d.get('payload') is mapping) else raw_d -%}
+
+{# --- Basic / Personal Info --- #}
+{%- set basic = d.get('basic_info', {}) or {} -%}
+{%- set personal = basic.get('personal_info', {}) or d.get('personal_info', {}) or d.get('farmer_information', {}) or {} -%}
+{%- set locale = basic.get('locale_info', {}) or d.get('locale_info', {}) or {} -%}
+{%- set hh_q = d.get('household_questions', {}) or {} -%}
+{%- set socio = d.get('socio_economic_data', {}) or {} -%}
+{%- set nat_id = d.get('national_id_section', {}) or d.get('identification', {}) or {} -%}
+{%- set member = d.get('membership', {}) or {} -%}
+{%- set farm_in = d.get('agricultural_input', {}) or {} -%}
+{%- set loc_obj = d.get('farmer_location', {}) or d.get('location', {}) or {} -%}
+{%- set meta = d.get('survey_metadata', {}) if d.get('survey_metadata') is mapping else {} -%}
+{%- set sys = d.get('__system', {}) if d.get('__system') is mapping else {} -%}
+
+{# --- Names --- #}
+{%- set first_name = personal.get('first_name_english', '') or personal.get('first_name', '') or '' -%}
+{%- set middle_name = personal.get('father_name_english', '') or personal.get('middle_name', '') or '' -%}
+{%- set last_name = personal.get('grandfather_name_english', '') or personal.get('last_name', '') or '' -%}
+
+{%- set first_name_amh = personal.get('first_name_amharic', '') or personal.get('first_name_amh', '') or '' -%}
+{%- set middle_name_amh = personal.get('father_name_amharic', '') or personal.get('middle_name_amh', '') or '' -%}
+{%- set last_name_amh = personal.get('grandfather_name_amharic', '') or personal.get('last_name_amh', '') or '' -%}
+
+{%- set first_name_om = personal.get('first_name_other', '') or personal.get('first_name_om', '') or '' -%}
+{%- set middle_name_om = personal.get('father_name_other', '') or personal.get('middle_name_om', '') or '' -%}
+{%- set last_name_om = personal.get('grandfather_name_other', '') or personal.get('last_name_om', '') or '' -%}
+
+{# --- Gender & Dates --- #}
+{%- set raw_gender = (personal.get('gender', '') or 'UNKNOWN') | upper -%}
+{%- set gender = 'MALE' if raw_gender in ['M', 'MALE'] else ('FEMALE' if raw_gender in ['F', 'FEMALE'] else 'UNKNOWN') -%}
+{%- set dob = (personal.get('date_of_birth', '') or '').split('T')[0] -%}
+{%- set dob_ec = (personal.get('date_of_birth_ec', '') or '').split('T')[0] -%}
+{%- set age = personal.get('age', None) -%}
+
+{# --- Phones --- #}
+{%- set raw_phone_pri = personal.get('primary_phone_number', '') or '' -%}
+{%- if not raw_phone_pri and personal.get('phone_number', '') not in ['yes', 'no'] -%}
+  {%- set raw_phone_pri = personal.get('phone_number', '') -%}
+{%- endif -%}
+{%- set raw_phone_sec = personal.get('secondary_phone_number', '') or '' -%}
+{%- set raw_phone_oth = personal.get('other_phone_number', '') or '' -%}
+
+{%- set clean_pri = (raw_phone_pri | string | trim | replace(' ', '') | replace('-', '')) -%}
+{%- if clean_pri.startswith('+251') -%}
+  {%- set phone_pri = clean_pri[4:] -%}
+{%- elif clean_pri.startswith('251') and clean_pri | length > 9 -%}
+  {%- set phone_pri = clean_pri[3:] -%}
+{%- else -%}
+  {%- set phone_pri = clean_pri -%}
+{%- endif -%}
+
+{%- set clean_sec = (raw_phone_sec | string | trim | replace(' ', '') | replace('-', '')) -%}
+{%- if clean_sec.startswith('+251') -%}
+  {%- set phone_sec = clean_sec[4:] -%}
+{%- elif clean_sec.startswith('251') and clean_sec | length > 9 -%}
+  {%- set phone_sec = clean_sec[3:] -%}
+{%- else -%}
+  {%- set phone_sec = clean_sec -%}
+{%- endif -%}
+
+{%- set clean_oth = (raw_phone_oth | string | trim | replace(' ', '') | replace('-', '')) -%}
+{%- if clean_oth.startswith('+251') -%}
+  {%- set phone_oth = clean_oth[4:] -%}
+{%- elif clean_oth.startswith('251') and clean_oth | length > 9 -%}
+  {%- set phone_oth = clean_oth[3:] -%}
+{%- else -%}
+  {%- set phone_oth = clean_oth -%}
+{%- endif -%}
+
+{%- set phones_list = [] -%}
+{%- if phone_pri -%}
+  {%- set _ = phones_list.append({"phone_number": phone_pri, "phone_type": "PRIMARY", "country_code": "ETH", "is_primary": true}) -%}
+{%- endif -%}
+{%- if phone_sec -%}
+  {%- set _ = phones_list.append({"phone_number": phone_sec, "phone_type": "SECONDARY", "country_code": "ETH", "is_primary": false}) -%}
+{%- endif -%}
+{%- if phone_oth -%}
+  {%- set _ = phones_list.append({"phone_number": phone_oth, "phone_type": "OTHER", "country_code": "ETH", "is_primary": false}) -%}
+{%- endif -%}
+
+{# --- GPS Parsing ---
+   ODK Central's OData returns a geopoint as GeoJSON -- {"type": "Point",
+   "coordinates": [lon, lat, alt], "properties": {"accuracy": m}} -- while a
+   form export gives the XForm string "lat lon alt accuracy". Both are read. #}
+{%- set loc_val = loc_obj.get('location', '') if loc_obj is mapping else loc_obj -%}
+{%- if loc_val is mapping -%}
+  {%- set coords = loc_val.get('coordinates', []) or [] -%}
+  {%- set lon = (coords[0] | float) if coords | length >= 1 else None -%}
+  {%- set lat = (coords[1] | float) if coords | length >= 2 else None -%}
+  {%- set alt = (coords[2] | float) if coords | length >= 3 else None -%}
+  {%- set acc = ((loc_val.get('properties', {}) or {}).get('accuracy')) -%}
+  {%- set acc = (acc | float) if acc is not none else None -%}
+{%- else -%}
+  {%- set loc_parts = (loc_val | string).strip().split() if loc_val else [] -%}
+  {%- set lat = (loc_parts[0] | float) if loc_parts | length >= 1 else None -%}
+  {%- set lon = (loc_parts[1] | float) if loc_parts | length >= 2 else None -%}
+  {%- set alt = (loc_parts[2] | float) if loc_parts | length >= 3 else None -%}
+  {%- set acc = (loc_parts[3] | float) if loc_parts | length >= 4 else None -%}
+{%- endif -%}
+
+{# --- Location ---
+   The form stores administrative CODES, not names, and drops their leading
+   zero: region 4, woreda 40801, kebele 40801101001. Master Data keys the same
+   places as woreda-ET040801 and kebele-ET040801101001, so the codes are padded
+   (woreda to 6 digits, kebele to 12) and sent as geo_lowest_level_value_id; the
+   farmer service derives the hierarchy and the region/zone/woreda/kebele names
+   from it. A kebele picked as "other" falls back to its woreda. #}
+{%- set kebele_code = (locale.get('kebele', '') or '') | string -%}
+{%- set woreda_code = (locale.get('woreda', '') or '') | string -%}
+{%- if kebele_code.isdigit() -%}
+  {%- set geo_lowest = 'kebele-ET' ~ ('%012d' | format(kebele_code | int)) -%}
+{%- elif woreda_code.isdigit() -%}
+  {# The supplied catalog has one seven-digit woreda P-code; keep its leading
+     zero when decoding the existing numeric XLSForm choice value. #}
+  {%- set woreda_pcode = '0420112' if woreda_code | int == 420112 else ('%06d' | format(woreda_code | int)) -%}
+  {%- set geo_lowest = 'woreda-ET' ~ woreda_pcode -%}
+{%- else -%}
+  {%- set geo_lowest = None -%}
+{%- endif -%}
+{%- set kebele_name = locale.get('other_kebele', '') or '' -%}
+
+{# --- IDs --- #}
+{%- set raw_fan = nat_id.get('national_fan', '') or nat_id.get('national_uid', '') or '' -%}
+{%- set fan_id = (raw_fan | string).strip().replace(' ', '') -%}
+{%- set raw_rid = nat_id.get('national_rid', '') or '' -%}
+{%- set rid_id = (raw_rid | string).strip().replace(' ', '') -%}
+{%- set ack_id = d.get('farmer_reference_id', {}).get('farmer_reference_id', '') or d.get('farmer_reference_id', '') or '' -%}
+{%- set reg_ids = [] -%}
+{%- if fan_id -%}
+  {%- set _ = reg_ids.append({"id_type": "UID", "value": fan_id, "status": "VALID"}) -%}
+{%- endif -%}
+{%- if rid_id -%}
+  {%- set _ = reg_ids.append({"id_type": "RID", "value": rid_id, "status": "VALID"}) -%}
+{%- endif -%}
+{%- if ack_id -%}
+  {%- set _ = reg_ids.append({"id_type": "FARMER_ODK_ACK_ID", "value": ack_id, "status": "VALID"}) -%}
+{%- endif -%}
+
+{# --- Land Repeats --- #}
+{%- set raw_lands = d.get('land_info', {}).get('land_info_repeat', []) or d.get('land_info_repeat', []) or [] -%}
+{%- set lands_records = [] -%}
+{%- for l in (raw_lands if raw_lands is iterable and raw_lands is not mapping and raw_lands is not string else []) -%}
+  {%- set raw_own = (l.get('land_ownership', '') or 'OWNER') | upper -%}
+  {#- The form offers owner / tenant; RENT and SHARE cover older exports. -#}
+  {%- set own_type = 'OWNER' if 'OWN' in raw_own else ('TENANT' if ('TENANT' in raw_own or 'RENT' in raw_own) else ('CROP_SHARE' if 'SHARE' in raw_own else 'FAMILY_GIFT')) -%}
+  {%- set raw_area = l.get('total_land_area') or l.get('land_area') -%}
+  {%- set l_area = (raw_area | float) if (raw_area is not none and (raw_area | string | trim) != '') else none -%}
+  {%- set land_dict = {
+      "land_id": l.get('land_id', '') or ("LND-" ~ loop.index),
+      "land_ownership_type": own_type,
+      "land_kebele": l.get('land_kebele', kebele_name) or kebele_name
+  } -%}
+  {%- if l_area is not none and l_area > 0 -%}
+    {%- set _ = land_dict.update({"area_in_hectare": l_area}) -%}
+  {%- endif -%}
+  {#- The connector inlines the certificate photo (embed_attachments) as
+      {"__type": "File", ...}; the land service uploads it and stores the
+      document id. A bare file name means the image did not come along, so it
+      is left out rather than stored as text. -#}
+  {%- set cert = l.get('land_certificate') -%}
+  {%- if cert is mapping and cert.get('__type') == 'File' -%}
+    {%- set _ = land_dict.update({"certificate_storage_id": cert, "certificate_provided": true}) -%}
+  {%- endif -%}
+  {%- set _ = lands_records.append(land_dict) -%}
+{%- endfor -%}
+
+{# --- Crop Repeats ---
+   The form asks no season, so a crop defaults to MEHER, the main rains: the
+   seasons the register offers are MEHER / BELG / IRRIGATED / PERENNIAL. #}
+{%- set raw_crops = d.get('crop_information', {}).get('crop_repeat', []) or d.get('crop_repeat', []) or [] -%}
+{%- set crops_records = [] -%}
+{%- for c in (raw_crops if raw_crops is iterable and raw_crops is not mapping and raw_crops is not string else []) -%}
+  {%- set _ = crops_records.append({
+      "commodity": (c.get('crop_name_rep', '') or c.get('crop_name', '') or '') | upper,
+      "planted_date": (c.get('crop_date', '') or '').split('T')[0],
+      "season": (c.get('crop_season', '') or 'MEHER') | upper,
+      "end_use": "FOOD_HUMAN_CONSUMPTION"
+  }) -%}
+{%- endfor -%}
+
+{# --- Livestock Repeats --- #}
+{%- set raw_livestock = d.get('livestock_info', {}).get('livestock_repeat', []) or d.get('livestock_repeat', []) or [] -%}
+{%- set livestock_records = [] -%}
+{%- for ls in (raw_livestock if raw_livestock is iterable and raw_livestock is not mapping and raw_livestock is not string else []) -%}
+  {%- set _ = livestock_records.append({
+      "livestock_type": (ls.get('animal_rep', '') or ls.get('animal', '') or '') | upper,
+      "head_count": (ls.get('num_animals', 1) or 1) | int,
+      "livestock_system": (ls.get('livestock_system', '') or 'MIXED') | upper
+  }) -%}
+{%- endfor -%}
+
+{# --- Household Member Repeats --- #}
+{#- Members come from the "other household members" repeat or, when the form
+    collects them as full farmers, from the other_farmers repeat (its answers
+    are hh_member_*, nested in hh_member_basic_info/hh_member_personal_info). -#}
+{%- set raw_members = d.get('other_hh_members', {}).get('other_hh_members_repeat', []) or d.get('other_farmers_in_hh', {}).get('other_farmers_repeat', []) or d.get('other_farmers_repeat', []) or [] -%}
+{%- set members_records = [] -%}
+{%- for m in (raw_members if raw_members is iterable and raw_members is not mapping and raw_members is not string else []) -%}
+  {%- set m_personal = (m.get('hh_member_basic_info', {}) or {}).get('hh_member_personal_info', {}) or {} -%}
+  {%- set m_name = m.get('other_member_name_english', '') or m.get('name', '') or ((m_personal.get('hh_member_first_name_english', '') ~ ' ' ~ m_personal.get('hh_member_father_name_english', '') ~ ' ' ~ m_personal.get('hh_member_grandfather_name_english', '')) | trim) or '' -%}
+  {%- set m_parts = m_name.split() if m_name else [] -%}
+  {%- set m_dict = {
+      "first_name": m_parts[0] if m_parts | length >= 1 else 'Member',
+      "middle_name": m_parts[1] if m_parts | length >= 2 else (middle_name or ''),
+      "last_name": m_parts[2] if m_parts | length >= 3 else (last_name or ''),
+      "gender": (m.get('member_gender', '') or m_personal.get('hh_member_gender', '') or 'UNKNOWN') | upper,
+      "birth_date": (m.get('member_dob', '') or m_personal.get('hh_member_date_of_birth', '') or '').split('T')[0]
+  } -%}
+  {#- The member's land certificate photo, inlined by the connector like the
+      farmer's own (embed_attachments). Taken from the member's first land
+      with a real file; a bare file name (image not downloaded) is left out. -#}
+  {%- set m_certs = [m.get('hh_member_land_certificate')] -%}
+  {%- for ml in ((m.get('hh_member_land_info', {}) or {}).get('hh_member_land_info_repeat', []) or []) -%}
+    {%- if ml is mapping -%}{%- set _ = m_certs.append(ml.get('hh_member_land_certificate')) -%}{%- endif -%}
+  {%- endfor -%}
+  {%- for c in m_certs -%}
+    {%- if c is mapping and c.get('__type') == 'File' and not m_dict.get('certificate_storage_id') -%}
+      {%- set _ = m_dict.update({"certificate_storage_id": c, "certificate_provided": true}) -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- set _ = members_records.append(m_dict) -%}
+{%- endfor -%}
+
+{# --- Farm Input Details --- #}
+{%- set has_fert = farm_in.get('fertilizer_use', '') in ['yes', 'true', '1', True] -%}
+{%- set has_pest = farm_in.get('pesticide_use', '') in ['yes', 'true', '1', True] -%}
+{%- set has_insec = farm_in.get('insecticide_use', '') in ['yes', 'true', '1', True] -%}
+{%- set has_seed = farm_in.get('improved_seed_use', '') in ['yes', 'true', '1', True] -%}
+{%- set farm_input_records = [{
+    "fertilizer_use": has_fert,
+    "amount_fertilizer_utilized": (farm_in.get('fertilizer_amount', 0) or 0) | float,
+    "pesticide_use": has_pest,
+    "amount_pesticide_utilized": (farm_in.get('pesticide_amount', 0) or 0) | float,
+    "insecticide_use": has_insec,
+    "amount_insecticide_utilized": (farm_in.get('insecticide_amount', 0) or 0) | float,
+    "improved_seed_use": has_seed,
+    "amount_improved_seed_utilized": (farm_in.get('improved_seed_amount', 0) or 0) | float
+}] -%}
+
+{# --- Socio-Economic & Booleans --- #}
+{%- set is_head = hh_q.get('household_head', '') in ['yes', 'true', '1', True] -%}
+{%- set is_psnp = hh_q.get('is_psnp_user', '') in ['yes', 'true', '1', True] -%}
+{%- set is_disabled = personal.get('disability', '') in ['yes', 'true', '1', True] -%}
+{%- set marital = (socio.get('marital_status', '') or 'MARRIED') | upper -%}
+{%- set edu = (socio.get('education_level', '') or 'CAN_READ_AND_WRITE') | upper -%}
+{%- set income_src = (socio.get('income_source', '') or 'CROP_PRODUCTION') | upper -%}
+
+{# --- Enumerator Metadata --- #}
+{%- set collector = (meta.get('enumerator_name') | trim) if meta.get('enumerator_name') is string else '' -%}
+{%- set submitter = (sys.get('submitterName') | trim) if sys.get('submitterName') is string else '' -%}
+{%- set enum_name = collector or submitter -%}
+{%- set enum_id = meta.get('enumerator_id', '') or sys.get('submitterId', '') -%}
+{%- set collection_date = (meta.get('survey_start', '') or sys.get('submissionDate', '') or '').split('T')[0] -%}
+
+{# --- Farmer Photo (own section on the intake form: fr_farmer_photo) --- #}
+{#- The connector inlines the photo (embed_attachments) as {"__type": "File", ...}; the registry uploads it on save and stores record_image_document_id. A bare file name means the image did not come along, so the section is left out. -#}
+{%- set photo_form = d.get('farmer_photo_section', {}) or {} -%}
+{%- set photo = photo_form.get('farmer_photo') or personal.get('farmer_photo') or d.get('farmer_photo') -%}
+{%- set photo_records = [] -%}
+{%- if photo is mapping and photo.get('__type') == 'File' -%}
+  {%- set _ = photo_records.append({"record_image_document_id": photo}) -%}
+{%- endif -%}
+
+{# ==================== FINAL TARGET INTAKE FORM JSON ==================== #}
+{
+  "fr_farmer_personal_info": [
+    {
+      "first_name": {{ first_name | tojson }},
+      "middle_name": {{ middle_name | tojson }},
+      "last_name": {{ last_name | tojson }},
+      "first_name_amh": {{ first_name_amh | tojson }},
+      "middle_name_amh": {{ middle_name_amh | tojson }},
+      "last_name_amh": {{ last_name_amh | tojson }},
+      "first_name_om": {{ first_name_om | tojson }},
+      "middle_name_om": {{ middle_name_om | tojson }},
+      "last_name_om": {{ last_name_om | tojson }},
+      "phone_numbers": {{ phones_list | tojson }},
+      "gender": {{ gender | tojson }},
+      "marital_status": {{ marital | tojson }},
+      "education_level": {{ edu | tojson }},
+      "state": "PENDING",
+      "import_source": "PARTNER"
+    }
+  ],
+  {%- if photo_records | length > 0 %}
+  "fr_farmer_photo": {{ photo_records | tojson }},
+  {%- endif %}
+  "fr_farmer_phone_numbers": {{ phones_list | tojson }},
+  "fr_farmer_birth_information": [
+    {
+      "birth_date": {{ dob | tojson }},
+      "birth_date_ec": {{ dob_ec | tojson }},
+      "estimated_age": {{ age if age is not none else 'null' }}
+    }
+  ],
+  "fr_farmer_location": [
+    {
+      "geo_lowest_level_value_id": {{ geo_lowest | tojson }},
+      "latitude": {{ (lat | string) | tojson if lat is not none else 'null' }},
+      "longitude": {{ (lon | string) | tojson if lon is not none else 'null' }},
+      "altitude": {{ (alt | string) | tojson if alt is not none else 'null' }},
+      "accuracy": {{ (acc | string) | tojson if acc is not none else 'null' }}
+    }
+  ],
+  "fr_farmer_reg_ids": {{ reg_ids | tojson }},
+  "farmer_household_lookup": [
+    {
+      "is_household_head": {{ is_head | tojson }}
+    }
+  ],
+  "fr_farmer_socio_and_health": [
+    {
+      "source_of_income": {{ income_src | tojson }},
+      "is_psnp_user": {{ is_psnp | tojson }},
+      "disabled": {{ is_disabled | tojson }}
+    }
+  ],
+  {%- if lands_records | length > 0 %}
+  "intake_fr_farmer_land": {{ lands_records | tojson }},
+  {%- if crops_records | length > 0 %}
+  "intake_fr_farmer_crops": {{ crops_records | tojson }},
+  {%- endif %}
+  {%- if livestock_records | length > 0 %}
+  "fr_farmer_livestocks": {{ livestock_records | tojson }},
+  {%- endif %}
+  {%- if has_fert or has_pest or has_insec or has_seed %}
+  "fr_farmer_farm_input": {{ farm_input_records | tojson }},
+  {%- endif %}
+  {%- endif %}
+  {%- set is_coop = member.get('primary_cooperative', '') in ['yes', 'true', '1', True] -%}
+  {%- set is_union = member.get('coop_union', '') in ['yes', 'true', '1', True] -%}
+  {%- set is_cluster = member.get('farmer_cluster', '') in ['yes', 'true', '1', True] -%}
+  "fr_farmer_membership": [
+    {
+      "is_primary_cooperative_member": {{ is_coop | tojson }},
+      "primary_cooperative_name": {{ (member.get('name_of_primary_cooperative', '') if is_coop else '') | tojson }},
+      "is_cooperative_union_member": {{ is_union | tojson }},
+      "cooperative_union_name": {{ (member.get('name_of_coop_union', '') if is_union else '') | tojson }},
+      "is_farmer_cluster_member": {{ is_cluster | tojson }},
+      "farmer_cluster_role": {{ ((member.get('farmer_role', '') or 'MEMBER') | upper if is_cluster else '') | tojson }},
+      "primary_commodity": {{ ((member.get('primary_commodity', '') or '') | upper if is_cluster else '') | tojson }}
+    }
+  ],
+  "fr_household_members": {{ members_records | tojson }},
+  "fr_farmer_enumerator": [
+    {
+      "enumerator_name": {{ enum_name | tojson }},
+      "enumerator_user_id": {{ enum_id | tojson }},
+      "data_collection_date": {{ collection_date | tojson }},
+      "enumerator_latitude": {{ lat if lat is not none else 'null' }},
+      "enumerator_longitude": {{ lon if lon is not none else 'null' }},
+      "enumerator_altitude": {{ alt if alt is not none else 'null' }},
+      "enumerator_accuracy": {{ acc if acc is not none else 'null' }}
+    }
+  ]
+}

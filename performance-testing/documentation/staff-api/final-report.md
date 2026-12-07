@@ -1,3 +1,5 @@
+> Workload assets now live in performance-testing/. Run commands from the repository root unless specified. Stored results are historical.
+
 # Final Report
 
 This is the **interpretation** layer: SLO verdicts, the capacity/sizing
@@ -6,7 +8,7 @@ human reading the numbers and drawing a conclusion. It is built by reading
 [`raw-report.md`](raw-report.md) (every measurement, verbatim, no
 interpretation) and, for the curated headline endpoints, the
 `synthesize_templates/` CSVs under
-[`../locust/api/templates/staff-api/`](../locust/api/templates/staff-api/)
+[`../locust/api/templates/staff-api/`](../../../locust/api/templates/staff-api)
 once `scripts/synthesize_report.py` has filled them in. See
 [`test-scenarios.md`](test-scenarios.md) §3 for the Volume-Tier × Pod-Scale
 matrix and the 3-Step + `db-sweep` model these map to.

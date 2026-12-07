@@ -46,7 +46,7 @@ class RegisterUser(LocustUser):
         # the full search_text index space across users, while each user's
         # own searches stay on one term (mirrors a staff user repeatedly
         # searching similar things in one sitting). See
-        # performance-testing/seeding/README.md "Search-text anchors".
+        # performance-testing/documentation/seeding/README.md "Search-text anchors".
         self.search_text = random.choice(SEARCH_TERMS)
         print(f"\nDEBUG SEARCH_TERM anchored -> {self.search_text}\n")
 

@@ -1,24 +1,39 @@
 name: Checks
-
-# Fast, Docker-free checks that gate a change before the build. Currently: the
-# openg2p-registry pin must stay in lockstep across the Dockerfiles and the Helm
-# chart dependency (test/test_rp_pin_lockstep.py). Runs in parallel with
-# build-publish.yml; a split pin shows red in seconds instead of surfacing as a
-# broken sanity image three deploys later.
-
 on:
   push:
     branches: ["**", "!dependabot/**"]
   pull_request:
-
+permissions:
+  contents: read
 jobs:
-  guard:
+  contracts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install --quiet pytest
-      - name: openg2p-registry pin lockstep
-        run: python -m pytest test/test_rp_pin_lockstep.py -q
+      - run: pip install -r ci/validation/requirements.txt ruff==0.17.2
+      - name: Source syntax and inherited delivery boundaries
+        run: |
+          python -m ruff check --select E9,F63,F7,F82 farmer-extension/src farmer-extension/tests
+          bash ci/validation/validate.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Real ODK signature client against PM contract simulation
+        env:
+          PYTHONPATH: farmer-extension/src
+          OAN_ODK_PM_SIMULATION_URL: http://127.0.0.1:49216/pm
+          OAN_REPORTING_MDS_SIMULATION_URL: http://127.0.0.1:49216/mds
+        run: |
+          npm install --global postman-cli@1.73.0
+          postman simulation run postman/simulations/odk-identity.sim.yaml --port 49216 --output ndjson > "$RUNNER_TEMP/odk-simulation.ndjson" 2> "$RUNNER_TEMP/odk-simulation.err" &
+          simulation_pid=$!
+          trap 'kill "$simulation_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:49216/pm/health >/dev/null; then break; fi
+            sleep 1
+          done
+          python -m pytest -q -p no:cacheprovider farmer-extension/tests/test_odk_signature_http.py test/unit/test_reporting_geography.py
+

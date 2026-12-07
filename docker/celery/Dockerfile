@@ -1,18 +1,15 @@
-# Farmer Registry — Celery image (workers + beat).
-#
-# Thin extension of the registry-platform celery base image (see
-# docker/staff-api/Dockerfile for the full rationale). Adds only the
-# farmer domain model; both celery packages, the run_celery.py wrapper, the
-# CELERY_* ENV defaults and the CMD are inherited from the base. A single image
-# runs as worker or beat, selected at runtime via CELERY_APP.
-#
-# Build context = repo root (so farmer-extension/ is reachable).
-ARG RP_VERSION=0.0.0-develop.417
-FROM registry.gitlab.com/openg2p/registry/registry-platform/celery:${RP_VERSION}
+# The registry platform's celery image with the Farmer extension installed, as
+# OpenG2P's registry repositories build theirs. Build from the repository root:
+#   docker build -f docker/celery/Dockerfile .
+ARG BASE_IMAGE_VERSION=1.2.2-rc.625
+FROM openg2p/openg2p-registry-celery:${BASE_IMAGE_VERSION}
 
-# Option C: select farmer's domain model (coexists with the base image's
-# reference extension; env picks farmer, no uninstall needed).
+# Selects this registry's domain extension; the platform publishes it as
+# openg2p_registry_extensions.
 ENV REGISTRY_EXTENSION_MODULE=openg2p_registry_farmer_extension
 
 COPY farmer-extension/ /app/farmer-extension/
 RUN pip install --no-cache-dir /app/farmer-extension
+
+# Native launcher extension hook, shared by worker and beat.
+ENV CELERY_IMPORTS=openg2p_registry_extensions.worker

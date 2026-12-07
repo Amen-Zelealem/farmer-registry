@@ -4,11 +4,15 @@ description: |
   OpenG2P Farmer Registry — a thin, branded package over the shared
   openg2p-registry chart published by the registry platform.
 
-  This chart owns NO service templates. It declares openg2p-registry as a pinned
+  Registry service templates come from openg2p-registry as a pinned
   dependency and supplies the farmer values overlay (variant identity, hostname,
   the farmer-built images, seed toggles and the farmer sanity suite). Every
   deployment, service, ingress, keycloak/iam wiring and the db-seed machinery
-  come from the openg2p-registry subchart.
+  come from the openg2p-registry subchart. The optional COSS dashboard-api
+  Deployment and Service remain here to preserve existing release ownership.
+  COSS add-on application repositories, build layouts, image values and Helm
+  owners are configured under cossAddons.components in values.yaml. Jenkins
+  coordinates their releases and preserves services when source code is absent.
 
   It does own the ANALYTICS layer, in templates/ — because the reporting views
   and dashboards are written against the farmer schema and the platform has no
@@ -19,6 +23,7 @@ description: |
     dashboard-bundle-configmap.yaml    ships fr-dashboards.zip into the cluster
     maps-content-configmap.yaml        maps content for G2P Insights
     _maps-content.tpl                  its name helper
+    _mds-api-env.tpl                   Master Data API env (MDS_*) for the Jobs
     superset-service-account-secret.yaml
 
   Hook weights order these above the sanity suite (25), so rebuilding the views
@@ -31,8 +36,8 @@ type: application
 #   the real version from git (one version per commit) and overrides it at
 #   publish time, in lockstep with the farmer images this chart references.
 #   Bumping it here only affects a local `helm package`/`helm install .`.
-version: 0.0.0-develop
-appVersion: "develop"
+version: 0.0.0-rc.0
+appVersion: "1.2.2-rc.625"
 
 keywords:
   - openg2p
@@ -42,6 +47,10 @@ home: https://openg2p.org
 icon: https://openg2p.github.io/openg2p-helm/openg2p-logo.png
 sources:
   - https://github.com/OpenG2P/farmer-registry
+  - https://github.com/Centre-for-Open-Societal-Systems/farmer-registry
+  - https://github.com/Centre-for-Open-Societal-Systems/oan_farmerregistry_dashboard
+  - https://github.com/Centre-for-Open-Societal-Systems/farmer-registry-dashboard-api
+  - https://github.com/OpenG2P/registry-connector
 maintainers:
   - name: OpenG2P
     email: info@openg2p.org
@@ -52,15 +61,13 @@ maintainers:
 # deliberately. Aliased to `registry` so the overlay nests under a hyphen-free
 # key (.Values.registry.*).
 #
-# Since the platform moved to GitLab, openg2p-registry is pulled from the shared
-# `openg2p/charts` Helm registry (project 84460547, channel `stable`) rather than
-# the old openg2p-helm GitHub Pages index, which is frozen at the pre-move
-# versions. The project is public, so no credentials are needed to resolve it.
+# Published in the public OpenG2P Helm repository; github.com/openg2p/versions
+# lists each registry-platform RC with its chart and source revision.
 dependencies:
   - name: openg2p-registry
     alias: registry
-    version: 0.0.0-develop.417
-    repository: https://gitlab.com/api/v4/projects/84460547/packages/helm/stable
+    version: 1.2.2-rc.625
+    repository: https://openg2p.github.io/openg2p-helm
 
 # Rancher catalog branding
 annotations:

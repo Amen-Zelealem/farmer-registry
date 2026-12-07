@@ -14,9 +14,9 @@ registry) has a column here or upstream, so a migration loses nothing; the
 README's migration map names the column for each.
 """
 
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, Integer, Numeric, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Integer, Numeric, String, Text
 
 # register mnemonic -> {field: (column type, python type)}
 OAN_FIELDS: dict[str, dict[str, tuple]] = {
@@ -121,6 +121,7 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "representative_document_type": (String, str),
         "other_document_purpose": (String, str),
         "other_document_name": (String, str),
+        "is_orphan": (Boolean, bool),
         # The outcome of the Fayda (eSignet) verification is core's: the
         # G2PRegisterAuthentication mixin on the Farmer model (models/).
     },
@@ -154,6 +155,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # Derived: land_size in hectares, and whether a certificate is on file.
         "area_in_hectare": (Numeric(16, 6), float),
         "certificate_provided": (Boolean, bool),
+        "nrlais_status": (String, str),
+        "nrlais_checked_at": (DateTime(timezone=True), datetime),
     },
     "Crop": {
         "water_sources": (JSON, list[str]),

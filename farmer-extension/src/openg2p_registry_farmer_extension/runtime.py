@@ -17,11 +17,15 @@ def install():
         install_record_image_url_resolution,
     )
     from .odk import install as install_odk
+    from .nrlais import install as install_nrlais
+    from .household_roster_head import install as install_household_roster_head
 
     install_registrant_auth_compat()
     install_farmer_household_check()
     install_attribute_messages()
     install_outgest_json()
     install_odk()
+    install_nrlais()
     install_dci_photo()
+    install_household_roster_head()
     install_record_image_url_resolution()

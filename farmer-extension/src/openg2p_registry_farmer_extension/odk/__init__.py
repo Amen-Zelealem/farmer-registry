@@ -16,6 +16,9 @@ Celery's signals; no platform file is changed.
 # The data model row id. The connector names the model by its mnemonic,
 # ODK_TO_FARMER_INTAKE; the platform resolves it to this id.
 ODK_DATA_MODEL = "odk_to_farmer_intake"
+PULA_DATA_MODEL = "pula_to_farmer_intake"
+NRLAIS_DATA_MODEL = "nrlais_land_update"
+SIGNED_DATA_MODELS = frozenset({ODK_DATA_MODEL, PULA_DATA_MODEL, NRLAIS_DATA_MODEL})
 
 
 def install() -> None:

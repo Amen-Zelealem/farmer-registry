@@ -22,4 +22,5 @@ from .g2p_household_member_enricher_services import (
 )
 
 from ...odk.enricher import OdkToFarmerIntakeEnricher
+from ...pula.enricher import PulaToFarmerIntakeEnricher
 from .pass_through import G2PPassThroughEnricherService

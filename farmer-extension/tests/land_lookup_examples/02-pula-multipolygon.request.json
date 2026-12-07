@@ -1,0 +1,14 @@
+{
+  "source": "PULA",
+  "ingest_message_id": "pula:mavuno-ET-1:3",
+  "farmer": {
+    "source_farmer_id": "PULA-FARM-88412",
+    "woreda_code": "ET030405"
+  },
+  "lands": [
+    {
+      "land_internal_record_id": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "land_id": "AM-ADJ-2231-0098"
+    }
+  ]
+}

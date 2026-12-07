@@ -1,0 +1,10 @@
+{
+  "error": "invalid_request",
+  "detail": "lands[0].land_id: at most 50 characters",
+  "fields": [
+    {
+      "path": "lands[0].land_id",
+      "message": "at most 50 characters"
+    }
+  ]
+}

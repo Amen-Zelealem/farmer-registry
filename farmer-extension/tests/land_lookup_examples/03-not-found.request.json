@@ -1,0 +1,10 @@
+{
+  "source": "ODK",
+  "ingest_message_id": "odk-uuid:1a2b3c4d-0000-4000-8000-000000000003",
+  "lands": [
+    {
+      "land_internal_record_id": "c4e5f6a7-b8c9-4d0e-8f1a-2b3c4d5e6f70",
+      "land_id": "OR/99/99/9999"
+    }
+  ]
+}

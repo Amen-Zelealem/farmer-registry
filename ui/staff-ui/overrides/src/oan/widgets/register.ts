@@ -1,11 +1,12 @@
 import { createElement } from 'react';
-import { FileInputWidget, HeaderSectionWidget, widgetRegistry } from '@openg2p/registry-widgets';
+import { FileInputWidget, HeaderSectionWidget, ParentLookupWidget, widgetRegistry } from '@openg2p/registry-widgets';
 import { DOCUMENT_SLOT_VARIANT, DOCUMENTS_VARIANT, DocumentsWidget } from './DocumentsWidget';
 import { EnumeratorPositionWidget } from './EnumeratorPositionWidget';
 import { FileCellWidget } from './FileCellWidget';
 import { FARMER_PHOTO_VARIANT, FarmerPhotoWidget } from './FarmerPhotoWidget';
 import { GeoPointWidget } from './GeoPointWidget';
 import { LocalNameWidget } from './LocalNameWidget';
+import { PARCEL_SHAPE_VARIANT, ParcelShapeWidget } from './ParcelShapeWidget';
 
 // The widget package uploads a section's photo, and sets the field named by
 // the widget's "image" path (record_image_document_id), only for widgets of
@@ -47,3 +48,19 @@ widgetRegistry.register({ widget: 'oan-file-cell', component: FileCellWidget as 
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
 widgetRegistry.register({ widget: 'oan-enumerator-position', component: EnumeratorPositionWidget as never });
 widgetRegistry.register({ widget: 'oan-local-name', component: LocalNameWidget as never });
+
+// The NRLAIS parcel shape (GeoJSON) as a summary and a map; read-only. Upstream's
+// table prints a cell it is not editing with toString(), whatever its widget, so
+// an object shows "[object Object]"; only select, date and parent-lookup cells
+// are drawn through a widget when viewed (TableWidget getDisplayValue). The shape
+// column is therefore a parent-lookup with this variant, so the same widget draws
+// it when viewed and when edited (zz-oan/64_parcel_shape_widget.sql). Every other
+// parent-lookup is upstream's widget, unchanged.
+function ParentLookupOrVariant(props: Props) {
+    if (props.config['widget-variant'] === PARCEL_SHAPE_VARIANT) {
+        return createElement(ParcelShapeWidget, props as never);
+    }
+    return createElement(ParentLookupWidget, props as never);
+}
+
+widgetRegistry.register({ widget: 'parent-lookup', component: ParentLookupOrVariant });

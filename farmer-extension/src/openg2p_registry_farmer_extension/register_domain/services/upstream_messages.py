@@ -50,8 +50,8 @@ REWORDED: list[tuple[str, str, str]] = [
      "Household members: more than one member is marked as the head. Tick Head of household for one member only."),
     ("upstream_relationship_missing", r"relationship_to_the_head is required for every member who is not the head",
      "Relationship to the head: missing for a member who is not the head. Pick it for every other member."),
-    ("upstream_relationship_self", r"relationship_to_the_head SELF is reserved for the head; tick is_head instead",
-     ("Relationship to the head: Self is only for the head. Tick Head of household for that member, or pick "
+    ("upstream_relationship_self", r"relationship_to_the_head Head is reserved for the head; tick is_head instead",
+     ("Relationship to the head: Head is only for the head. Tick Head of household for that member, or pick "
      "their relationship.")),
     ("upstream_relationship_option", r"relationship_to_the_head must be one of (.+)",
      "Relationship to the head: not one of the choices. Pick one from the list."),

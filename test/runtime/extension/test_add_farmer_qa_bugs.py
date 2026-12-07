@@ -152,8 +152,8 @@ class TestDuplicatePhone(_Case):
     async def test_same_number_under_two_phone_types_is_refused(self):
         await self.rejects(
             [
-                {"phone_type": "PRIMARY", "phone_number": "0123456780", "is_primary": True},
-                {"phone_type": "SECONDARY", "phone_number": "0123456780"},
+                {"phone_type": "primary", "phone_number": "0123456780", "is_primary": True},
+                {"phone_type": "secondary", "phone_number": "0123456780"},
             ],
             "same Phone Number is listed more than once",
         )
@@ -161,8 +161,8 @@ class TestDuplicatePhone(_Case):
     async def test_trunk_zero_does_not_make_it_a_different_number(self):
         await self.rejects(
             [
-                {"phone_type": "PRIMARY", "phone_number": "0912345678"},
-                {"phone_type": "OTHER", "phone_number": "912345678"},
+                {"phone_type": "primary", "phone_number": "0912345678"},
+                {"phone_type": "other", "phone_number": "912345678"},
             ],
             "same Phone Number",
         )
@@ -170,8 +170,8 @@ class TestDuplicatePhone(_Case):
     async def test_international_form_is_the_same_number(self):
         await self.rejects(
             [
-                {"phone_type": "PRIMARY", "phone_number": "+251912345678"},
-                {"phone_type": "SECONDARY", "phone_number": "0912345678"},
+                {"phone_type": "primary", "phone_number": "+251912345678"},
+                {"phone_type": "secondary", "phone_number": "0912345678"},
             ],
             "same Phone Number",
         )
@@ -179,8 +179,8 @@ class TestDuplicatePhone(_Case):
     async def test_two_different_numbers_are_accepted(self):
         await self.accepts(
             [
-                {"phone_type": "PRIMARY", "phone_number": "0912345678", "is_primary": True},
-                {"phone_type": "SECONDARY", "phone_number": "0912345679"},
+                {"phone_type": "primary", "phone_number": "0912345678", "is_primary": True},
+                {"phone_type": "secondary", "phone_number": "0912345679"},
             ]
         )
 

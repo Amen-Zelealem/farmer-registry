@@ -28,17 +28,18 @@ def pack(tmp_path):
     root = tmp_path / "ETH-TEST"
     (root / "codelists").mkdir(parents=True)
     (root / "domains/agriculture").mkdir(parents=True)
+    # The ETH-OAN pack's codes (openg2p-data gen1_alignment), a few of each list.
     lists = {
-        "GENDER": ["FEMALE", "MALE", "OTHER"], "LANGUAGE": ["AMHARIC", "AFAAN_OROMO", "SOMALI", "TIGRINYA", "AFAR", "GEDEO"],
-        "FARMING_TYPE": ["CROP", "LIVESTOCK", "MIXED", "AQUACULTURE"], "MARITAL_STATUS": ["SINGLE", "MARRIED"],
-        "EDUCATION_LEVEL": ["ILLITERATE", "CAN_READ_AND_WRITE", "TERTIARY"],
-        "SOURCE_OF_INCOME": ["SOI_CROP_PRODUCTION", "SOI_LIVESTOCK_PRODUCTION", "SOI_OTHERS"],
-        "CROP_COMMODITY": ["CROP_TEFF", "CROP_MAIZE", "CROP_BREAD_WHEAT", "CROP_MALT_BARLEY"],
-        "FARMER_CLUSTER_ROLE": ["LEAD", "MEMBER"], "LAND_OWNERSHIP_TYPE": ["OWNER", "TENANT", "HYBRID"],
-        "CROP_SEASON": ["SEASON_MEHER", "SEASON_BELG"], "WATER_SOURCE": ["WS_RAINFED", "WS_WELL_GROUND", "WS_SURFACE_WATER"],
-        "LIVESTOCK_TYPE": ["LSTK_CATTLE", "LSTK_GOAT"], "FARM_MACHINERY": ["MACH_TRACTOR", "MACH_SPRAYER"],
-        "FINANCE_ACCESS_TYPE": ["LOAN", "SAVING"], "IDENTITY_DOCUMENT_TYPE": ["FAYDA", "PASSPORT"],
-        "RELATIONSHIP_TO_HEAD": ["SELF", "SPOUSE", "CHILD", "OTHER_RELATIVE"],
+        "GENDER": ["Female", "Male", "OTHER"], "LANGUAGE": ["Amharic", "Afaan Oromoo", "Somali", "Tigrinya", "Afar", "Gedeo"],
+        "FARMING_TYPE": ["crop_farming", "livestock_farming", "mixed_farming", "AQUACULTURE"], "MARITAL_STATUS": ["single", "married"],
+        "EDUCATION_LEVEL": ["illiterate", "read_write", "TERTIARY"],
+        "SOURCE_OF_INCOME": ["crop", "livestock", "other"],
+        "CROP_COMMODITY": ["teff", "maize", "wheat", "malt_barley"],
+        "FARMER_CLUSTER_ROLE": ["lead", "member"], "LAND_OWNERSHIP_TYPE": ["owner", "tenant", "hybrid"],
+        "CROP_SEASON": ["SEASON_MEHER", "SEASON_BELG"], "WATER_SOURCE": ["rainfall", "well_water", "surface_water"],
+        "LIVESTOCK_TYPE": ["cattle", "goat"], "FARM_MACHINERY": ["tractor", "MACH_SPRAYER"],
+        "FINANCE_ACCESS_TYPE": ["loan", "saving"], "IDENTITY_DOCUMENT_TYPE": ["FAYDA", "PASSPORT"],
+        "RELATIONSHIP_TO_HEAD": ["Head", "SPOUSE", "CHILD", "OTHER_RELATIVE", "Wife - Head", "Son", "Daughter", "Other"],
     }
     for attribute_id, codes in lists.items():
         folder = "domains/agriculture" if attribute_id in ("CROP_COMMODITY", "CROP_SEASON", "FARM_MACHINERY", "FINANCE_ACCESS_TYPE") else "codelists"
@@ -78,10 +79,10 @@ def test_every_master_data_list_replaces_its_choice_list(pack, tmp_path):
         assert [r["name"] for r in by_list[name]] == expected, name
         for r in by_list[name]:
             assert all(r.get(label) for label in LABELS), (name, r["name"])
-    # A code the old form knew keeps its translations; the member's relationship never offers SELF.
+    # A code the old form knew keeps its translations; the member's relationship never offers Head.
     gender = {r["name"]: r for r in by_list["choices_gender"]}
-    assert gender["MALE"]["label::Amharic (am)"] != gender["OTHER"]["label::Amharic (am)"]
-    assert "SELF" not in [r["name"] for r in by_list["choices_household_relationship"]]
+    assert gender["Male"]["label::Amharic (am)"] != gender["OTHER"]["label::Amharic (am)"]
+    assert "Head" not in [r["name"] for r in by_list["choices_household_relationship"]]
     # Lists that are not Master Data stay as they were: yes/no, consent, unions.
     assert [r["name"] for r in by_list["choices_phone_number"]] == ["yes", "no"]
     # Unions hang under the Master Data code of their region; this pack has Tigray and Amhara only.
@@ -108,9 +109,9 @@ def test_every_master_data_list_replaces_its_choice_list(pack, tmp_path):
 def test_choice_rows_report_old_choices_master_data_does_not_have():
     old = [{"name": "tractor", "label::English (en)": "Tractor", "label::Amharic (am)": "ትራክተር"},
            {"name": "rice_polisher", "label::English (en)": "Rice polisher"}]
-    rows, info = build_mds_form.choice_rows(old, mds_list("FARM_MACHINERY", ["MACH_TRACTOR", "MACH_SPRAYER"]),
+    rows, info = build_mds_form.choice_rows(old, mds_list("FARM_MACHINERY", ["tractor", "MACH_SPRAYER"]),
                                             build_mds_form.MDS_LISTS["choices_machinery"][1], set())
-    assert [r["name"] for r in rows] == ["MACH_TRACTOR", "MACH_SPRAYER"]
+    assert [r["name"] for r in rows] == ["tractor", "MACH_SPRAYER"]
     assert rows[0]["label::Amharic (am)"] == "ትራክተር" and rows[1]["label::Amharic (am)"] == "Mach Sprayer"
     assert info == {"codes": 2, "translated": 1, "dropped_choices": ["rice_polisher"]}
 
@@ -154,21 +155,35 @@ def choice_names(book):
 
 
 def test_rules_compare_selects_to_the_codes_the_lists_offer(pack, tmp_path):
-    """The v3 rules named the old choices (farming_type = 'mixed_farming'); with the lists
-    carrying Master Data codes they must say MIXED, or the questions they require stay optional."""
+    """The v3 rules name the choices (farming_type = 'mixed_farming'); with the lists carrying
+    Master Data codes they must name those codes (the ETH-OAN pack's mixed_farming), or the
+    questions they require stay optional."""
     out = tmp_path / "form.xlsx"
     report = build_mds_form.build(build_mds_form.SOURCE, pack, out, tmp_path / "media", "v")
     book = openpyxl.load_workbook(out)
     columns = survey_columns(book)
     rows = {book["survey"].cell(r, columns["name"]).value: r for r in range(2, book["survey"].max_row + 1)}
     required = book["survey"].cell(rows["primary_cooperative"], columns["required"]).value
-    assert required == "${farming_type} = 'MIXED' or ${farming_type} = 'CROP'"
-    assert book["survey"].cell(rows["hh_member_crop_information"], columns["relevant"]).value == "${hh_member_farming_type} != 'LIVESTOCK'"
-    assert "'AFAAN_OROMO'" in book["survey"].cell(rows["first_name_other"], columns["relevant"]).value
-    assert book["survey"].cell(rows["other_income_source"], columns["relevant"]).value == "selected(${income_source}, 'SOI_OTHERS')"
-    assert report["rewritten_expressions"]
+    assert required == "${farming_type} = 'mixed_farming' or ${farming_type} = 'crop_farming'"
+    assert book["survey"].cell(rows["hh_member_crop_information"], columns["relevant"]).value == "${hh_member_farming_type} != 'livestock_farming'"
+    assert "'Afaan Oromoo'" in book["survey"].cell(rows["first_name_other"], columns["relevant"]).value
+    assert book["survey"].cell(rows["other_income_source"], columns["relevant"]).value == "selected(${income_source}, 'other')"
+    # The v3 choice names are the pack's codes, so no rule needs rewriting.
+    assert report["rewritten_expressions"] == []
     lists = {n: s for n, s in choice_names(book).items() if n in build_mds_form.MDS_LISTS}
     assert build_mds_form.check_literals(book["survey"], columns, lists) == []
+
+
+def test_a_rule_naming_an_old_choice_is_moved_to_the_code():
+    book = openpyxl.Workbook()
+    survey = book.active
+    survey.append(["type", "name", "relevant", "required"])
+    survey.append(["text", "other_relationship", "${relationship} = 'Wife'", "selected(${relationship}, 'Son')"])
+    columns = {cell.value: cell.column for cell in survey[1]}
+    changed = build_mds_form.rewrite_literals(survey, columns, {"relationship": {"Wife": "Wife - Head", "Son": "Son"}})
+    assert survey.cell(2, columns["relevant"]).value == "${relationship} = 'Wife - Head'"
+    assert survey.cell(2, columns["required"]).value == "selected(${relationship}, 'Son')"
+    assert [c["column"] for c in changed] == ["relevant"]
 
 
 def test_a_rule_naming_a_choice_the_list_lacks_is_reported():
@@ -187,7 +202,7 @@ def test_the_committed_v4_form_has_no_stale_rule():
     lists = {n: s for n, s in choice_names(book).items() if n in build_mds_form.MDS_LISTS}
     assert build_mds_form.check_literals(book["survey"], survey_columns(book), lists) == []
     settings = {c.value: book["settings"].cell(2, c.column).value for c in book["settings"][1] if c.value}
-    assert settings["form_id"] == "farmer_profile" and settings["version"] == "2026.11.17.1"
+    assert settings["form_id"] == "farmer_profile" and settings["version"] == "2026.12.03.1"
 
 
 COOPS = [
@@ -272,9 +287,9 @@ def test_livestock_questions_are_required_for_mixed_farmers_too(pack, tmp_path):
     for prefix, field in (("", "farming_type"), ("hh_member_", "hh_member_farming_type")):
         for question in LIVESTOCK:
             required = survey.cell(rows[prefix + question], columns["required"]).value
-            assert f"${{{field}}} = 'LIVESTOCK'" in required and f"${{{field}}} = 'MIXED'" in required, (prefix, question)
+            assert f"${{{field}}} = 'livestock_farming'" in required and f"${{{field}}} = 'mixed_farming'" in required, (prefix, question)
         # The group they sit in is shown for every farmer who is not crop-only, so mixed farmers see it.
-        assert survey.cell(rows[prefix + "livestock_info"], columns["relevant"]).value == f"${{{field}}} != 'CROP'"
+        assert survey.cell(rows[prefix + "livestock_info"], columns["relevant"]).value == f"${{{field}}} != 'crop_farming'"
     assert {c["name"] for c in report["livestock_for_mixed"]} == {p + q for p in ("", "hh_member_") for q in LIVESTOCK}
 
 
@@ -298,7 +313,7 @@ def test_the_committed_cooperative_and_union_lists_use_region_codes():
     survey = list(book["survey"].iter_rows(values_only=True))
     column = survey[0].index("required")
     required = {r[1]: r[column] for r in survey[1:] if r[1]}
-    assert "'MIXED'" in required["animal"] and "'MIXED'" in required["hh_member_livestock_water_source"]
+    assert "'mixed_farming'" in required["animal"] and "'mixed_farming'" in required["hh_member_livestock_water_source"]
 
 
 def test_the_build_gives_the_questions_the_registrys_rules(pack, tmp_path):
@@ -319,7 +334,7 @@ def _passes(name, value, tigrinya=False):
 
     rule = build_mds_form.registry_rules()[name]["constraint"]
     patterns = [p for p in re.findall(r"regex\(\., ['\"](.*?)['\"]\)", rule)]
-    if "TIGRINYA" in rule:
+    if "'Tigrinya'" in rule:
         script, letters = patterns
         return bool((not tigrinya or re.fullmatch(script, value)) and re.fullmatch(letters, value)) and len(value) <= 100
     return all(re.fullmatch(p, value) for p in patterns) and len(value) <= 100

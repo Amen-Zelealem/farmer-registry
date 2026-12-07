@@ -6,17 +6,13 @@ from openg2p_registry_core.models import (
     G2PPersonHistory, G2PGeoHistory
 )
 from ..services import G2PRegisterDomainServiceHouseholdMember
-from .enums import RelationshipToTheHeadEnum
 
 
 class G2PHouseholdMember:
 
     is_disabled: Mapped[bool] = mapped_column(Boolean, nullable=True)
     is_head: Mapped[bool] = mapped_column(Boolean, nullable=True)
-    relationship_to_the_head: Mapped[RelationshipToTheHeadEnum] = mapped_column(String, nullable=True)
-
-
-# All Register classes should have the prefix G2PRegister
+    relationship_to_the_head: Mapped[str] = mapped_column(String, nullable=True)  # Master Data RELATIONSHIP_TO_HEAD
 class G2PRegisterHouseholdMember(G2PRegister, G2PPerson, G2PGeo, G2PHouseholdMember):
     __tablename__ = "g2p_register_household_members"
 

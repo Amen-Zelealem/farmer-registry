@@ -18,14 +18,9 @@ from .utils.household_roster import (
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
-_HEAD_RELATIONSHIP = "SELF"
-
-
-def _allowed_relationships() -> set[str]:
-    # Lazy: ..models imports this module at load time (see models/household_member.py).
-    from ..models.enums import RelationshipToTheHeadEnum
-
-    return {item.value for item in RelationshipToTheHeadEnum}
+# The Master Data RELATIONSHIP_TO_HEAD code that marks the head; the other
+# codes are checked against that list (coded_values.py).
+_HEAD_RELATIONSHIP = "Head"
 
 # The members table of one intake save, handed from validate_domain_attributes
 # (no DB session) to validate_intake_parent_link (has the session and the
@@ -94,18 +89,13 @@ class G2PRegisterDomainServiceHouseholdMember(G2PRegisterDomainService):
         if self._is_head(record):
             return
         relationship = record.get("relationship_to_the_head")
-        if not is_blank(relationship) and str(relationship) not in _allowed_relationships():
-            validation_error(
-                "relationship_to_the_head must be one of "
-                + ", ".join(sorted(_allowed_relationships()))
-            )
         if is_blank(relationship):
             validation_error(
                 "relationship_to_the_head is required for every member who is not the head"
             )
         if str(relationship) == _HEAD_RELATIONSHIP:
             validation_error(
-                "relationship_to_the_head SELF is reserved for the head; tick is_head instead"
+                "relationship_to_the_head Head is reserved for the head; tick is_head instead"
             )
 
     @staticmethod

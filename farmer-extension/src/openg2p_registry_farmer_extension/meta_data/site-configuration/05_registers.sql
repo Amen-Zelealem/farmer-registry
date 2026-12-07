@@ -71,7 +71,7 @@ SET "filter_schema" = '[
   {"field_name": "first_name", "display_label": "First name", "filter_type": "text", "order": 1, "allowed_operators": ["eq", "contains"]},
   {"field_name": "last_name", "display_label": "Grandfather''s name", "filter_type": "text", "order": 2, "allowed_operators": ["eq", "contains"]},
   {"field_name": "gender", "display_label": "Gender", "filter_type": "dropdown", "order": 3, "allowed_operators": ["eq", "in"],
-   "options_source": [{"value": "MALE", "label": "Male"}, {"value": "FEMALE", "label": "Female"},
+   "options_source": [{"value": "Male", "label": "Male"}, {"value": "Female", "label": "Female"},
                       {"value": "OTHERS", "label": "Other"}, {"value": "UNKNOWN", "label": "Unknown"}]},
   {"field_name": "birth_date", "display_label": "Birth date", "filter_type": "date_range", "order": 4,
    "allowed_operators": ["eq", "gt", "gte", "lt", "lte", "between"]},

@@ -69,7 +69,9 @@ union parent is not a region of the geography. A row whose region has no match i
 and listed in the build report (none are, against the ETH-OAN pack). The animal, number of
 animals and livestock water source questions are required for mixed farmers as well as
 livestock farmers, for the farmer and for household members. Output:
-`odk/ATI_Farmers_Profile_ODK_Form_v4.xlsx`, version `2026.11.17.1`;
+`odk/ATI_Farmers_Profile_ODK_Form_v4.xlsx`, version `2026.12.03.1` (the ETH-OAN pack's renamed codes:
+`read_write`, `crop`, `rainfall`, `tractor`, ...; the transform still reads a submission of the earlier
+`2026.11.17.1` form, whose codes it maps to the new ones);
 `test/unit/test_odk_mds_form.py` checks the build against a small pack and
 `farmer-extension/tests/test_odk_mds_codes.py` the transform's pass-through.
 

@@ -8,6 +8,7 @@ import json
 import logging
 
 # Absolute: tests load this file by path, with no parent package.
+from openg2p_registry_farmer_extension.register_domain.codelists import ADDED, RENAMED, current
 from openg2p_registry_farmer_extension.register_domain.derived import ingested_email
 from openg2p_registry_farmer_extension.register_domain.name_rules import name_problems
 
@@ -21,8 +22,12 @@ SECTIONS = ("farmer_household_lookup", "farmer_identity",
     "farmer_membership", "farmer_documents")
 
 
+def _key(value):
+    return str(value or "").strip().upper().replace(" ", "_").replace("-", "_")
+
+
 def code(value, aliases=None, prefix=""):
-    text = str(value or "").strip().upper().replace(" ", "_").replace("-", "_")
+    text = _key(value)
     if not text:
         return None
     if aliases and text in aliases:
@@ -71,26 +76,43 @@ def clean(record):
     return {k: v for k, v in record.items() if v is not None and v != ""}
 
 
-CROPS = {"WHEAT":"CROP_BREAD_WHEAT", "BREAD_WHEAT":"CROP_BREAD_WHEAT",
-    "MALT":"CROP_MALT_BARLEY", "NUG":"CROP_NOUG", "FALSE_BANANA":"CROP_ENSET",
-    "KORERIMA":"CROP_KORARIMA", "UNKNOWN":"CROP_OTHER"}
-LANGUAGES = {"AFAAN_OROMOO":"AFAAN_OROMO", "AFAAN_OROMO":"AFAAN_OROMO",
-    "AMHARIC":"AMHARIC", "GURAGE":"GURAGIGNA", "HADIYYA":"HADIYYISA",
-    "KAFA":"KAFI_NOONOO", "SIDAMO":"SIDAAMU_AFOO"}
-WATER = {"RAINFALL":"WS_RAINFED", "IRRIGATION_GROUND":"WS_IRRIGATION_GROUND",
-    "IRRIGATION_SURFACE":"WS_IRRIGATION_SURFACE", "WELL_WATER":"WS_WELL_GROUND",
-    "WATER_HARVESTING":"WS_WATER_HARVESTING", "SURFACE_WATER":"WS_SURFACE_WATER"}
-MACHINERY = {"TRACTOR":"MACH_TRACTOR", "PLANTER":"MACH_PLANTER",
-    "COMBINE":"MACH_COMBINE", "COMBINE_HARVESTER":"MACH_COMBINE",
-    "THRESHER":"MACH_THRESHER", "ROW_PLANTER":"MACH_ROW_PLANTER",
-    "HARVESTER":"MACH_HARVESTER", "COMBINER":"MACH_COMBINER",
-    "MULTI_CROP_TRASHER":"MACH_MULTI_CROP_TRASHER",
-    "MAIZE_SHELLER":"MACH_MAIZE_SHELLER", "RICE_POLISHER":"MACH_RICE_POLISHER"}
-INCOME = {"CROP":"SOI_CROP_PRODUCTION", "CROP_PRODUCTION":"SOI_CROP_PRODUCTION",
-    "LIVESTOCK":"SOI_LIVESTOCK_PRODUCTION", "LIVESTOCK_PRODUCTION":"SOI_LIVESTOCK_PRODUCTION",
-    "GOV_NGO":"SOI_GOVERNMENT_NGO_SUPPORT", "OTHER":"SOI_OTHERS"}
-RELATIONSHIP = {"WIFE":"SPOUSE", "HUSBAND":"SPOUSE", "SON":"CHILD", "DAUGHTER":"CHILD",
-    "OTHER":"OTHER_RELATIVE"}
+def mds(list_id, extra=None):
+    """ODK answer -> Master Data code for one list (the ETH-OAN pack's codes).
+
+    Every code the list renamed is read by its old spelling (the v4 form offered
+    those) and its new one (the v2/v3 forms' names are the new codes), and every
+    code it added by its own; extra adds ODK spellings that are no code. An
+    answer the table does not know stays upper case, for native validation.
+    """
+    table = {}
+    for old, new in RENAMED.get(list_id, {}).items():
+        table[_key(old)] = table[_key(new)] = new
+    for new in ADDED.get(list_id, ()):
+        table[_key(new)] = new
+    table.update(extra or {})
+    return table
+
+
+# Gen1 has Malt Barley twice (malt_barley and the primary commodity malt); the pack has one value, malt_barley.
+CROPS = mds("CROP_COMMODITY", {"BREAD_WHEAT": "CROP_BREAD_WHEAT", "FALSE_BANANA": "enset",
+    "UNKNOWN": "CROP_OTHER", "MALT": "malt_barley"})
+LANGUAGES = mds("LANGUAGE")
+WATER = mds("WATER_SOURCE")
+MACHINERY = mds("FARM_MACHINERY", {"COMBINE": "combine_harvester", "THRESHER": "multi_crop_trasher",
+    "ROW_PLANTER": "planter"})
+INCOME = mds("SOURCE_OF_INCOME", {"CROP_PRODUCTION": "crop", "LIVESTOCK_PRODUCTION": "livestock"})
+# The v2/v3 forms' Wife and Husband are the pack's "Wife - Head" and "Husband - Head".
+RELATIONSHIP = mds("RELATIONSHIP_TO_HEAD", {"WIFE": "Wife - Head", "HUSBAND": "Husband - Head"})
+GENDER = mds("GENDER", {"M": "Male", "F": "Female"})
+EDUCATION = mds("EDUCATION_LEVEL")
+FARMING = mds("FARMING_TYPE")
+MARITAL = mds("MARITAL_STATUS")
+ROLES = mds("FARMER_CLUSTER_ROLE")
+LAND_OWNERSHIP = mds("LAND_OWNERSHIP_TYPE")
+LIVESTOCK = mds("LIVESTOCK_TYPE")
+FINANCE = mds("FINANCE_ACCESS_TYPE")
+HEAD = RENAMED["RELATIONSHIP_TO_HEAD"]["SELF"]
+MALE, FEMALE = RENAMED["GENDER"]["MALE"], RENAMED["GENDER"]["FEMALE"]
 
 
 def location(locale, gps):
@@ -157,9 +179,11 @@ def intake_sections(d):
     middle = personal.get("father_name_english") or personal.get("middle_name")
     last = personal.get("grandfather_name_english") or personal.get("last_name")
     full_name = " ".join(str(x).strip() for x in (first,middle,last) if x)
-    gender = code(personal.get("gender"), {"M":"MALE","F":"FEMALE"})
+    gender = code(personal.get("gender"), GENDER)
     fin = national.get("national_fin") or national.get("national_fan") or national.get("national_uid")
     fin = "".join(str(fin or "").split()) or None
+    # Partners search the IDs exactly (the partner API's UIN and RID types), so both are kept without spaces.
+    rid = "".join(str(national.get("national_rid") or "").split()) or None
     reference = d.get("farmer_reference_id_section") or d.get("farmer_reference_id") or {}
     reference = reference.get("farmer_reference_id") if isinstance(reference, dict) else reference
     # The consent question's one choice is "agree"; it is left out when unanswered.
@@ -168,7 +192,7 @@ def intake_sections(d):
     output = {key: [] for key in SECTIONS}
     output[SECTIONS[3]] = [{}]
     output[SECTIONS[0]] = [clean({"is_household_head":is_head,"link_internal_record_id":household_id})]
-    output[SECTIONS[1]] = [clean({"consent_form":consent,"foundational_id":fin,"rid":national.get("national_rid"),
+    output[SECTIONS[1]] = [clean({"consent_form":consent,"foundational_id":fin,"rid":rid,
         "odk_farmer_id":reference,"has_national_id":boolean(national.get("national_id")),
         "import_source":"ODK", "odk_instance_id":(d.get("meta") or {}).get("instanceID") or d.get("__id"),
         "enumerator_name":survey.get("enumerator_name") or system.get("submitterName"),
@@ -208,26 +232,27 @@ def intake_sections(d):
         "other_local_language":str(locale.get("other_local_language") or "").strip() or None,
         "gender":gender,"birth_date":day(personal.get("date_of_birth")),
         "birth_date_ec":day(personal.get("date_of_birth_ec")),"estimated_age":personal.get("age"),
-        "marital_status":code(socio.get("marital_status")),"has_personal_phone":boolean(personal.get("has_personal_phone") or personal.get("phone_number")),
-        "farming_type":code(personal.get("farming_type"), {"CROP_FARMING":"CROP","LIVESTOCK_FARMING":"LIVESTOCK","MIXED_FARMING":"MIXED"}),
+        "marital_status":code(socio.get("marital_status"), MARITAL),"has_personal_phone":boolean(personal.get("has_personal_phone") or personal.get("phone_number")),
+        "farming_type":code(personal.get("farming_type"), FARMING),
         "email":email,"emails":[{"address":email,"is_primary":True}] if email else None})]
     photo = (d.get("farmer_photo_section") or {}).get("farmer_photo") or personal.get("farmer_photo") or d.get("farmer_photo")
     if photo:
         output[SECTIONS[3]] = [{"record_image_document_id":photo}]
-    for key, kind in (("primary_phone_number","PRIMARY"),("secondary_phone_number","SECONDARY"),("other_phone_number","OTHER")):
+    # Master Data PHONE_NUMBER_TYPE codes.
+    for key, kind in (("primary_phone_number","primary"),("secondary_phone_number","secondary"),("other_phone_number","other")):
         phone = str(personal.get(key) or "").strip().replace(" ", "").replace("-", "")
         if phone.startswith("+251"):
             phone = phone[4:]
         elif phone.startswith("251"):
             phone = phone[3:]
         if phone:
-            output[SECTIONS[4]].append({"phone_number":phone,"phone_type":kind,"country_code":"ET","is_primary":kind=="PRIMARY",
-                "is_own_phone":kind!="OTHER"})
+            output[SECTIONS[4]].append({"phone_number":phone,"phone_type":kind,"country_code":"ET","is_primary":kind=="primary",
+                "is_own_phone":kind!="other"})
     # A farmer who gave only a secondary or other number still has a primary one:
     # the farmer's own phone list marks its first number primary (derivations.py).
     if output[SECTIONS[4]] and not any(p["is_primary"] for p in output[SECTIONS[4]]):
         output[SECTIONS[4]][0]["is_primary"] = True
-    output[SECTIONS[5]] = [clean({"education_level":code(socio.get("education_level"),{"READ_WRITE":"CAN_READ_AND_WRITE"}),
+    output[SECTIONS[5]] = [clean({"education_level":code(socio.get("education_level"),EDUCATION),
         "income_sources":codes(socio.get("income_source"),INCOME),
         "source_of_income":single(codes(socio.get("income_source"),INCOME)),
         "source_of_income_other":socio.get("other_income_source"),
@@ -240,7 +265,7 @@ def intake_sections(d):
                 **{key: names.get(key) for key in ("first_name_local","middle_name_local","last_name_local",
                     "first_name_amharic","father_name_amharic","grandfather_name_amharic")},
                 "estimated_age":whole_number(personal.get("age")),
-                "birth_date":day(personal.get("date_of_birth")),"is_head":True,"relationship_to_the_head":"SELF"}))
+                "birth_date":day(personal.get("date_of_birth")),"is_head":True,"relationship_to_the_head":HEAD}))
         raw_members = rows((d.get("other_hh_members") or {}).get("other_hh_members_repeat")) + \
             rows((d.get("other_farmers_in_hh") or {}).get("other_farmers_repeat")) + rows(d.get("other_farmers_repeat"))
         for member in raw_members:
@@ -261,10 +286,13 @@ def intake_sections(d):
                 "grandfather_name_amharic":mp.get("hh_member_grandfather_name_amharic") or amharic[2],
                 "estimated_age":whole_number(mp.get("hh_member_age") or mp.get("hh_member_calculated_dob_age")
                     or member.get("member_age")),
-                "gender":code(member.get("member_gender") or mp.get("hh_member_gender")),
+                "gender":code(member.get("member_gender") or mp.get("hh_member_gender"), GENDER),
                 "birth_date":day(member.get("member_dob") or mp.get("hh_member_date_of_birth")),
                 "is_head":boolean(member.get("is_head")) or False,
-                "relationship_to_the_head":code(member.get("household_relationship") or mp.get("hh_member_relationship"),RELATIONSHIP),
+                # The v4 form's Spouse and Child are recorded by gender (Wife - Head, Son, ...).
+                "relationship_to_the_head":current("RELATIONSHIP_TO_HEAD",
+                    code(member.get("household_relationship") or mp.get("hh_member_relationship"),RELATIONSHIP),
+                    code(member.get("member_gender") or mp.get("hh_member_gender"), GENDER)),
                 "odk_member_id":member.get("member_reference_id") or (member.get("hh_member_reference_id_section") or {}).get("hh_memeber_farmer_reference_id"),
                 "certificate_storage_id":member.get("hh_member_land_certificate") or next((land.get("hh_member_land_certificate") for land in rows((member.get("hh_member_land_info") or {}).get("hh_member_land_info_repeat")) if land.get("hh_member_land_certificate")), None)}))
         if members:
@@ -278,8 +306,8 @@ def intake_sections(d):
                 children = None
             output[SECTIONS[6]] = [clean({"household_head":head_name,"size_of_group":len(members),
                 "number_of_children":children,
-                "number_of_male_members":sum(m.get("gender")=="MALE" for m in members),
-                "number_of_female_members":sum(m.get("gender")=="FEMALE" for m in members),
+                "number_of_male_members":sum(m.get("gender")==MALE for m in members),
+                "number_of_female_members":sum(m.get("gender")==FEMALE for m in members),
                 "other_land_owner":any((m.get("hh_member_land_info") or {}).get("hh_member_land_info_repeat") for m in raw_members),
                 "other_farmer_in_household":boolean(((d.get("other_farmers_in_hh") or {}).get("other_farmers_in_hh_section") or d.get("other_farmers_in_hh") or {}).get("additional_farmers")),
                 "father_included":boolean(questions.get("father_included")),"mother_included":boolean(questions.get("mother_included"))})]
@@ -291,10 +319,10 @@ def intake_sections(d):
     lands = rows((d.get("land_info") or {}).get("land_info_repeat")) or rows(d.get("land_info_repeat"))
     for land in lands:
         output[SECTIONS[9]].append(clean({"internal_record_id":land.get("oan_land_id"),"land_id":land.get("land_id"),
-            "land_ownership_type":code(land.get("land_ownership")),"land_size":number(land.get("total_land_area") or land.get("land_area")),
+            "land_ownership_type":code(land.get("land_ownership"), LAND_OWNERSHIP),"land_size":number(land.get("total_land_area") or land.get("land_area")),
             "unit":code(land.get("land_unit") or "HECTARE"),"certificate_storage_id":land.get("land_certificate"),
             "land_kebele":land_kebele(land),"farming_type":code(land.get("farming_type") or personal.get("farming_type"),
-                {"CROP_FARMING":"CROP","LIVESTOCK_FARMING":"LIVESTOCK","MIXED_FARMING":"MIXED"})}))
+                FARMING)}))
     crop_rows = list(rows((d.get("crop_information") or {}).get("crop_repeat")) or rows(d.get("crop_repeat")))
     animal_rows = list(rows((d.get("livestock_info") or {}).get("livestock_repeat")) or rows(d.get("livestock_repeat")))
     # The actual ATI form asks these in root sibling groups. Keep one input
@@ -338,12 +366,12 @@ def intake_sections(d):
             access_to_machinery=boolean(farm_inputs.get("machinery_use") or farm_inputs.get("machinery_access") or farm_inputs.get("access_to_machinery")),
             machinery_types=codes(farm_inputs.get("machinery_type") or farm_inputs.get("type_of_machinery"),MACHINERY),
             machinery_type=single(codes(farm_inputs.get("machinery_type") or farm_inputs.get("type_of_machinery"),MACHINERY)),
-            access_to_finance=boolean(farm_inputs.get("access_to_finance") or farm_inputs.get("finance_access")),finance_access_types=codes(farm_inputs.get("finance_access_type") or farm_inputs.get("finance")),
-            finance_access_type=single(codes(farm_inputs.get("finance_access_type") or farm_inputs.get("finance"))),
+            access_to_finance=boolean(farm_inputs.get("access_to_finance") or farm_inputs.get("finance_access")),finance_access_types=codes(farm_inputs.get("finance_access_type") or farm_inputs.get("finance"),FINANCE),
+            finance_access_type=single(codes(farm_inputs.get("finance_access_type") or farm_inputs.get("finance"),FINANCE)),
             irrigation_type=code(farm_inputs.get("irrigation_type")))
         output[SECTIONS[11]].append(clean(record))
     for animal in animal_rows:
-        output[SECTIONS[12]].append(clean({"livestock_type":code(animal.get("animal_rep") or animal.get("animal"),prefix="LSTK_"),
+        output[SECTIONS[12]].append(clean({"livestock_type":code(animal.get("animal_rep") or animal.get("animal"),LIVESTOCK,"LSTK_"),
             "head_count":int(animal["num_animals"]) if animal.get("num_animals") not in (None,"") else None,
             "water_sources":codes(animal.get("livestock_water_source"),WATER),
             "livestock_system":code(animal.get("livestock_system")),"gender":code(animal.get("gender")),
@@ -352,7 +380,7 @@ def intake_sections(d):
     output[SECTIONS[13]] = [clean({"is_primary_cooperative_member":boolean(membership.get("primary_cooperative")),
         "primary_cooperative_name":membership.get("other_primary_cooperative") if str(membership.get("name_of_primary_cooperative", "")).lower()=="other" else membership.get("name_of_primary_cooperative"),
         "is_cooperative_union_member":boolean(membership.get("coop_union")),"cooperative_union_name":membership.get("other_coop_union") if str(membership.get("name_of_coop_union") or membership.get("name_of_union") or "").lower()=="other" else membership.get("name_of_coop_union") or membership.get("name_of_union"),
-        "is_farmer_cluster_member":boolean(membership.get("farmer_cluster")),"farmer_cluster_role":code(membership.get("farmer_role")),
+        "is_farmer_cluster_member":boolean(membership.get("farmer_cluster")),"farmer_cluster_role":code(membership.get("farmer_role"),ROLES),
         "primary_commodity":code(membership.get("primary_commodity"),CROPS,"CROP_")})]
     doc = national.get("identity_document") or national.get("identity_document_image")
     doc_type = code(national.get("identity_document_type"))

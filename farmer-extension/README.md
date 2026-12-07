@@ -83,6 +83,7 @@ registry is the source (`meta_data/50_outgestion.sql`, templates in
 | What | How |
 |---|---|
 | Lookup | the signed, consent-checked DCI search on the partner API. Its response is the farmer extension's own template plus a `farmer_reference` block: every Farmer-tab field except the Fayda verification, the documents and the staff who created or approved the record (identity and other IDs, names in English and the farmer's own language, personal, socio-economic and health details, all phone numbers, email, address, map pin and location), and the photo as its bytes with a SHA-256 (`register_domain/services/dci_photo.py`). Its approval time is the latest approval of the farmer or of one of its phone numbers. `templates/farmer_dci_search_response.j2` is upstream's template unchanged with the block as its last object; `test/unit/test_dci_search_response.py` fails when upstream's template changes until it is copied in again. A Consent Manager policy with scope `farmer_reference` releases that block only; `meta_data/data-scopes/farmer_reference.json` lists its fields |
+| Search keys | a partner (Crop, Livestock, or a system outside OpenG2P) finds a farmer by any ID it has: `FARMER_ID` or `FID` (Farmer ID, `functional_record_id`, every farmer has one), `UIN` / `FAN` / `FIN` (Fayda ID, `foundational_id`, optional) or `RID` (Fayda registration ID, `rid`, optional), as an `idtype-value` query or an `expression` (`$or` for "any of these IDs"). The types are set in the Helm values (`REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS`, `..._DCI_ALLOWED_SEARCH_FIELDS`), not left to the platform defaults. The record's `identifier` lists send each ID the person has under the same type, so a receiver can search again with any of them; the farmer's Farmer ID is sent as `FARMER_ID` (OpenG2P's G2P-5719) and a household member's own ID as `FID`; a farmer without a Fayda ID is never sent with the Farmer ID labelled `UIN` (`test/unit/test_dci_identifiers.py`) |
 | Change notice | outgestion publishes `farmer-registry.farmer-profile.changed.v1` (event id, farmer id, FIN or FAN; no personal details) to the WebSub topic of the same name (Kafka `farmer_registry_farmer_profile_changed_v1`) on every approved farmer change; receivers fetch the details through the lookup |
 | Seed | `LOAD_TEMPLATES=true` uploads both templates (`farmer_dci_search_response.j2`, `farmer_registry_farmer_profile_changed_v1.j2`); the Farmer register's `outgest_applicable` is on |
 
@@ -221,8 +222,8 @@ name; these map:
 | Previous field | Gen2 |
 |---|---|
 | `given_name`, `family_name`, `gf_name_eng` | `first_name`, `middle_name`, `last_name` |
-| Gen1 `first_name_amh`, `family_name_amh`, `gf_name_amh` | `first_name_local`, `middle_name_local`, `last_name_local`, with `language_spoken` = `AMHARIC` |
-| legacy OAN (Gen1) `*_om` (Afaan Oromo) | `*_local`, with `language_spoken` = `AFAAN_OROMO` |
+| Gen1 `first_name_amh`, `family_name_amh`, `gf_name_amh` | `first_name_local`, `middle_name_local`, `last_name_local`, with `language_spoken` = `Amharic` |
+| legacy OAN (Gen1) `*_om` (Afaan Oromo) | `*_local`, with `language_spoken` = `Afaan Oromoo` |
 | `birthdate_ec`, `collected_ec`, `expiry_date_ec` | derived again from the Gregorian date (`*_ec`) |
 | `age` | `estimated_age` |
 | `is_disabled` | `disabled` |
@@ -270,6 +271,27 @@ raise first.
 `site-configuration/17_multi_choice.sql` (block 1) and `site-configuration/21_renamed_section_data.sql` rewrite
 rows in the register, history and intake tables that earlier seeds wrote. They are data
 migrations, not configuration: retire them once every environment has applied them.
+
+`site-configuration/27_compact_ids.sql` is one too: it takes whitespace out of stored Fayda IDs
+(`foundational_id`) and Fayda registration IDs (`rid`) on the farmer and household-member register and
+intake rows, because partners find a farmer by an exact match on them, and every channel now stores them
+without whitespace. It then reports (a NOTICE in the seed log, never an error) the Fayda IDs and RIDs more
+than one non-archived farmer holds: new saves refuse a shared ID, existing ones are for the registry team
+to resolve.
+
+`site-configuration/87_zz_codelist_codes.sql` is one too: the ETH-OAN pack renamed the codes of the
+lists in `register_domain/codelists.py` (`CAN_READ_AND_WRITE` is `read_write`, `SOI_CROP_PRODUCTION` is
+`crop`, `MALE` is `Male`, ...), and it moves stored rows, change request payloads and the codes' display
+text to the new codes. The ODK transform, the file import and the form metadata use the new codes; the
+ODK transform and the DCI templates still read the old ones.
+
+The server keeps no copy of a Master Data list. Every coded field (education level, source of income,
+land ownership, relationship to the head, ...) is checked against the Master Data list its form widget
+offers (`register_domain/services/coded_values.py`, `CHOICES_BY_REGISTER`), so a code Master Data adds is
+accepted with no code change. When Master Data cannot be read a save still goes through unchecked, and
+Submit waits until the codes can be checked. A few codes the rules depend on stay named in the code
+(`Head`, `owner`/`tenant`/`hybrid`, `livestock_farming`/`mixed_farming`, `other`): renaming one of
+those in Master Data needs a code change and a data migration.
 
 ## Seed data lives in openg2p-data
 

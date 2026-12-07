@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 
-from .domain_validation_utils import as_bool, fallback_record_name, validate_enum_values
+from .domain_validation_utils import as_bool, fallback_record_name
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -19,21 +19,14 @@ _DEPENDENT_MEMBERSHIP_FIELDS = {
 
 
 
-def _enum_fields() -> dict:
-    # Imported lazily: ..models imports these services at module level, so a
-    # top-level import here would be circular whenever services load first.
-    from ..models.enums import FarmerClusterRoleEnum
-
-    return {"farmer_cluster_role": FarmerClusterRoleEnum}
-
 
 class G2PRegisterDomainServiceMembershipDetails(G2PRegisterDomainService):
     async def validate_domain_attributes(self, records: list[dict]):
         for record in records:
-            # Drop dependent values before the enum check so a leftover cluster
-            # role is removed rather than rejected when membership is not yes.
+            # Drop dependent values before the Master Data check (coded_values.py)
+            # so a leftover cluster role is removed rather than rejected when
+            # membership is not yes.
             self._clear_dependent_membership_fields(record)
-            validate_enum_values(record, _enum_fields())
 
     @staticmethod
     def _clear_dependent_membership_fields(record: dict) -> bool:

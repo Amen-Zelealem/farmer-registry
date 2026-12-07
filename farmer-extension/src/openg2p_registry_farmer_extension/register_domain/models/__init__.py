@@ -13,19 +13,6 @@ from .land import G2PRegisterLand, G2PRegisterHistoryLand, G2PIntakeFormLand
 from .farm_inputs import G2PRegisterFarmInputs, G2PRegisterHistoryFarmInputs, G2PIntakeFormFarmInputs
 from .livestock import G2PRegisterLivestock, G2PRegisterHistoryLivestock, G2PIntakeFormLivestock
 from .membership_details import G2PRegisterMembershipDetails, G2PRegisterHistoryMembershipDetails, G2PIntakeFormMembershipDetails
-from .enums import (
-    DisabilityTypeEnum,
-    DisabilitySeverityEnum,
-    LanguageSpokenEnum,
-    LandOwnershipTypeEnum,
-    LandSizeUnitEnum,
-    CurrentLandUseEnum,
-    FarmingTypeEnum,
-    CropEndUseEnum,
-    LivestockSystemEnum,
-    FarmerClusterRoleEnum,
-    RelationshipToTheHeadEnum,
-)
 
 G2PRegisterFarmer = _FarmerRegister
 G2PIntakeFormFarmer = _FarmerIntakeForm

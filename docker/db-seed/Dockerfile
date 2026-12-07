@@ -30,7 +30,7 @@ COPY docker/db-seed/reporting_views.sql /seed/reporting_views.sql
 # (samples/photos/<individual_id>.webp) and the OAN theme. The sample
 # people come from Master Data's API.
 ARG OPENG2P_DATA_REPO=https://github.com/Centre-for-Open-Societal-Systems/openg2p-data.git
-ARG OPENG2P_DATA_REF=97e142e9a1d6d5604a93267a1f5d7de141058065
+ARG OPENG2P_DATA_REF=cda0281a3922b070294f3581cf881b1f991640da
 RUN rm -rf /openg2p-data && mkdir -p /openg2p-data && cd /openg2p-data \
     && git init -q && git remote add origin ${OPENG2P_DATA_REPO} \
     && git fetch -q --depth 1 origin ${OPENG2P_DATA_REF} && git checkout -q FETCH_HEAD \

@@ -44,16 +44,21 @@ def test_hectares():
 
 
 def test_land_rollup():
-    rollup = derived.land_rollup([("OWNER", 2.5), ("TENANT", 3.5), ("CROP_SHARE", 1.0)])
+    rollup = derived.land_rollup([("owner", 2.5), ("tenant", 3.5), ("CROP_SHARE", 1.0)])
     assert rollup == {"total_plots": 3, "total_land_area": 7.0, "total_land_owned_area": 2.5, "total_land_rent_area": 3.5,
-                      "total_land_crop_sharing_area": 1.0, "land_ownership": "HYBRID"}
-    assert derived.land_rollup([("OWNER", 1), ("OWNER", 2)])["land_ownership"] == "OWNER"
-    assert derived.land_rollup([("CROP_SHARE", 1)])["land_ownership"] == "HYBRID"
+                      "total_land_crop_sharing_area": 1.0, "land_ownership": "hybrid"}
+    assert derived.land_rollup([("owner", 1), ("owner", 2)])["land_ownership"] == "owner"
+    assert derived.land_rollup([("CROP_SHARE", 1)])["land_ownership"] == "hybrid"
+    # Only crop-share parcels are crop sharing; a family gift counts in the total only.
+    rollup = derived.land_rollup([("crop_share", 1.0), ("CROP_SHARE", 0.5), ("family_gift", 2.0), (None, 4.0)])
+    assert rollup["total_land_crop_sharing_area"] == 1.5
+    assert rollup["total_land_area"] == 7.5
+    assert rollup["total_land_owned_area"] == rollup["total_land_rent_area"] == 0
     assert derived.land_rollup([])["land_ownership"] is None
     assert derived.land_rollup([])["total_land_area"] == 0
     assert derived.land_rollup([])["total_plots"] == 0
     # A parcel without a size or type is still a plot.
-    assert derived.land_rollup([(None, None), ("OWNER", 1.0)])["total_plots"] == 2
+    assert derived.land_rollup([(None, None), ("owner", 1.0)])["total_plots"] == 2
 
 
 def test_primary_phone_of():
@@ -117,13 +122,13 @@ def test_farmer_search_text_is_ids_and_names_only():
 
 
 def test_local_name_in_a_geez_language_must_be_geez():
-    assert derived.local_name_problems({"language_spoken": "AMHARIC", "first_name_local": "አበበ"}) == []
-    problem, = derived.local_name_problems({"language_spoken": "TIGRINYA", "first_name_local": "Abebe"})
+    assert derived.local_name_problems({"language_spoken": "Amharic", "first_name_local": "አበበ"}) == []
+    problem, = derived.local_name_problems({"language_spoken": "Tigrinya", "first_name_local": "Abebe"})
     assert problem.startswith("First name (farmer's language): Tigrinya is written in Ethiopic (Ge'ez) script")
 
 
 def test_local_name_in_a_latin_language_is_kept_as_typed():
-    assert derived.local_name_problems({"language_spoken": "AFAAN_OROMO", "first_name_local": "Caaltuu"}) == []
+    assert derived.local_name_problems({"language_spoken": "Afaan Oromoo", "first_name_local": "Caaltuu"}) == []
 
 
 def test_local_name_needs_its_language():

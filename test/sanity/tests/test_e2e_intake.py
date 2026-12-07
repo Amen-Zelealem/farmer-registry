@@ -48,7 +48,7 @@ def approve(cfg, staff_client, submission_id):
 @pytest.mark.e2e
 def test_staff_intake_save_readback_approval(cfg, staff_client):
     record = {"edit_action": "ADD", "is_household_head": False,
-              "first_name": "Genintaketest", "last_name": "Local", "gender": "MALE",
+              "first_name": "Genintaketest", "last_name": "Local", "gender": "Male",
               "birth_date": "1990-01-01", "estimated_age": 36,
               "latitude": "9.03", "longitude": 38.7469, "altitude": "1800"}
     common = {"section_register_id": cfg.farmer_register_id, "form_id": FORM_ID,

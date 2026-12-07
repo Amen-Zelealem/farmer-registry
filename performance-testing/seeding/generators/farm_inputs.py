@@ -4,7 +4,7 @@ import random
 
 from common import base_register_fields, join_search_text
 
-WATER_SOURCES = ["RAINFED", "IRRIGATION_GW", "IRRIGATION_SURFACE", "WELL", "WATER_HARVESTING", "SURFACE_WATER"]
+WATER_SOURCES = ["rainfall", "irrigation_ground", "irrigation_surface", "well_water", "water_harvesting", "surface_water"]
 
 SEARCH_TEXT_FIELDS = ["water_source"]
 

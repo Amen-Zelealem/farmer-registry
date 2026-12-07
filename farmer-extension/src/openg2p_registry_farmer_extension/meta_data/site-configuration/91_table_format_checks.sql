@@ -39,8 +39,8 @@ BEGIN
       jsonb_path_query(s.section_ui_schema::jsonb, 'lax $.** ? (@."widget-id" == "land_ownership")') w
     WHERE s.section_id = 'farmer_land_summary' AND w ->> 'widget' = 'select'
       AND (SELECT array_agg(o ->> 'value' ORDER BY o ->> 'value')
-           FROM jsonb_array_elements(w #> '{widget-data-source,options}') o) = ARRAY['HYBRID', 'OWNER', 'TENANT']) THEN
-    RAISE EXCEPTION 'The land ownership summary is not a select of OWNER, TENANT and HYBRID';
+           FROM jsonb_array_elements(w #> '{widget-data-source,options}') o) = ARRAY['hybrid', 'owner', 'tenant']) THEN
+    RAISE EXCEPTION 'The land ownership summary is not a select of owner, tenant and hybrid';
   END IF;
 
   -- Column order of the phone, lands and farm input tables.

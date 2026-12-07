@@ -4,24 +4,16 @@ from datetime import date
 from openg2p_registry_core.services import G2PRegisterDomainService
 
 
-from .domain_validation_utils import as_float, as_int, fallback_record_name, validate_enum_values, validation_error
+from .domain_validation_utils import as_float, as_int, fallback_record_name, validation_error
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
 
 
-def _enum_fields() -> dict:
-    # Imported lazily: ..models imports these services at module level, so a
-    # top-level import here would be circular whenever services load first.
-    from ..models.enums import CurrentLandUseEnum, FarmingTypeEnum, LandOwnershipTypeEnum, LandSizeUnitEnum
-
-    return {"land_ownership_type": LandOwnershipTypeEnum, "unit": LandSizeUnitEnum, "current_land_use": CurrentLandUseEnum, "farming_type": FarmingTypeEnum}
-
 
 class G2PRegisterDomainServiceLand(G2PRegisterDomainService):
     async def validate_domain_attributes(self, records: list[dict]):
         for record in records:
-            validate_enum_values(record, _enum_fields())
             self._validate_land_size(record)
             self._validate_year_of_acquisition(record)
 

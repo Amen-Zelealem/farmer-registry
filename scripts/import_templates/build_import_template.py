@@ -21,6 +21,7 @@ template refuses a value it cannot read (naming the column), and the intake's ow
 when the intake is saved and finalized.
 """
 import argparse
+import importlib.util
 import json
 import re
 import sys
@@ -96,8 +97,24 @@ def pinned_ref():
     return match.group(1)
 
 
+def _renamed():
+    """register_domain/codelists.py RENAMED: old codes the registry moves to new ones and no longer stores."""
+    path = REPO / "farmer-extension" / "src" / "openg2p_registry_farmer_extension" / "register_domain" / "codelists.py"
+    spec = importlib.util.spec_from_file_location("codelists", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.RENAMED
+
+
+RENAMED = _renamed()
+
+
 def lists_from_pack(pack):
-    """attribute_id -> [(code, label)] for the lists the columns use, from every JSON file of the pack."""
+    """attribute_id -> [(code, label)] for the lists the columns use, from every JSON file of the pack.
+
+    A code the registry has renamed (codelists.RENAMED) is left out even where the pack keeps it next to
+    its new code (BASIC and basic): the import matches codes whatever their case, and must write the new one.
+    """
     wanted = {spec[3] for spec in COLUMNS.values() if spec[3] and spec[3] != YES_NO}
     found = {}
     for path in sorted(Path(pack).rglob("*.json")):
@@ -107,8 +124,10 @@ def lists_from_pack(pack):
             continue
         if isinstance(data, dict) and data.get("attribute_id") in wanted and isinstance(data.get("values"), list):
             values = sorted(data["values"], key=lambda v: (v.get("sort_order") or 0, v.get("value_code") or ""))
+            replaced = set(RENAMED.get(data["attribute_id"], {}))
             found[data["attribute_id"]] = [[v["value_code"], v.get("value_display") or v["value_code"]]
-                                           for v in values if v.get("value_code") and v.get("is_active", True)]
+                                           for v in values if v.get("value_code") and v.get("is_active", True)
+                                           and v["value_code"] not in replaced]
     missing = sorted(wanted - set(found))
     if missing:
         raise SystemExit("not in the pack: " + ", ".join(missing))

@@ -27,7 +27,7 @@ async def _link_to_submission_farmer(row, session) -> None:
 
 
 class G2PFarmerPhone:
-    phone_type: Mapped[str] = mapped_column(String, nullable=True)  # PRIMARY, SECONDARY, OTHER
+    phone_type: Mapped[str] = mapped_column(String, nullable=True)  # Master Data PHONE_NUMBER_TYPE: primary, secondary, other
     phone_number: Mapped[str] = mapped_column(String, nullable=True)  # national number
     country_code: Mapped[str] = mapped_column(String, nullable=True)
     is_primary: Mapped[bool] = mapped_column(Boolean, nullable=True)

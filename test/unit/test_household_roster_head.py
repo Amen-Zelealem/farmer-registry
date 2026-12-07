@@ -141,7 +141,7 @@ def test_head_row_collapses_by_flag_even_if_spelled_differently(roster):
 
 
 def test_head_relationship_self_without_flag_collapses(roster):
-    head = person("Someone", "Else", None, "MALE", relationship_to_the_head="SELF")
+    head = person("Someone", "Else", None, "MALE", relationship_to_the_head="Head")
     assert counts(roster, [head, wife()], [farmer()]).size_of_group == 2
 
 

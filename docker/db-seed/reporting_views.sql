@@ -168,7 +168,7 @@ SELECT
     l.longitude,
 
     l.land_ownership_type,
-    (l.land_ownership_type = 'OWNER')          AS is_owner_operated,
+    (l.land_ownership_type = 'owner')          AS is_owner_operated,
     l.current_land_use,
     (l.current_land_use = 'AGRICULTURAL')      AS is_agricultural,
     l.farming_type,
@@ -378,7 +378,7 @@ SELECT
         WHEN a.age < 65    THEN '50_64'
         ELSE '65_PLUS'
      END)                                      AS age_band,
-    (f.gender = 'FEMALE')                      AS is_female,
+    (f.gender = 'Female')                      AS is_female,
 
     COALESCE(h.parcel_count, 0)                AS parcel_count,
     h.total_land_ha,

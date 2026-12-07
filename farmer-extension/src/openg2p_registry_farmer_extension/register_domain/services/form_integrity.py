@@ -474,8 +474,9 @@ async def _optional_for(submission, session) -> list[str]:
     return [] if mnemonic in OPTIONAL_HOUSEHOLD_REGISTERS else await optional_register_ids(session)
 
 
-async def fayda_id_holder(fin: str, *, internal_record_id: str | None, submission_id: str | None, session):
-    """('registered' | 'pending', row) for the first other farmer holding `fin`."""
+async def id_holder(column: str, value: str, *, internal_record_id: str | None, submission_id: str | None, session):
+    """('registered' | 'pending', row) for the first other farmer whose `column`
+    (foundational_id or rid), spaces removed, is `value`."""
     from openg2p_registry_core.models import G2PIntakeFormSubmission
     from openg2p_registry_core.models.enum import (
         ApprovalStatusEnum,
@@ -488,9 +489,9 @@ async def fayda_id_holder(fin: str, *, internal_record_id: str | None, submissio
     )
     from sqlalchemy import func, select
 
-    compact = func.replace(G2PRegisterFarmer.foundational_id, " ", "")
+    compact = func.replace(getattr(G2PRegisterFarmer, column), " ", "")
     query = select(G2PRegisterFarmer).where(
-        compact == fin, G2PRegisterFarmer.record_status != RecordStatusEnum.ARCHIVED.value
+        compact == value, G2PRegisterFarmer.record_status != RecordStatusEnum.ARCHIVED.value
     )
     if internal_record_id:
         query = query.where(G2PRegisterFarmer.internal_record_id != str(internal_record_id))
@@ -498,12 +499,12 @@ async def fayda_id_holder(fin: str, *, internal_record_id: str | None, submissio
     if row is not None:
         return "registered", row
 
-    compact = func.replace(G2PIntakeFormFarmer.foundational_id, " ", "")
+    compact = func.replace(getattr(G2PIntakeFormFarmer, column), " ", "")
     query = (
         select(G2PIntakeFormFarmer, G2PIntakeFormSubmission.application_reference)
         .join(G2PIntakeFormSubmission, G2PIntakeFormSubmission.submission_id == G2PIntakeFormFarmer.submission_id)
         .where(
-            compact == fin,
+            compact == value,
             G2PIntakeFormSubmission.draft_status == IntakeFormStatusEnum.FINAL.value,
             G2PIntakeFormSubmission.approval_status == ApprovalStatusEnum.PENDING.value,
         )
@@ -518,6 +519,18 @@ async def fayda_id_holder(fin: str, *, internal_record_id: str | None, submissio
     return None
 
 
+async def fayda_id_holder(fin: str, *, internal_record_id: str | None, submission_id: str | None, session):
+    """('registered' | 'pending', row) for the first other farmer holding the Fayda ID `fin`."""
+    return await id_holder("foundational_id", fin, internal_record_id=internal_record_id,
+                           submission_id=submission_id, session=session)
+
+
+async def rid_holder(rid: str, *, internal_record_id: str | None, submission_id: str | None, session):
+    """('registered' | 'pending', row) for the first other farmer holding the Fayda registration ID `rid`."""
+    return await id_holder("rid", rid, internal_record_id=internal_record_id,
+                           submission_id=submission_id, session=session)
+
+
 async def check_fayda_id_unique(record, label: str, session, messages: dict, *, submission_id=None) -> str | None:
     """A sentence when another farmer already holds this record's Fayda ID."""
     fin = fayda_id(_get(record, "foundational_id"))
@@ -526,13 +539,33 @@ async def check_fayda_id_unique(record, label: str, session, messages: dict, *, 
     held = await fayda_id_holder(
         fin, internal_record_id=_get(record, "internal_record_id"), submission_id=submission_id, session=session
     )
+    return _held_by_another(held, label, fin, messages)
+
+
+async def check_rid_unique(record, label: str, session, messages: dict, *, submission_id=None) -> str | None:
+    """A sentence when another farmer already holds this record's Fayda registration ID (RID).
+
+    Partners find a farmer by RID (the partner API's RID type), so two farmers
+    must not share one, the same rule as the Fayda ID. Only a new save is
+    checked: existing farmers that already share a RID are left as they are.
+    """
+    rid = fayda_id(_get(record, "rid"))
+    if not rid:
+        return None
+    held = await rid_holder(
+        rid, internal_record_id=_get(record, "internal_record_id"), submission_id=submission_id, session=session
+    )
+    return _held_by_another(held, label, rid, messages)
+
+
+def _held_by_another(held, label: str, value: str, messages: dict) -> str | None:
     if held is None:
         return None
     say = _Messages(messages or {})
     kind, found = held
     if kind == "registered":
         record_id = _get(found, "functional_record_id") or _get(found, "internal_record_id")
-        return say("fayda_fin_registered", label=label, fin=fin, name=holder_name(found), record=record_id)
+        return say("fayda_fin_registered", label=label, fin=value, name=holder_name(found), record=record_id)
     row, reference = found
-    return say("fayda_fin_pending", label=label, fin=fin, name=holder_name(row),
+    return say("fayda_fin_pending", label=label, fin=value, name=holder_name(row),
                record=reference or _get(row, "submission_id"))

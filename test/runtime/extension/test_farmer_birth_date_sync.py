@@ -56,7 +56,7 @@ class TestEthiopianBirthDateSync(unittest.TestCase):
             self.sync(record)
 
     def test_partial_update_without_either_key_is_untouched(self):
-        record = {"marital_status": "MARRIED"}
+        record = {"marital_status": "married"}
         self.sync(record)
         self.assertNotIn("birth_date", record)
         self.assertNotIn("birth_date_ec", record)

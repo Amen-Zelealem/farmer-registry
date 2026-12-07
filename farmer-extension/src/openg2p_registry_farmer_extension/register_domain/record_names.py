@@ -3,8 +3,9 @@
 record_name is the title of a record in the header, the register lists, the
 change request lists and the history. The platform stores it as text when the
 row is saved and has no Master Data lookup at that point, so child rows would
-otherwise be named after raw codes ("CROP_TEFF SEASON_MEHER"). Here a code is
-turned into words (prefix removed, underscores to spaces, capitalised), and a
+otherwise be named after raw codes ("faba_bean SEASON_MEHER"). Here a code,
+upper or lower case, is turned into words (prefix removed, underscores to
+spaces, capitalised), and a
 value that is already text (a cooperative's name) is kept as typed. The text
 Master Data shows for a code can differ from this wording (a commodity
 labelled "Teff for testing" is named "Teff"); the platform gives a name
@@ -16,7 +17,8 @@ This module has no database or framework imports, so it can be tested alone.
 import re
 from decimal import Decimal, InvalidOperation
 
-# field -> prefix its codes carry in Master Data lists
+# field -> prefix its codes carry in Master Data lists (the ETH-OAN pack's
+# commodity and livestock codes have none; older CROP_/LSTK_ codes still read)
 CODE_PREFIXES = {
     "commodity": "CROP_",
     "season": "SEASON_",
@@ -24,7 +26,7 @@ CODE_PREFIXES = {
     "breed": "BREED_",
 }
 
-_CODE = re.compile(r"^[A-Z0-9_]+$")
+_CODE = re.compile(r"^(?:[A-Z0-9_]+|[a-z0-9_]+)$")
 
 
 def _text(value) -> str:
@@ -32,7 +34,7 @@ def _text(value) -> str:
 
 
 def words(value, prefix: str = "") -> str:
-    """A code as words ("CROP_FABA_BEAN" -> "Faba Bean"); any other text unchanged."""
+    """A code as words ("faba_bean", "CROP_FABA_BEAN" -> "Faba Bean"); any other text unchanged."""
     text = _text(value)
     if not _CODE.match(text):
         return text

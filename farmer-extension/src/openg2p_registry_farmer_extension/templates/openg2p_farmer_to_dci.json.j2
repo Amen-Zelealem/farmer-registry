@@ -122,6 +122,31 @@
 {%- endif -%}
 {%- endmacro -%}
 
+{#- The IDs a person is known by, each under a DCI identifier type the registry's partner API
+    searches it by (dci_id_type_columns in the Helm values), so a receiver can search the person
+    again with any of them: UIN is the Fayda ID (foundational_id); FARMER_ID the farmer's Farmer ID
+    (functional_record_id, the type OpenG2P's G2P-5719 gave it), FID a household member's own
+    registry ID (functional_record_id); RID the Fayda registration ID (rid). An ID the person does
+    not have is left out, never filled with another one, and a TEMP- ID (the platform's placeholder
+    before the real ID is issued) is not an ID to keep. UIN comes first when there is one, so a
+    receiver that reads only the first entry gets the value it always did. -#}
+{%- macro person_identifiers(person, functional_type='FARMER_ID') -%}
+{%- set ids = [] -%}
+{%- set uin = (person.get('foundational_id') or '') | string | trim -%}
+{%- set fid = (person.get('functional_record_id') or '') | string | trim -%}
+{%- set rid = (person.get('rid') or '') | string | trim -%}
+{%- if uin -%}{%- set _ = ids.append({"@type": "Identifier", "identifier_type": "UIN", "identifier_value": uin}) -%}{%- endif -%}
+{%- if fid and not fid.startswith('TEMP-') -%}{%- set _ = ids.append({"@type": "Identifier", "identifier_type": functional_type, "identifier_value": fid}) -%}{%- endif -%}
+{%- if rid -%}{%- set _ = ids.append({"@type": "Identifier", "identifier_type": "RID", "identifier_value": rid}) -%}{%- endif -%}
+{{- ids | tojson -}}
+{%- endmacro -%}
+
+{#- A household is known by its own Farmer-registry ID only (FID). -#}
+{%- macro group_identifiers(group) -%}
+{%- set fid = (group.get('functional_record_id') or '') | string | trim -%}
+{{- ([{"@type": "Identifier", "identifier_type": "FID", "identifier_value": fid}] if fid and not fid.startswith('TEMP-') else []) | tojson -}}
+{%- endmacro -%}
+
 {%- macro support_activities(farm_input) -%}
 {%- set items = [] -%}
 {%- if farm_input.get('access_to_finance', false) or farm_input.get('improved_seed_use', false) or farm_input.get('pesticide_use', false) or farm_input.get('insecticide_use', false) -%}
@@ -156,21 +181,9 @@
 {%- set farmer_email = farmer.get('email') or (email_entries | selectattr('is_primary') | map(attribute='address') | select | first) or (email_entries | map(attribute='address') | select | first) or '' -%}
 {
   "farmer_personal_details": {
-    "member_identifier": [
-      {
-        "@type": "Identifier",
-        "identifier_type": "UIN",
-        "identifier_value": {{ (farmer.get('foundational_id') or farmer.get('functional_record_id') or '') | tojson }}
-      }
-    ],
+    "member_identifier": {{ person_identifiers(farmer) }},
     "demographic_info": {
-      "identifier": [
-        {
-          "@type": "Identifier",
-          "identifier_type": "UIN",
-          "identifier_value": {{ (farmer.get('foundational_id') or farmer.get('functional_record_id') or '') | tojson }}
-        }
-      ],
+      "identifier": {{ person_identifiers(farmer) }},
       "name": {
         "@type": "Name",
         "given_name": {{ (farmer.get('first_name') or '') | tojson }},
@@ -214,13 +227,7 @@
     "last_updated": {{ (farmer.get('last_approved_at') or '') | tojson }}
   },
   "family_details": {
-    "group_identifier": [
-      {
-        "@type": "Identifier",
-        "identifier_type": "UIN",
-        "identifier_value": {{ (household.get('functional_record_id') or '') | tojson }}
-      }
-    ],
+    "group_identifier": {{ group_identifiers(household) }},
     "group_type": "family",
     "place": {
       "name": {{ (household.get('address_line_2') or household.get('locality') or '') | tojson }}{% if household.get('latitude') not in [none, ''] and household.get('longitude') not in [none, ''] %},
@@ -233,21 +240,9 @@
     "poverty_score": {{ first_score.get('computed_score') if first_score.get('computed_score') is not none else 'null' }},
     "poverty_score_type": {{ (first_score.get('score_type') or '') | tojson }},
     "group_head_info": {
-      "member_identifier": [
-        {
-          "@type": "Identifier",
-          "identifier_type": "UIN",
-          "identifier_value": {{ (farmer.get('foundational_id') or farmer.get('functional_record_id') or '') | tojson }}
-        }
-      ],
+      "member_identifier": {{ person_identifiers(farmer) }},
       "demographic_info": {
-        "identifier": [
-          {
-            "@type": "Identifier",
-            "identifier_type": "UIN",
-            "identifier_value": {{ (farmer.get('foundational_id') or farmer.get('functional_record_id') or '') | tojson }}
-          }
-        ],
+        "identifier": {{ person_identifiers(farmer) }},
         "name": {
           "@type": "Name",
           "given_name": {{ (farmer.get('first_name') or '') | tojson }},
@@ -269,21 +264,9 @@
     "member_list": [
       {%- for member in household_members %}
       {
-        "member_identifier": [
-          {
-            "@type": "Identifier",
-            "identifier_type": "UIN",
-            "identifier_value": {{ (member.get('foundational_id') or member.get('functional_record_id') or '') | tojson }}
-          }
-        ],
+        "member_identifier": {{ person_identifiers(member, 'FID') }},
         "demographic_info": {
-          "identifier": [
-            {
-              "@type": "Identifier",
-              "identifier_type": "UIN",
-              "identifier_value": {{ (member.get('foundational_id') or member.get('functional_record_id') or '') | tojson }}
-            }
-          ],
+          "identifier": {{ person_identifiers(member, 'FID') }},
           "name": {
             "@type": "Name",
             "given_name": {{ (member.get('first_name') or '') | tojson }},

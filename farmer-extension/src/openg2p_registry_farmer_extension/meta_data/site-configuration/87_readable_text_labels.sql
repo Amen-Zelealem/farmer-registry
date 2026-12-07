@@ -31,7 +31,9 @@ WHERE "language_code" = 'en';
 --   land roll-up counts every parcel that is not OWNER or TENANT here), so the
 --   label says "or other land".
 -- "Intake Form": the record history's source column prints this stored value.
--- BASIC, INTERMEDIARY, CROP_SHARE, SELF: the codes the register tables and cards print,
+-- BASIC, INTERMEDIARY, CROP_SHARE, SELF: the codes the register tables and cards print
+--   (87_zz_codelist_codes.sql copies these texts to the pack's new codes basic,
+--   intermediary and Head),
 --   worded as the ETH-OAN pack's display text (openg2p-data #7). BASIC is only the
 --   education level in this registry (nothing here renders MOBILE_PHONE_TYPE), so
 --   the shared code key is safe.

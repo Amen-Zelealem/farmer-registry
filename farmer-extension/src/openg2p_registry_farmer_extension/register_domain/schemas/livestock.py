@@ -1,7 +1,6 @@
 from typing import Optional
 
 from openg2p_registry_core.schemas import G2PRegisterBaseSchema, G2PRegisterHistorySchema, G2PIntakeFormSchemaBase
-from ..models.enums import LivestockSystemEnum
 
 
 class G2PSchemaLivestock:
@@ -9,7 +8,7 @@ class G2PSchemaLivestock:
     livestock_type: Optional[str] = None
     breed: Optional[str] = None
     head_count: Optional[int] = None
-    livestock_system: Optional[LivestockSystemEnum] = None
+    livestock_system: Optional[str] = None
 
 
 class G2PRegisterSchemaLivestock(G2PRegisterBaseSchema, G2PSchemaLivestock):

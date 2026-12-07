@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 
-from .domain_validation_utils import as_bool, as_int, fallback_record_name, parse_date, validate_enum_values, validation_error
+from .domain_validation_utils import as_bool, as_int, fallback_record_name, parse_date, validation_error
 from .utils.household_roster import (
     CHANGED_PERSON_KIND_FARMER,
     calculate_age,
@@ -20,21 +20,14 @@ _logger = logging.getLogger("g2p-register-domain-service")
 
 
 
-def _enum_fields() -> dict:
-    # Imported lazily: ..models imports these services at module level, so a
-    # top-level import here would be circular whenever services load first.
-    from ..models.enums import DisabilitySeverityEnum, DisabilityTypeEnum, EducationalLevelEnum, SourceOfIncomeEnum
-
-    return {"disability_type": DisabilityTypeEnum, "disability_severity": DisabilitySeverityEnum, "source_of_income": SourceOfIncomeEnum, "education_level": EducationalLevelEnum}
-
 
 class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
     async def validate_domain_attributes(self, records: list[dict]):
         for record in records:
-            # Drop details before the enum check so a hidden type/severity is
-            # removed rather than rejected when the person is not disabled.
+            # Drop details before the Master Data check (coded_values.py) so a
+            # hidden type/severity is removed rather than rejected when the
+            # person is not disabled.
             self._clear_disability_details_when_not_disabled(record)
-            validate_enum_values(record, _enum_fields())
             self._validate_birth_date(record)
             self._validate_estimated_age(record)
 

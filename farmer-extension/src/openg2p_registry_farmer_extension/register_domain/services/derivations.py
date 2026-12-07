@@ -117,13 +117,13 @@ def _farmer_record(record: dict) -> None:
 
 # PHONE_NUMBER_TYPE values that are the farmer's own phone, for a row saved
 # before it was asked (an "other" number is someone else's).
-OWN_PHONE_TYPES = ("PRIMARY", "SECONDARY")
+OWN_PHONE_TYPES = ("primary", "secondary")
 
 
 def is_own_phone(phone) -> bool:
     """The row's answer to whether it is the farmer's own phone, else its type's."""
     own = getattr(phone, "is_own_phone", None)
-    return own if own is not None else str(phone.phone_type or "").upper() in OWN_PHONE_TYPES
+    return own if own is not None else str(phone.phone_type or "").lower() in OWN_PHONE_TYPES
 
 
 async def refresh_farmer(session, farmer_id: str | None) -> None:
@@ -203,7 +203,7 @@ async def _phones_from_list(farmer, session) -> None:
         session.add(G2PRegisterFarmerPhone(
             internal_record_id=str(uuid.uuid4()),
             link_internal_record_id=farmer.internal_record_id,
-            phone_type="PRIMARY" if entry.get("is_primary") or index == 0 else "SECONDARY",
+            phone_type="primary" if entry.get("is_primary") or index == 0 else "secondary",
             phone_number=national, phone_e164=e164, country_code=farmer.country_code or "ET",
             is_primary=bool(entry.get("is_primary")) or index == 0, is_own_phone=True,
             record_status="ACTIVE", created_by=farmer.created_by, created_at=farmer.created_at,

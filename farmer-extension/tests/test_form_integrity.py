@@ -177,6 +177,71 @@ def test_a_second_form_with_the_fayda_id_of_one_pending_approval_is_refused_nami
     assert "123456789012" in said and "2026NOV17-00001ABCDE" in said
 
 
+def test_a_rid_another_registered_farmer_holds_is_refused_naming_that_farmer(monkeypatch):
+    """Partners find a farmer by the Fayda registration ID (RID), so it is one farmer's, like the Fayda ID."""
+    import asyncio
+    from types import SimpleNamespace
+
+    seen = {}
+
+    async def holder(rid, *, internal_record_id, submission_id, session):
+        seen.update(rid=rid, internal_record_id=internal_record_id)
+        return "registered", SimpleNamespace(record_name="Abebe Kebede", functional_record_id="FR-0000000123")
+
+    monkeypatch.setattr(fi, "rid_holder", holder)
+    said = asyncio.run(fi.check_rid_unique(
+        {"rid": " 1234 5678 9012 ", "internal_record_id": "f-2"}, "Fayda ID registration number", None, {}))
+    assert seen == {"rid": "123456789012", "internal_record_id": "f-2"}  # compared without spaces, itself excluded
+    assert said.startswith("Fayda ID registration number: 123456789012 is already registered to Abebe Kebede")
+    assert "FR-0000000123" in said
+
+
+def test_a_farmer_without_a_rid_or_with_one_nobody_else_holds_is_accepted(monkeypatch):
+    import asyncio
+
+    async def nobody(rid, **kwargs):
+        return None
+
+    async def never(rid, **kwargs):
+        raise AssertionError("no RID, no lookup")
+
+    monkeypatch.setattr(fi, "rid_holder", never)
+    assert asyncio.run(fi.check_rid_unique({"rid": "  "}, "RID", None, {})) is None
+    assert asyncio.run(fi.check_rid_unique({"foundational_id": "123456789012"}, "RID", None, {})) is None
+    monkeypatch.setattr(fi, "rid_holder", nobody)
+    assert asyncio.run(fi.check_rid_unique({"rid": "123456789012"}, "RID", None, {})) is None
+
+
+def test_the_rid_and_the_fayda_id_are_looked_up_on_their_own_columns(monkeypatch):
+    import asyncio
+
+    columns = []
+
+    async def holder(column, value, **kwargs):
+        columns.append((column, value))
+
+    monkeypatch.setattr(fi, "id_holder", holder)
+    asyncio.run(fi.rid_holder("R1", internal_record_id=None, submission_id=None, session=None))
+    asyncio.run(fi.fayda_id_holder("F1", internal_record_id=None, submission_id=None, session=None))
+    assert columns == [("rid", "R1"), ("foundational_id", "F1")]
+
+
+def test_partners_rid_search_has_an_index():
+    sql = (Path(__file__).parents[1] / "src/openg2p_registry_farmer_extension/native_schema_compat.sql").read_text()
+    assert ("CREATE INDEX IF NOT EXISTS ix_g2p_register_farmers_rid ON public.g2p_register_farmers (rid) "
+            "WHERE rid IS NOT NULL") in sql
+
+
+def test_ids_written_with_spaces_before_are_compacted_once():
+    sql = (Path(__file__).parents[1] / "src/openg2p_registry_farmer_extension/meta_data/site-configuration/"
+           "27_compact_ids.sql").read_text()
+    assert r"WHERE %I ~ ''\s''" in sql  # only values with whitespace are touched, so a second run changes nothing
+    for table in ("g2p_register_farmers", "g2p_intake_form_farmers", "g2p_register_household_members",
+                  "g2p_intake_form_household_members"):
+        assert f"'{table}'" in sql
+    assert "history" not in sql.split("$compact_ids$")[1].split("LOOP")[0]
+
+
 # A field the officer can no longer see is cleared on save (hidden_fields).
 IDENTITY = SECTIONS[0]["schema"]
 

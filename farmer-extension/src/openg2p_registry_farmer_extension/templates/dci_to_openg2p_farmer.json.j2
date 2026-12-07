@@ -1,8 +1,24 @@
+{#- The Fayda ID among a person's DCI identifiers (one object or a list): a UIN, FAN or FIN entry,
+    else, for senders that do not type it, the first entry that is not one of this registry's own
+    IDs (FARMER_ID / FID, RID). Spaces are taken out, as the form and the other channels store it.
+    A Farmer ID is never taken for the Fayda ID. -#}
+{%- macro fayda_of(raw) -%}
+{%- set entries = raw if (raw is sequence and raw is not string and raw is not mapping) else ([raw] if raw is mapping else []) -%}
+{%- set found = namespace(typed='', untyped='') -%}
+{%- for entry in entries if entry is mapping -%}
+{%- set kind = (entry.get('identifier_type') or '') | string | upper -%}
+{%- set value = (entry.get('identifier_value') or '') | string | replace(' ', '') -%}
+{%- if value and kind in ['UIN', 'FAN', 'FIN'] and not found.typed -%}{%- set found.typed = value -%}
+{%- elif value and kind not in ['UIN', 'FAN', 'FIN', 'FARMER_ID', 'FID', 'RID'] and not found.untyped -%}{%- set found.untyped = value -%}
+{%- endif -%}
+{%- endfor -%}
+{{- found.typed or found.untyped -}}
+{%- endmacro -%}
 {% set d = expanded if expanded is defined else {} %}
 {% set farmer = d.get("famer_personal_details", {}) %}
 {% set farmer_demo = farmer.get("demographic_info", {}) %}
 {% set farmer_name = farmer_demo.get("name", {}) %}
-{% set farmer_identifier = farmer_demo.get("identifier", farmer.get("member_identifier", {})) %}
+{% set farmer_identifier = farmer_demo.get("identifier", farmer.get("member_identifier", [])) %}
 {% set family = d.get("family_details", {}) %}
 {% set family_head = family.get("group_head_info", {}) %}
 {% set family_head_demo = family_head.get("demographic_info", {}) %}
@@ -14,11 +30,14 @@
 {% set first_geo = first_place.get("geo", {}) %}
 {% set machineries = d.get("machineries_details", []) %}
 
+{# Values written are Master Data codes (ETH-OAN pack): GENDER Male/Female, MARITAL_STATUS
+   single/married/divorced/widowed, SOURCE_OF_INCOME crop/livestock/other, FARMING_TYPE
+   crop_farming/livestock_farming/mixed_farming, LAND_OWNERSHIP_TYPE owner. #}
 {% set gender_value = (farmer_demo.get("gender", "") or family_head_demo.get("gender", "")) | upper %}
 {% if gender_value == "MALE" %}
-  {% set gender_value = "MALE" %}
+  {% set gender_value = "Male" %}
 {% elif gender_value == "FEMALE" %}
-  {% set gender_value = "FEMALE" %}
+  {% set gender_value = "Female" %}
 {% elif gender_value in ["OTHER", "OTHERS"] %}
   {% set gender_value = "OTHER" %}
 {% else %}
@@ -26,17 +45,16 @@
 {% endif %}
 
 {% set marital_status = (family_head.get("marital_status", "") or "UNKNOWN") | upper %}
-{% if marital_status not in ["SINGLE", "MARRIED", "DIVORCED", "WIDOWED", "SEPARATED", "UNKNOWN"] %}
-  {% set marital_status = "UNKNOWN" %}
-{% endif %}
+{% set marital_status = {"SINGLE": "single", "MARRIED": "married", "DIVORCED": "divorced", "WIDOWED": "widowed",
+   "SEPARATED": "SEPARATED", "UNKNOWN": "UNKNOWN"}.get(marital_status, "UNKNOWN") %}
 
-{% set source_of_income = "SOI_OTHERS" %}
+{% set source_of_income = "other" %}
 {% if farm_details %}
   {% set first_activity = (first_farm.get("farming_activities", []) | first) or {} %}
   {% if first_activity.get("crop_production") %}
-    {% set source_of_income = "SOI_CROP_PRODUCTION" %}
+    {% set source_of_income = "crop" %}
   {% elif first_activity.get("animal_production") %}
-    {% set source_of_income = "SOI_LIVESTOCK_PRODUCTION" %}
+    {% set source_of_income = "livestock" %}
   {% endif %}
 {% endif %}
 
@@ -44,7 +62,7 @@
   "farmer_personal_info": [
     {
       "record_name": "{{ ([farmer_name.get('first_name', ''), farmer_name.get('middle_name', ''), farmer_name.get('last_name', '')] | select | join(' ')) }}",
-      "foundational_id": "{{ farmer_identifier.get('identifier_value', '') }}",
+      "foundational_id": "{{ fayda_of(farmer_identifier) }}",
       "first_name": "{{ farmer_name.get('first_name', '') }}",
       "middle_name": "{{ farmer_name.get('middle_name', '') }}",
       "last_name": "{{ farmer_name.get('last_name', '') }}",
@@ -60,7 +78,7 @@
       "has_personal_phone": false,
       "disabled": {{ "true" if family_head.get("is_disabled") else "false" }},
       "source_of_income": "{{ source_of_income }}",
-      "national_id_masked": "{{ farmer_identifier.get('identifier_value', '') }}"
+      "national_id_masked": "{{ fayda_of(farmer_identifier) }}"
     }
   ],
   "farmer_location": [
@@ -86,17 +104,15 @@
 {% for member in family_members %}
     {% set member_demo = member.get("demographic_info", {}) %}
     {% set member_name = member_demo.get("name", {}) %}
-    {% set member_identifier = member_demo.get("identifier", (member.get("member_identifier", []) | first) or {}) %}
+    {% set member_identifier = member_demo.get("identifier", member.get("member_identifier", [])) %}
     {% set member_gender = (member_demo.get("gender", member_demo.get("sex", "")) or "UNKNOWN") | upper %}
     {% if member_gender == "OTHERS" %}
       {% set member_gender = "OTHER" %}
     {% endif %}
-    {% if member_gender not in ["MALE", "FEMALE", "OTHER", "UNKNOWN"] %}
-      {% set member_gender = "UNKNOWN" %}
-    {% endif %}
+    {% set member_gender = {"MALE": "Male", "FEMALE": "Female", "OTHER": "OTHER"}.get(member_gender, "UNKNOWN") %}
     {
       "record_name": "{{ ((member_name.get('first_name', member_name.get('given_name', ''))) ~ ' ' ~ (member_name.get('last_name', member_name.get('surname', '')))).strip() }}",
-      "foundational_id": "{{ member_identifier.get('identifier_value', '') }}",
+      "foundational_id": "{{ fayda_of(member_identifier) }}",
       "prefix": "{{ member_name.get('prefix', '') }}",
       "first_name": "{{ member_name.get('first_name', member_name.get('given_name', '')) }}",
       "middle_name": "{{ member_name.get('middle_name', '') }}",
@@ -123,17 +139,17 @@
     {% set place = farm.get("place", {}) %}
     {% set geo = place.get("geo", {}) %}
     {% set first_activity = (farm.get("farming_activities", []) | first) or {} %}
-    {% set land_farming_type = "CROP" %}
+    {% set land_farming_type = "crop_farming" %}
     {% if first_activity.get("mixed_farming") %}
-      {% set land_farming_type = "MIXED" %}
+      {% set land_farming_type = "mixed_farming" %}
     {% elif first_activity.get("animal_production") %}
-      {% set land_farming_type = "LIVESTOCK" %}
+      {% set land_farming_type = "livestock_farming" %}
     {% elif first_activity.get("aqua_culture") %}
       {% set land_farming_type = "AQUACULTURE" %}
     {% endif %}
     {
       "record_name": "{{ place.get('name', 'Farm') }}",
-      "land_ownership_type": "OWNER",
+      "land_ownership_type": "owner",
       "land_size": "",
       "unit": "HECTARE",
       "current_land_use": "AGRICULTURAL",

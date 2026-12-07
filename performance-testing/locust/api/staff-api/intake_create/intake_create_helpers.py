@@ -74,8 +74,8 @@ SECTION_DEFS: dict[str, dict[str, Any]] = {
             "last_name": "Bekele",
             "birth_date": BIRTH_DATE,
             "estimated_age": _age_from_birth_date(BIRTH_DATE),
-            "gender": "FEMALE",
-            "marital_status": "MARRIED",
+            "gender": "Female",
+            "marital_status": "married",
             "education_level": "BASIC",
         },
     },
@@ -86,10 +86,10 @@ SECTION_DEFS: dict[str, dict[str, Any]] = {
             "disabled": False,
             "disability_type": "VISION",
             "disability_severity": "NO_DIFFICULTY",
-            "source_of_income": "CROP_PRODUCTION",
+            "source_of_income": "crop",
             "has_personal_phone": True,
             "source_of_income_other": "",
-            "language_spoken": "ENGLISH",
+            "language_spoken": "Amharic",
         },
     },
     "farmer_farmer_location_section_03": {
@@ -111,13 +111,13 @@ SECTION_DEFS: dict[str, dict[str, Any]] = {
         "section_register_id": "493153d5-07ef-4743-8efd-07f4099772b9",
         "is_list": True,
         "standard_payload": {
-            "land_ownership_type": "OWNER",
+            "land_ownership_type": "owner",
             "certificate_storage_id": "",
             "land_size": "2.5",
             "unit": "HECTARE",
             "soil_fertility": "MEDIUM",
             "current_land_use": "AGRICULTURAL",
-            "farming_type": "CROP",
+            "farming_type": "crop_farming",
             "year_of_acquisition": 2015,
             "means_of_acquisition": "INHERITANCE",
         },
@@ -126,7 +126,7 @@ SECTION_DEFS: dict[str, dict[str, Any]] = {
         "section_register_id": "5fa096f8-ffdc-4b0a-ab16-9ca386c23310",
         "is_list": True,
         "standard_payload": {
-            "commodity": "MAIZE",
+            "commodity": "maize",
             "planted_date": "2026-03-01",
             "season": "MEHER",
             "end_use": "FOOD_HUMAN_CONSUMPTION",
@@ -142,7 +142,7 @@ SECTION_DEFS: dict[str, dict[str, Any]] = {
             "improved_seed_use": True,
             "access_to_machinery": False,
             "access_to_finance": True,
-            "water_source": "RAINFED",
+            "water_source": "rainfall",
         },
     },
     "farmer_membership_membership_details_01": {
@@ -161,7 +161,7 @@ SECTION_DEFS: dict[str, dict[str, Any]] = {
         "section_register_id": "4bcb88a3-fc5e-44d2-abc6-e2c68670c5bb",
         "is_list": True,
         "standard_payload": {
-            "livestock_type": "CATTLE",
+            "livestock_type": "cattle",
             "breed": "LOCAL",
             "head_count": 3,
             "livestock_system": "MIXED",
@@ -183,7 +183,7 @@ RANDOMIZABLE_ATTRIBUTES: dict[str, tuple[str, "Any"]] = {
     ),
     "education_level": (
         "farmer_farmer_personal_identification_section_01",
-        lambda: random.choice(["ILLITERATE", "CAN_READ_AND_WRITE", "BASIC", "INTERMEDIARY", "HIGHER_EDUCATION"]),
+        lambda: random.choice(["illiterate", "read_write", "basic", "intermediary", "higher_education"]),
     ),
     "has_personal_phone": (
         "farmer_farmer_socio_economic_and_health_section_04",
@@ -203,7 +203,7 @@ RANDOMIZABLE_ATTRIBUTES: dict[str, tuple[str, "Any"]] = {
     ),
     "source_of_income": (
         "farmer_farmer_socio_economic_and_health_section_04",
-        lambda: random.choice(["CROP_PRODUCTION", "LIVESTOCK_PRODUCTION", "GOVERNMENT_NGO_SUPPORT", "OTHERS"]),
+        lambda: random.choice(["crop", "livestock", "gov_ngo", "other"]),
     ),
     "source_of_income_other": (
         "farmer_farmer_socio_economic_and_health_section_04",
@@ -211,7 +211,7 @@ RANDOMIZABLE_ATTRIBUTES: dict[str, tuple[str, "Any"]] = {
     ),
     "language_spoken": (
         "farmer_farmer_socio_economic_and_health_section_04",
-        lambda: random.choice(["ENGLISH", "HINDI", "SPANISH", "FRENCH"]),
+        lambda: random.choice(["Amharic", "Afaan Oromoo", "Tigrinya", "Somali"]),
     ),
 }
 

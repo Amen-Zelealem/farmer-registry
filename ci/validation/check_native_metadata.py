@@ -59,11 +59,11 @@ def probe(host, mode):
                         else: value = ('fixture_'+column.name)[:getattr(kind,'length',None)]
                         values[column.name] = value
                     if mnemonic == 'Farmer':
-                        values['source_of_income'] = 'SOI_CROP_PRODUCTION'
+                        values['source_of_income'] = 'crop'
                     else:
-                        values['machinery_type'] = 'MACH_TRACTOR'
+                        values['machinery_type'] = 'tractor'
                         if index == 1:
-                            values['machinery_types'] = ['MACH_COMBINE','MACH_TRACTOR']
+                            values['machinery_types'] = ['combine_harvester','tractor']
                         elif index == 2:
                             values['machinery_types'] = []
                     values['record_status'] = 'ACTIVE'
@@ -71,29 +71,29 @@ def probe(host, mode):
                         values['internal_record_id'] = '00000000-0000-4000-8000-000000000001'
                     if mnemonic == 'FarmInputs' and index == 0:
                         values['link_internal_record_id'] = '00000000-0000-4000-8000-000000000002'
-                        values['water_sources'] = ['WS_RAINFED','WS_IRRIGATION_SURFACE']
+                        values['water_sources'] = ['rainfall','irrigation_surface']
                     connection.execute(table.insert().values(**values))
                     if mnemonic == 'Farmer' and index == 0:
                         farmer = dict(values)
             for suffix, key, parent, extra in (
                 ('Land','00000000-0000-4000-8000-000000000002',farmer['internal_record_id'],
-                 {'land_size':1.5,'unit':'HECTARE','land_ownership_type':'OWNER'}),
+                 {'land_size':1.5,'unit':'HECTARE','land_ownership_type':'owner'}),
                 ('Crop','00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000002',
-                 {'commodity':'CROP_MAIZE'}),
+                 {'commodity':'maize'}),
                 # Second parcel, and rows saved the old way (linked to a land) next to rows linked to the
                 # farmer. The metadata passes below run 25_child_rows_to_farmer.sql over them.
                 ('Land','00000000-0000-4000-8000-000000000004',farmer['internal_record_id'],
-                 {'land_size':2.0,'unit':'HECTARE','land_ownership_type':'OWNER'}),
+                 {'land_size':2.0,'unit':'HECTARE','land_ownership_type':'owner'}),
                 ('Crop','00000000-0000-4000-8000-000000000005','00000000-0000-4000-8000-000000000004',
-                 {'commodity':'CROP_SORGHUM'}),
+                 {'commodity':'sorghum'}),
                 ('Livestock','00000000-0000-4000-8000-000000000006','00000000-0000-4000-8000-000000000002',
-                 {'livestock_type':'LSTK_CATTLE','head_count':2}),
+                 {'livestock_type':'cattle','head_count':2}),
                 ('Crop','00000000-0000-4000-8000-000000000007',farmer['internal_record_id'],
                  {'commodity':'CROP_BREAD_WHEAT'}),
                 ('Crop','00000000-0000-4000-8000-000000000008',farmer['internal_record_id'],
-                 {'commodity':'CROP_MAIZE'}),
+                 {'commodity':'maize'}),
                 ('Livestock','00000000-0000-4000-8000-000000000009',farmer['internal_record_id'],
-                 {'livestock_type':'LSTK_GOAT','head_count':3})):
+                 {'livestock_type':'goat','head_count':3})):
                 table = getattr(models,'G2PRegister'+suffix).__table__
                 values = {k:v for k,v in farmer.items() if k in table.c}
                 values.update(internal_record_id=key,link_internal_record_id=parent,**extra)
@@ -111,11 +111,11 @@ def probe(host, mode):
                 rows = connection.execute(text(f'SELECT * FROM {name}')).mappings().all()
                 result[name] = sorted([dict(row) for row in rows],key=lambda row:json.dumps(row,sort_keys=True,default=str))
             for prefix in ('g2p_register_','g2p_register_history_','g2p_intake_form_'):
-                assert connection.execute(text(f'SELECT income_sources FROM {prefix}farmers')).scalar_one() == ['SOI_CROP_PRODUCTION']
-            expected = (['MACH_TRACTOR'],['MACH_COMBINE','MACH_TRACTOR'],[])
+                assert connection.execute(text(f'SELECT income_sources FROM {prefix}farmers')).scalar_one() == ['crop']
+            expected = (['tractor'],['combine_harvester','tractor'],[])
             for prefix, values in zip(('g2p_register_','g2p_register_history_','g2p_intake_form_'),expected):
                 assert connection.execute(text(f'SELECT machinery_types FROM {prefix}farm_inputs')).scalar_one() == values
-                assert connection.execute(text(f'SELECT machinery_type FROM {prefix}farm_inputs')).scalar_one() == 'MACH_TRACTOR'
+                assert connection.execute(text(f'SELECT machinery_type FROM {prefix}farm_inputs')).scalar_one() == 'tractor'
             def widgets(node):
                 if isinstance(node, dict):
                     if 'widget' in node:
@@ -270,7 +270,7 @@ def run():
           IF (SELECT count(*) FROM fr_rpt_farmer) <> 2 OR (SELECT count(*) FROM fr_rpt_land) <> 2
           THEN RAISE EXCEPTION 'Native reporting aggregate mismatch: row counts'; END IF;
           IF a.parcel_count <> 2 OR a.total_land_ha <> 3.5 OR a.main_crop_count <> 4
-             OR a.main_crop_codes <> 'CROP_BREAD_WHEAT, CROP_MAIZE, CROP_MILLET, CROP_SORGHUM'
+             OR a.main_crop_codes <> 'CROP_BREAD_WHEAT, CROP_MILLET, maize, sorghum'
           THEN RAISE EXCEPTION 'Native reporting aggregate mismatch: farmer 1 land and crops %', row_to_json(a); END IF;
           IF a.livestock_head_total <> 10 OR NOT a.keeps_livestock OR a.fertilizer_use OR NOT a.improved_seed_use
              OR NOT a.uses_any_modern_input
@@ -317,11 +317,11 @@ def run():
         # A multi-select saved as a plain string (staging, 13 Nov) must not stop the views: they read it as a
         # one-item list and the replay and refresh still pass.
         command('docker','exec','-i',database,'psql','-X','-U','postgres','-d','metadata_check',
-            '-v','ON_ERROR_STOP=1',data=b"""UPDATE g2p_register_farmers SET income_sources='"SOI_OTHERS"'::json; UPDATE g2p_register_farm_inputs SET water_sources='"WS_RAINFED"'::json;""")
+            '-v','ON_ERROR_STOP=1',data=b"""UPDATE g2p_register_farmers SET income_sources='"other"'::json; UPDATE g2p_register_farm_inputs SET water_sources='"rainfall"'::json;""")
         command('docker','exec','-i',database,'psql','-X','-U','postgres','-d','metadata_check',
             '-v','ON_ERROR_STOP=1',data=reporting)
         command('docker','exec','-i',database,'psql','-X','-U','postgres','-d','metadata_check',
-            '-v','ON_ERROR_STOP=1',data=b"DO $$ BEGIN IF EXISTS (SELECT 1 FROM fr_rpt_farmer WHERE income_sources::text <> '[\"SOI_OTHERS\"]' OR profile_fields_present IS NULL) THEN RAISE EXCEPTION 'A string multi-select was not read as a list'; END IF; END $$; REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_farmer;")
+            '-v','ON_ERROR_STOP=1',data=b"DO $$ BEGIN IF EXISTS (SELECT 1 FROM fr_rpt_farmer WHERE income_sources::text <> '[\"other\"]' OR profile_fields_present IS NULL) THEN RAISE EXCEPTION 'A string multi-select was not read as a list'; END IF; END $$; REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_farmer;")
         print(json.dumps({'registry':'farmer','metadata_passes':2,'sql_files_per_pass':len(files),
             'metadata_identical':True,'reporting_replays':2,'reader_grants_preserved':True,'concurrent_refresh':True,'existing_environment_modified':False}),flush=True)
     finally:

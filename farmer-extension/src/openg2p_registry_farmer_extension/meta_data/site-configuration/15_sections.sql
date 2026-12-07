@@ -62,8 +62,8 @@ WITH sections (section_id, section_register_id, mnemonic, description, is_list, 
          {"widget": "select", "widget-id": "land_ownership", "widget-type": "input", "widget-label": "land_ownership",
           "widget-readonly": true, "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.land_ownership",
           "widget-data-source": {"type": "static", "options": [
-            {"label": "Owner", "value": "OWNER"}, {"label": "Tenant", "value": "TENANT"},
-            {"label": "Owned and rented", "value": "HYBRID"}]}}]},
+            {"label": "Owner", "value": "owner"}, {"label": "Tenant", "value": "tenant"},
+            {"label": "Owned and rented", "value": "hybrid"}]}}]},
        {"panel-id": "farmer_land_summary_col_2", "panel-orientation": "vertical", "widgets": [
          {"widget": "number", "widget-id": "total_land_owned_area", "widget-type": "input", "widget-label": "total_land_owned_area",
           "widget-readonly": true, "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.total_land_owned_area",

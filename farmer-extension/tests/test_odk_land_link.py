@@ -43,9 +43,9 @@ class LandLinkTests(unittest.TestCase):
         original = deepcopy(value)
         sections = mapper.intake_sections(value)
         self.assert_no_land_and_no_link(sections)
-        self.assertEqual(sections['farmer_crops_intake'][0]['commodity'], 'CROP_MAIZE')
+        self.assertEqual(sections['farmer_crops_intake'][0]['commodity'], 'maize')
         self.assertEqual(sections['farmer_livestock_intake'][0]['head_count'], 2)
-        self.assertEqual(sections['farmer_farm_inputs_intake'][0]['finance_access_types'], ['LOAN', 'INSURANCE'])
+        self.assertEqual(sections['farmer_farm_inputs_intake'][0]['finance_access_types'], ['loan', 'insurance'])
         self.assertEqual(value, original)
 
     def test_missing_land_answer_keeps_the_row(self):
@@ -53,7 +53,7 @@ class LandLinkTests(unittest.TestCase):
         del value['crop_information']['crop_repeat'][0]['crop_land_id']
         sections = mapper.intake_sections(value)
         self.assert_no_land_and_no_link(sections)
-        self.assertEqual(sections['farmer_crops_intake'][0]['commodity'], 'CROP_MAIZE')
+        self.assertEqual(sections['farmer_crops_intake'][0]['commodity'], 'maize')
 
     def test_unknown_land_answer_keeps_the_row(self):
         value = submission()

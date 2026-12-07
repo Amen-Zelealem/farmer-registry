@@ -102,7 +102,7 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
    '{"widget": "oan-local-name", "widget-id": "local_name", "widget-type": "input", "widget-label": "local_name",
      "widget-readonly": false, "widget-required": false,
      "widget-data-path": {"marker": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_name_from_fayda"},
-     "widget-data-options": {"languagePath": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken", "language": "AMHARIC",
+     "widget-data-options": {"languagePath": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken", "language": "Amharic",
                             "fields": ["a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.first_name_local", "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.middle_name_local", "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_name_local"]}}'),
   ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 1, '{"widget-id": "gender", "widget-data-options": {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_authentication_status", "operator": "equals", "value": "SUCCESS"}}}'),
   ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 2,
@@ -237,8 +237,8 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.source_of_income_other",
      "widget-data-validation": {"maxLength": 100},
      "widget-data-options": {"actions": [
-       {"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.source_of_income", "value": "SOI_OTHERS", "operator": "equals"}},
-       {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.source_of_income", "value": "SOI_OTHERS", "operator": "equals"}}]}}'),
+       {"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.source_of_income", "value": "other", "operator": "equals"}},
+       {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.source_of_income", "value": "other", "operator": "equals"}}]}}'),
   -- Productive Safety Net Programme beneficiary.
   ('farmer_socio_economic_health', 'farmer_farmer_socio_economic_and_health_section_04', 2, 3,
    '{"widget": "radio", "widget-id": "is_psnp_user", "widget-type": "input", "widget-label": "is_psnp_user",

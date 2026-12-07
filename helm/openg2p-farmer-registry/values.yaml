@@ -124,6 +124,15 @@ registry:
       KEYCLOAK_BASE_URL: 'https://keycloak.{{ .Values.global.baseDomain }}'
       REGISTRY_PARTNER_API_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
       REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      # The IDs a partner (Crop Sown, Livestock, and systems outside OpenG2P) may find a farmer
+      # by, as DCI idtype-value types, and the columns a DCI query may name. The Farmer ID (FID,
+      # or FARMER_ID, the type the DCI farmer record sends it under) is the key every farmer has; the Fayda ID is optional (UIN, or FAN / FIN, all the one
+      # foundational_id column) and so is the Fayda registration ID (RID). The DCI farmer record
+      # sends each ID under the same type (templates/openg2p_farmer_to_dci.json.j2), so a
+      # receiver can search again with any ID it was given. Set here rather than left to the
+      # platform defaults, so an image upgrade cannot change them.
+      REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS: '{"FID": "functional_record_id", "FARMER_ID": "functional_record_id", "UIN": "foundational_id", "FAN": "foundational_id", "FIN": "foundational_id", "RID": "rid"}'
+      REGISTRY_PARTNER_API_DCI_ALLOWED_SEARCH_FIELDS: '["functional_record_id", "foundational_id", "rid", "first_name", "middle_name", "last_name", "given_name", "gender", "birth_date", "record_name", "record_status", "search_text"]'
     hostname: 'partner-farmer.{{ .Values.global.baseDomain }}'
     istio:
       virtualservice:

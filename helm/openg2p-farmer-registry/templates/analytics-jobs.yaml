@@ -74,7 +74,7 @@ spec:
           command:
             {{/* The generator is farmer's own and is copied into /seed by this
                  repo's db-seed image, alongside reporting_views.sql: it writes
-                 farmer's extension tables and draws from farmer's enums, so it
+                 farmer's extension tables and draws from its code lists, so it
                  versions with the schema it targets.
 
                  This is the ANALYTICS seed, distinct from the ~500-row demo
@@ -86,7 +86,7 @@ spec:
 
                  The counterpart marginals file NSR passes (--distributions) has
                  no equivalent here: farmer's weightings live in the generator,
-                 keyed to the enums they draw from. */}}
+                 keyed to the code lists they draw from. */}}
             - python
             - /seed/generate_fr_bulk_sample.py
             - --farmers

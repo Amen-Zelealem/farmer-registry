@@ -363,7 +363,7 @@ BEGIN
   -- Every dropdown's options come from Master Data (widget-data-source type
   -- "api", service "attributes"); a yes/no is a boolean, not a list. The one
   -- exception is the display of a code the server derives (the land
-  -- summary's ownership: OWNER, TENANT or HYBRID), which nobody chooses.
+  -- summary's ownership: owner, tenant or hybrid), which nobody chooses.
   IF EXISTS (
     SELECT 1 FROM "public"."g2p_register_sections", jsonb_path_query(section_ui_schema, 'strict $.**') w
     WHERE section_id = ANY (pg_temp.oan_section_ids())

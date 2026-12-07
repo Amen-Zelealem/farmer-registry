@@ -12,7 +12,7 @@ union_roster_people so a member row that is a farmer already on the roster is
 dropped before upstream counts. A member row is dropped only when it carries no
 national id and either
 
-* it is the head row (is_head, or relationship SELF) and the household has one
+* it is the head row (is_head, or relationship Head) and the household has one
   farmer marked as its head, or
 * its first name, last name and birth date (all three present) equal a farmer's.
 
@@ -30,7 +30,7 @@ from datetime import date, datetime
 
 _logger = logging.getLogger("oan-household-roster-head")
 
-HEAD_RELATIONSHIP = "SELF"
+HEAD_RELATIONSHIP = "Head"  # Master Data RELATIONSHIP_TO_HEAD (ETH-OAN pack code)
 _APOSTROPHES = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "`": "'", "´": "'"})
 
 

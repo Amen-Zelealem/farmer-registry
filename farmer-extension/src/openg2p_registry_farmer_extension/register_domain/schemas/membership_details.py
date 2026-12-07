@@ -1,7 +1,6 @@
 from typing import Optional
 
 from openg2p_registry_core.schemas import G2PRegisterBaseSchema, G2PRegisterHistorySchema, G2PIntakeFormSchemaBase
-from ..models.enums import FarmerClusterRoleEnum
 
 
 class G2PSchemaMembershipDetails:
@@ -11,7 +10,7 @@ class G2PSchemaMembershipDetails:
     is_cooperative_union_member: Optional[bool] = None
     cooperative_union_name: Optional[str] = None
     is_farmer_cluster_member: Optional[bool] = None
-    farmer_cluster_role: Optional[FarmerClusterRoleEnum] = None
+    farmer_cluster_role: Optional[str] = None
 
 
 class G2PRegisterSchemaMembershipDetails(G2PRegisterBaseSchema, G2PSchemaMembershipDetails):

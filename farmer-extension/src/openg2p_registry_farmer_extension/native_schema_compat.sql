@@ -37,5 +37,12 @@ BEGIN
       END IF;
     END LOOP;
   END LOOP;
+  -- Partners find a farmer by the Fayda registration ID (DCI type RID, helm values
+  -- REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS), an exact match on rid. Most farmers have none,
+  -- so only rows with one are indexed; the search's rid = value uses the partial index.
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='g2p_register_farmers' AND column_name='rid') THEN
+    CREATE INDEX IF NOT EXISTS ix_g2p_register_farmers_rid ON public.g2p_register_farmers (rid) WHERE rid IS NOT NULL;
+  END IF;
 END;
 $native_compat$;

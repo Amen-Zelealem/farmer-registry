@@ -4,10 +4,10 @@ import random
 
 from common import base_register_fields, join_search_text, random_geo
 
-LAND_OWNERSHIP_TYPES = ["OWNER", "TENANT", "CROP_SHARE"]
+LAND_OWNERSHIP_TYPES = ["owner", "tenant", "CROP_SHARE"]
 LAND_SIZE_UNITS = ["HECTARE", "ACRE", "SQUARE_METER", "SQUARE_KM", "SQUARE_FOOT", "SQUARE_YARD"]
 CURRENT_LAND_USES = ["AGRICULTURAL", "RESIDENTIAL", "GRAZING", "FOREST"]
-FARMING_TYPES = ["CROP", "LIVESTOCK", "MIXED", "AQUACULTURE", "AGROFORESTRY"]
+FARMING_TYPES = ["crop_farming", "livestock_farming", "mixed_farming", "AQUACULTURE", "AGROFORESTRY"]
 SHAPE_TYPES = ["POINT", "POLYGON"]
 
 SEARCH_TEXT_FIELDS = [

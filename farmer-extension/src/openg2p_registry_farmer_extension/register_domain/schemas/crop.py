@@ -2,7 +2,6 @@ from datetime import date
 from typing import Optional
 
 from openg2p_registry_core.schemas import G2PRegisterBaseSchema, G2PRegisterHistorySchema, G2PIntakeFormSchemaBase
-from ..models.enums import CropEndUseEnum
 
 
 class G2PSchemaCrop:
@@ -10,7 +9,7 @@ class G2PSchemaCrop:
     commodity: Optional[str] = None
     planted_date: Optional[date] = None
     season: Optional[str] = None
-    end_use: Optional[CropEndUseEnum] = None
+    end_use: Optional[str] = None
 
 
 class G2PRegisterSchemaCrop(G2PRegisterBaseSchema, G2PSchemaCrop):

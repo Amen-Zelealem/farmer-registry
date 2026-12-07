@@ -5,24 +5,15 @@ from openg2p_registry_core.services import G2PRegisterDomainService
 
 from .land_link_validation import validate_farmer_link
 
-from .domain_validation_utils import fallback_record_name, validate_enum_values, validation_error
+from .domain_validation_utils import fallback_record_name, validation_error
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
 
 
-def _enum_fields() -> dict:
-    # Imported lazily: ..models imports these services at module level, so a
-    # top-level import here would be circular whenever services load first.
-    from ..models.enums import LivestockSystemEnum
-
-    return {"livestock_system": LivestockSystemEnum}
-
 
 class G2PRegisterDomainServiceLivestock(G2PRegisterDomainService):
     async def validate_domain_attributes(self, records: list[dict]):
-        for record in records:
-            validate_enum_values(record, _enum_fields())
         self._validate_no_duplicate_livestock_type(records)
         await validate_farmer_link(records, "Livestock")
 

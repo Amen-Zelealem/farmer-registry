@@ -87,7 +87,7 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "total_land_owned_area": (Numeric(16, 2), float),
         "total_land_rent_area": (Numeric(16, 2), float),
         "total_land_crop_sharing_area": (Numeric(16, 2), float),
-        "land_ownership": (String, str),  # OWNER, TENANT or HYBRID
+        "land_ownership": (String, str),  # owner, tenant or hybrid
         # Derived for the farmer list: the number of active land parcels, and the
         # primary entry of phone_numbers.
         "total_plots": (Integer, int),

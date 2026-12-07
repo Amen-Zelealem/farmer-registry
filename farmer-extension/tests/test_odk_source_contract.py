@@ -20,7 +20,7 @@ def source():
 
 class SourceMapperTests(unittest.TestCase):
     def test_a_farmer_with_only_a_secondary_or_other_number_has_a_primary_phone(self):
-        for key, kind in (("other_phone_number", "OTHER"), ("secondary_phone_number", "SECONDARY")):
+        for key, kind in (("other_phone_number", "other"), ("secondary_phone_number", "secondary")):
             data = source()
             data["basic_info"]["personal_info"][key] = "251915330917"
             phones = mapper.intake_sections(data)["farmer_phones"]
@@ -53,7 +53,7 @@ class SourceMapperTests(unittest.TestCase):
             secondary_phone_number="251911000002", other_phone_number="251911000003")
         phones = mapper.intake_sections(data)["farmer_phones"]
         self.assertEqual([(p["phone_type"], p["is_own_phone"]) for p in phones],
-                         [("PRIMARY", True), ("SECONDARY", True), ("OTHER", False)])
+                         [("primary", True), ("secondary", True), ("other", False)])
 
     def test_an_other_land_kebele_keeps_the_typed_name(self):
         for land, expected in (({"land_kebele": "Kebele 01"}, "Kebele 01"),
@@ -121,9 +121,9 @@ class SourceMapperTests(unittest.TestCase):
         self.assertEqual(row["first_name_amharic"], "ፊክስቸር")
 
     def test_the_farmers_language_is_the_local_language_the_names_are_in(self):
-        for locale, spoken, mother in (({"language": "Afaan Oromoo", "local_language": "Tigrinya"}, "TIGRINYA", "AFAAN_OROMO"),
-                                       ({"language": "Afaan Oromoo"}, "AFAAN_OROMO", "AFAAN_OROMO"),
-                                       ({"local_language": "Amharic"}, "AMHARIC", None)):
+        for locale, spoken, mother in (({"language": "Afaan Oromoo", "local_language": "Tigrinya"}, "Tigrinya", "Afaan Oromoo"),
+                                       ({"language": "Afaan Oromoo"}, "Afaan Oromoo", "Afaan Oromoo"),
+                                       ({"local_language": "Amharic"}, "Amharic", None)):
             data = source()
             data["basic_info"]["locale_info"] = locale
             row = mapper.intake_sections(data)["farmer_personal_details"][0]
@@ -135,7 +135,7 @@ class SourceMapperTests(unittest.TestCase):
         data["basic_info"]["locale_info"] = {"language": "other", "other_language": " Konso ",
                                              "local_language": "other", "other_local_language": "Dirasha"}
         row = mapper.intake_sections(data)["farmer_personal_details"][0]
-        self.assertEqual((row["language_spoken"], row["mother_tongue"]), ("OTHER", "OTHER"))
+        self.assertEqual((row["language_spoken"], row["mother_tongue"]), ("Other", "Other"))
         self.assertEqual((row["other_language"], row["other_local_language"]), ("Konso", "Dirasha"))
 
     def test_the_number_of_children_is_taken_when_it_fits_the_household(self):
@@ -152,22 +152,22 @@ class SourceMapperTests(unittest.TestCase):
     def test_root_sibling_groups_keep_every_finance_machine_and_water_answer(self):
         result=mapper.intake_sections(source())
         row=result["farmer_farm_inputs_intake"][0]
-        self.assertEqual(row["finance_access_types"],["LOAN","INSURANCE","SAVING","DIGITAL_BANKING"])
+        self.assertEqual(row["finance_access_types"],["loan","insurance","saving","digital_banking"])
         self.assertNotIn("finance_access_type",row)
         self.assertTrue(row["access_to_finance"])
-        self.assertEqual(row["machinery_types"],["MACH_TRACTOR","MACH_COMBINE","MACH_PLANTER","MACH_HARVESTER","MACH_COMBINER","MACH_MULTI_CROP_TRASHER","MACH_MAIZE_SHELLER","MACH_RICE_POLISHER"])
-        self.assertEqual(row["water_sources"],["WS_RAINFED","WS_IRRIGATION_GROUND"])
-        self.assertEqual(row["livestock_water_sources"],["WS_WELL_GROUND","WS_SURFACE_WATER"])
+        self.assertEqual(row["machinery_types"],["tractor","combine_harvester","planter","harvester","combiner","multi_crop_trasher","maize_sheller","rice_polisher"])
+        self.assertEqual(row["water_sources"],["rainfall","irrigation_ground"])
+        self.assertEqual(row["livestock_water_sources"],["well_water","surface_water"])
         self.assertTrue(row["fertilizer_use"])
         self.assertFalse(row["pesticide_use"])
         # The row belongs to the farmer (no parent link); its land is not recorded.
         self.assertNotIn("land_id",row)
         self.assertNotIn("link_internal_record_id",row)
-        self.assertEqual(result["farmer_crops_intake"][0]["commodity"],"CROP_FOOD_BARLEY")
+        self.assertEqual(result["farmer_crops_intake"][0]["commodity"],"food_barley")
 
     def test_machinery_unknowns_do_not_collapse_and_crop_codes_stay_distinct(self):
-        self.assertEqual(mapper.codes("standaloneharvester maize_sheller multi_crop_trasher",mapper.MACHINERY),["STANDALONEHARVESTER","MACH_MAIZE_SHELLER","MACH_MULTI_CROP_TRASHER"])
-        self.assertEqual([mapper.code(x,mapper.CROPS,"CROP_") for x in ["food_barley","tea","cumin"]],["CROP_FOOD_BARLEY","CROP_TEA","CROP_CUMIN"])
+        self.assertEqual(mapper.codes("standaloneharvester maize_sheller multi_crop_trasher",mapper.MACHINERY),["STANDALONEHARVESTER","maize_sheller","multi_crop_trasher"])
+        self.assertEqual([mapper.code(x,mapper.CROPS,"CROP_") for x in ["food_barley","tea","cumin"]],["food_barley","tea","cumin"])
 
     def test_multiple_lands_are_not_silently_attached_to_first(self):
         value=source();value["land_info"]["land_info_repeat"].append({"land_id":"P2","oan_land_id":"second"})
@@ -195,7 +195,7 @@ class SourceMapperTests(unittest.TestCase):
         self.assertEqual(row["primary_cooperative_name"],"Source cooperative")
         self.assertEqual(row["cooperative_union_name"],"Source union")
         row=result["farmer_personal_details"][0]
-        self.assertEqual(row["farming_type"],"MIXED")
+        self.assertEqual(row["farming_type"],"mixed_farming")
         self.assertEqual(row["emails"],[{"address":"fixture@example.invalid","is_primary":True}])
 
     def test_mapping_does_not_mutate_source(self):

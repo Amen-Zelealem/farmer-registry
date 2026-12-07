@@ -3,7 +3,6 @@ from sqlalchemy import Boolean, String, select
 from sqlalchemy.orm import Mapped, mapped_column
 from openg2p_registry_core.models import G2PRegister, G2PRegisterHistory
 from ..services import G2PRegisterDomainServiceMembershipDetails
-from .enums import FarmerClusterRoleEnum
 
 
 class G2PMembershipDetails:
@@ -13,7 +12,7 @@ class G2PMembershipDetails:
     is_cooperative_union_member: Mapped[bool] = mapped_column(Boolean, nullable=True)
     cooperative_union_name: Mapped[str] = mapped_column(String, nullable=True)
     is_farmer_cluster_member: Mapped[bool] = mapped_column(Boolean, nullable=True)
-    farmer_cluster_role: Mapped[FarmerClusterRoleEnum] = mapped_column(String, nullable=True)   # FarmerClusterRoleEnum
+    farmer_cluster_role: Mapped[str] = mapped_column(String, nullable=True)  # Master Data FARMER_CLUSTER_ROLE
 
 
 # All Register classes should have the prefix G2PRegister

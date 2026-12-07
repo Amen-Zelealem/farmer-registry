@@ -29,7 +29,7 @@ from sqlalchemy import select
 
 from .direct_approval import DirectApprovalClosed
 from .required_fields import RequiredFieldsMixin, held_back, hold_back, refused_fields, unattended
-from .upstream_messages import reword
+from .upstream_messages import MDS_UNAVAILABLE, reword
 
 FARMER_REGISTER_MNEMONIC = "Farmer"
 # The errors a rule raises for an answer (validation_error, core's parent link).
@@ -415,6 +415,38 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
             current_intake.reset(token)
             unattended.reset(gate)
 
+async def _form_master_data(session, submission_id, farmer, members, say) -> tuple[bool, list[str]]:
+    """The form's stored Master Data values (the farmer, the members and the
+    land, crop, livestock and membership rows), checked again at Submit: whether
+    any could not be checked because Master Data could not be read, and the
+    values that are not on their lists. A section saved while Master Data was
+    down skipped its check, so the save's check is not relied on."""
+    from openg2p_registry_extensions.register_domain import models
+
+    from .coded_values import (
+        CHOICES_BY_REGISTER,
+        stored_value_check,
+    )
+    from .form_integrity import _plain
+
+    held = {"Farmer": [farmer], "HouseholdMember": members}
+    unchecked, problems = False, []
+    for register in CHOICES_BY_REGISTER:
+        rows = held.get(register)
+        if rows is None:
+            cls = getattr(models, f"G2PIntakeForm{register}")
+            result = await session.execute(select(cls).where(cls.submission_id == str(submission_id)))
+            rows = list(result.scalars().all())
+        if not rows:
+            continue
+        plain = [_plain(row) for row in rows]
+        # One read per register: its problems and whether it could be checked agree.
+        wrong, unread = await stored_value_check(plain, say, register)
+        problems += wrong
+        unchecked = unchecked or unread
+    return unchecked, list(dict.fromkeys(problems))
+
+
 async def check_farmer_submission(submission_id: str, session, submission=None, required=None) -> None:
     # Lazy: the models import the services package when they load.
     from openg2p_registry_extensions.register_domain.models import (
@@ -434,9 +466,10 @@ async def check_farmer_submission(submission_id: str, session, submission=None, 
     members = await rows(G2PIntakeFormHouseholdMember)
     _, _, messages = await _load()
     if submission is not None:
-        # Every section of the form, then the Fayda ID against other farmers
-        # (form_integrity.py), in one message.
-        from .form_integrity import check_fayda_id_unique, check_form_complete
+        # Every section of the form, then the Fayda ID and the Fayda
+        # registration ID (RID) against other farmers (form_integrity.py), in
+        # one message.
+        from .form_integrity import check_fayda_id_unique, check_form_complete, check_rid_unique
         from .widget_rules import _Say
 
         farmer = farmers[0] if farmers else None
@@ -446,13 +479,16 @@ async def check_farmer_submission(submission_id: str, session, submission=None, 
             held = await check_fayda_id_unique(farmer, label, session, messages, submission_id=submission_id)
             if held:
                 problems.append(held)
+            held = await check_rid_unique(farmer, _Say(messages).label("fayda_rid", "rid"), session, messages,
+                                          submission_id=submission_id)
+            if held:
+                problems.append(held)
             # A save goes through when Master Data cannot be read (coded_values);
-            # Submit does not, so no form reaches approval with its codes unchecked.
-            from .coded_values import master_data_unchecked
-            from .form_integrity import _plain
-            from .upstream_messages import MDS_UNAVAILABLE
-
-            if await master_data_unchecked([_plain(farmer)]):
+            # Submit does not: it checks the stored values again, so no form reaches
+            # approval with a code that is not on its list or that was never checked.
+            unchecked, wrong = await _form_master_data(session, submission_id, farmer, members, _Say(messages))
+            problems.extend(wrong)
+            if unchecked:
                 problems.append(_Say(messages).text("upstream_mds_unavailable", MDS_UNAVAILABLE))
         if farmer is not None and as_bool(farmer.is_household_head):
             household = households[0] if households else None

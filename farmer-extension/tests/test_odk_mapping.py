@@ -37,30 +37,41 @@ def test_prepared_sections_render_as_native_json_with_mds_codes_and_exact_roster
     assert sections['farmer_identity'][0]['foundational_id'] == '001234567890'
     assert sections['farmer_phones'][0]['country_code'] == 'ET'
     assert sections['farmer_phones'][0]['phone_number'] == '911000001'
-    assert sections['farmer_personal_details'][0]['language_spoken'] == 'AFAAN_OROMO'
+    assert sections['farmer_personal_details'][0]['language_spoken'] == 'Afaan Oromoo'
     socio = sections['farmer_socio_economic_health'][0]
-    assert socio['education_level'] == 'CAN_READ_AND_WRITE'
-    assert socio['source_of_income'] == 'SOI_CROP_PRODUCTION'
+    assert socio['education_level'] == 'read_write'
+    assert socio['source_of_income'] == 'crop'
     household = sections['household_information'][0]
     assert household['size_of_group'] == 2
     assert household['number_of_male_members'] == household['number_of_female_members'] == 1
     assert sections['hh_members'][0]['is_head'] is True
-    assert sections['hh_members'][1]['relationship_to_the_head'] == 'SPOUSE'
+    assert sections['hh_members'][1]['relationship_to_the_head'] == 'Wife - Head'
     loc = sections['farmer_location'][0]
     assert loc['geo_lowest_level_value_id'] == 'ET01010102'
     assert len(json.loads(loc['geo_code_hierarchy_json'])['hierarchy']) == 4
     crop = sections['farmer_crops_intake'][0]
-    assert crop['commodity'] == 'CROP_BREAD_WHEAT' and crop['season'] == 'SEASON_MEHER'
+    assert crop['commodity'] == 'wheat' and crop['season'] == 'SEASON_MEHER'
     # The crop belongs to the farmer (no parent link); its land is not recorded.
     assert 'land_id' not in crop and 'link_internal_record_id' not in crop
     assert sections['farmer_documents'][0]['oan_documents'] == {'farmer_documents':{'identity_document_1':'stored-identity-document'}}
+
+
+def test_the_fayda_id_and_the_rid_are_stored_without_spaces():
+    """Partners search them with an exact match (the partner API's UIN and RID types)."""
+    data = example()
+    data["national_id_section"].update({"national_fin": " 0012 3456 7890 ", "national_rid": "1234 5678 9012 3456 7890 1234 56789"})
+    identity = intake_sections(data)["farmer_identity"][0]
+    assert identity["foundational_id"] == "001234567890"
+    assert identity["rid"] == "12345678901234567890123456789"
+    data["national_id_section"]["national_rid"] = "   "
+    assert "rid" not in intake_sections(data)["farmer_identity"][0]
 
 
 def test_multiple_lands_never_guess_the_land_and_never_refuse_the_row():
     data=example()
     data['land_info']['land_info_repeat'].append({'land_id':'PLOT-2','oan_land_id':'land-uuid-2'})
     crop=intake_sections(data)['farmer_crops_intake'][0]
-    assert 'land_id' not in crop and crop['commodity']=='CROP_BREAD_WHEAT'
+    assert 'land_id' not in crop and crop['commodity']=='wheat'
 
 
 def test_legacy_numeric_geography_is_not_invented_and_existing_household_is_not_recreated():
@@ -114,8 +125,8 @@ def test_real_form_land_nested_repeats_are_kept_without_a_land():
     for section in ('farmer_crops_intake','farmer_farm_inputs_intake','farmer_livestock_intake'):
         assert 'land_id' not in result[section][0]
         assert 'link_internal_record_id' not in result[section][0]
-    assert result['farmer_crops_intake'][0]['commodity']=='CROP_MAIZE'
-    assert result['farmer_livestock_intake'][0]['livestock_type']=='LSTK_CATTLE'
+    assert result['farmer_crops_intake'][0]['commodity']=='maize'
+    assert result['farmer_livestock_intake'][0]['livestock_type']=='cattle'
     assert result['farmer_farm_inputs_intake'][0]['fertilizer_use'] is True
 
 
@@ -139,16 +150,16 @@ def test_multi_answer_questions_keep_every_value_and_each_land_parent():
     data.pop('crop_information')
     mapped = intake_sections(data)
     socio = mapped['farmer_socio_economic_health'][0]
-    assert socio['income_sources'] == ['SOI_CROP_PRODUCTION','SOI_LIVESTOCK_PRODUCTION','SOI_OTHERS']
+    assert socio['income_sources'] == ['crop','livestock','other']
     assert 'source_of_income' not in socio
     assert socio['source_of_income_other'] == 'Weaving'
     inputs = mapped['farmer_farm_inputs_intake'][0]
-    assert inputs['machinery_types'] == ['MACH_TRACTOR','MACH_COMBINE']
+    assert inputs['machinery_types'] == ['tractor','combine_harvester']
     assert 'machinery_type' not in inputs
-    assert inputs['finance_access_types'] == ['LOAN','INSURANCE']
-    assert inputs['water_sources'] == ['WS_RAINFED','WS_IRRIGATION_GROUND']
-    assert mapped['farmer_crops_intake'][0]['water_sources'] == ['WS_RAINFED','WS_IRRIGATION_SURFACE']
-    assert mapped['farmer_livestock_intake'][0]['water_sources'] == ['WS_WELL_GROUND','WS_SURFACE_WATER']
+    assert inputs['finance_access_types'] == ['loan','insurance']
+    assert inputs['water_sources'] == ['rainfall','irrigation_ground']
+    assert mapped['farmer_crops_intake'][0]['water_sources'] == ['rainfall','irrigation_surface']
+    assert mapped['farmer_livestock_intake'][0]['water_sources'] == ['well_water','surface_water']
 
 
 def test_native_schema_accepts_multi_answer_fields_and_native_validator_checks_each_code():
@@ -183,7 +194,7 @@ def test_distinct_machinery_answers_are_not_guessed_into_one_broader_category():
     data['land_info']['land_info_repeat'][0]['agricultural_input']={
         'type_of_machinery':'maize_sheller multi_crop_trasher rice_polisher harvester combiner'}
     row=intake_sections(data)['farmer_farm_inputs_intake'][0]
-    assert row['machinery_types']==['MACH_MAIZE_SHELLER','MACH_MULTI_CROP_TRASHER','MACH_RICE_POLISHER','MACH_HARVESTER','MACH_COMBINER']
+    assert row['machinery_types']==['maize_sheller','multi_crop_trasher','rice_polisher','harvester','combiner']
     assert 'machinery_type' not in row
 
 

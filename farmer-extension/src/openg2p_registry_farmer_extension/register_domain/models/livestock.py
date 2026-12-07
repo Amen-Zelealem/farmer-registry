@@ -3,7 +3,6 @@ from sqlalchemy import Integer, String, select
 from sqlalchemy.orm import Mapped, mapped_column
 from openg2p_registry_core.models import G2PRegister, G2PRegisterHistory
 from ..services import G2PRegisterDomainServiceLivestock
-from .enums import LivestockSystemEnum
 
 
 class G2PLivestock:
@@ -11,7 +10,7 @@ class G2PLivestock:
     livestock_type: Mapped[str] = mapped_column(String, nullable=True)    # Attribute lookup
     breed: Mapped[str] = mapped_column(String, nullable=True)             # Attribute lookup
     head_count: Mapped[int] = mapped_column(Integer, nullable=True)
-    livestock_system: Mapped[LivestockSystemEnum] = mapped_column(String, nullable=True)  # LivestockSystemEnum
+    livestock_system: Mapped[str] = mapped_column(String, nullable=True)  # Master Data LIVESTOCK_SYSTEM
 
 
 # All Register classes should have the prefix G2PRegister

@@ -5,18 +5,17 @@ from openg2p_registry_core.models import (
     G2PRegister, G2PRegisterHistory, G2PGeo, G2PGeoShape,
     G2PGeoHistory, G2PGeoShapeHistory
 )
-from .enums import LandOwnershipTypeEnum, LandSizeUnitEnum, CurrentLandUseEnum, FarmingTypeEnum
 from ..services import G2PRegisterDomainServiceLand
 
 class G2PLand:
 
-    land_ownership_type: Mapped[LandOwnershipTypeEnum] = mapped_column(String, nullable=True)   # LandOwnershipTypeEnum
+    land_ownership_type: Mapped[str] = mapped_column(String, nullable=True)  # Master Data LAND_OWNERSHIP_TYPE
     certificate_storage_id: Mapped[str] = mapped_column(Text, nullable=True)
     land_size: Mapped[float] = mapped_column(Numeric, nullable=True)
-    unit: Mapped[LandSizeUnitEnum] = mapped_column(String, nullable=True)        # LandSizeUnitEnum
+    unit: Mapped[str] = mapped_column(String, nullable=True)  # Master Data LAND_SIZE_UNIT
     soil_fertility: Mapped[str] = mapped_column(String, nullable=True)
-    current_land_use: Mapped[CurrentLandUseEnum] = mapped_column(String, nullable=True)      # CurrentLandUseEnum
-    farming_type: Mapped[FarmingTypeEnum] = mapped_column(String, nullable=True)          # FarmingTypeEnum
+    current_land_use: Mapped[str] = mapped_column(String, nullable=True)  # Master Data CURRENT_LAND_USE
+    farming_type: Mapped[str] = mapped_column(String, nullable=True)  # Master Data FARMING_TYPE
     year_of_acquisition: Mapped[int] = mapped_column(Integer, nullable=True)
     means_of_acquisition: Mapped[str] = mapped_column(String, nullable=True)  # Attribute lookup
 

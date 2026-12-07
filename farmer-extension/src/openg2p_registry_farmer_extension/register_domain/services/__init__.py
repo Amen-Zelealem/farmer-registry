@@ -22,7 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from ..record_names import compose
-from .coded_values import coded_value_problems
+from .coded_values import CHOICES_BY_REGISTER, coded_value_problems
 from .derivations import DERIVATIONS, Derivations
 from .domain_bounds import check_domain_bounds
 from .household_intake import install_farmer_household_check  # noqa: F401
@@ -117,21 +117,24 @@ class WidgetRuleValidation:
         say = _Say(messages)
         problems += check_domain_bounds(records, self.register_mnemonic(), field_rules, say)
         if type(self)._checks_master_data:
-            # Gender, language and marital status against their Master Data
-            # lists, the location against Master Data's, and a Fayda ID for
+            # The coded fields against their Master Data lists; for the Farmer
+            # also the location against Master Data's and a Fayda ID for
             # "Has national ID: Yes" (coded_values.py).
-            problems += await coded_value_problems(records, say)
+            problems += await coded_value_problems(records, say, self.register_mnemonic())
         if not problems and type(self)._checks_fayda_id:
-            # The same Fayda ID on another farmer (form_integrity.py), said
-            # by the field's label instead of the table's unique constraint.
-            from .form_integrity import check_fayda_id_unique
+            # The same Fayda ID or Fayda registration ID (RID) on another
+            # farmer (form_integrity.py), said by the field's label instead of
+            # the table's unique constraint.
+            from .form_integrity import check_fayda_id_unique, check_rid_unique
 
             label = say.label(field_rules.get("foundational_id", {}).get("label"), "foundational_id")
+            rid_label = say.label(field_rules.get("rid", {}).get("label"), "rid")
             async with async_sessionmaker(dbengine.get())() as session:
                 for record in records:
-                    held = await check_fayda_id_unique(record, label, session, messages)
-                    if held:
-                        problems.append(held)
+                    for held in (await check_fayda_id_unique(record, label, session, messages),
+                                 await check_rid_unique(record, rid_label, session, messages)):
+                        if held:
+                            problems.append(held)
         if problems:
             validation_error("; ".join(dict.fromkeys(problems)))
 
@@ -162,7 +165,7 @@ def _with_widget_rules(name: str, base: type) -> type:
     return type(name, (ReadableRecordName, WidgetRuleValidation, derivations, base),
                 {"__module__": __name__, "_upstream_validates": upstream, "_derive_first": True,
                  "_checks_fayda_id": name == _PREFIX + "Farmer",
-                 "_checks_master_data": name == _PREFIX + "Farmer"})
+                 "_checks_master_data": name[len(_PREFIX):] in CHOICES_BY_REGISTER})
 
 
 # Wrap the domain services exported for platform discovery.

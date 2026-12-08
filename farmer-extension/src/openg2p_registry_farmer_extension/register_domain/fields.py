@@ -72,6 +72,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "rid": (String, str),
         "odk_farmer_id": (String, str),
         "pula_id": (String, str),
+        # The identifier the farmer had in an earlier system, entered by staff.
+        "legacy_id": (String, str),
         # Who collected the record, where and when: taken from the submission
         # and the enumerator's device, never typed on the form.
         "enumerator_name": (String, str),
@@ -143,6 +145,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "certificate_provided": (Boolean, bool),
     },
     "Household": {
+        # The identifier the household had in an earlier system, entered by staff.
+        "legacy_id": (String, str),
         "father_included": (Boolean, bool),
         "mother_included": (Boolean, bool),
         "other_farmer_in_household": (Boolean, bool),

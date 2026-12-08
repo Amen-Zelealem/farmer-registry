@@ -191,6 +191,7 @@ SET "domain_translation" = (COALESCE("domain_translation"::jsonb, '{}'::jsonb) |
  "number_of_male_members": "Number of male members",
  "num_female_members": "Number of female members",
  "num_male_members": "Number of male members",
+ "legacy_id": "Legacy ID",
  "odk_farmer_id": "ODK farmer ID",
  "other_document_name": "Document name",
  "other_document": "Other supporting document",

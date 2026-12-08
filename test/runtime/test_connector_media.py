@@ -48,6 +48,21 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(entry["photo"]["data"], base64.b64encode(b"synthetic-bytes").decode())
         self.assertEqual(entry["land"][0]["certificate"]["__type"], "File")
 
+    async def test_attachment_redirect_to_object_store_is_followed_without_central_headers(self):
+        seen = []
+        def handle(request):
+            seen.append((request.url.host, request.headers.get("cookie")))
+            if request.url.path.endswith('/attachments'):
+                return httpx.Response(200, json=[{"name": "photo.jpg", "exists": True}])
+            if request.url.host == "odk.example":
+                return httpx.Response(307, headers={"location": "https://garage.example/blob?sig=1"})
+            return httpx.Response(200, content=b"redirected-bytes", headers={"content-type": "image/jpeg"})
+        entry = {"photo": "photo.jpg"}
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+            await embed(client, "https://odk.example/attachments", {"cookie": "central-session"}, entry, 100)
+        self.assertEqual(entry["photo"]["data"], base64.b64encode(b"redirected-bytes").decode())
+        self.assertEqual(seen[-1], ("garage.example", None))
+
     async def test_missing_attachment_is_not_sent_as_a_filename(self):
         def handle(request):
             return httpx.Response(200, json=[{"name": "photo.jpg", "exists": False}])

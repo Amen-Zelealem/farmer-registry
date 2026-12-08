@@ -5,7 +5,7 @@ checkpoint advancement. Retrying uses the unchanged upstream source event ID.
 """
 import base64
 import mimetypes
-from urllib.parse import quote
+from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
 
@@ -66,6 +66,28 @@ def replace_files(value, files):
     return value
 
 
+MAX_REDIRECTS = 3
+
+
+async def open_download(client, url, headers):
+    """Open a streamed GET, following redirects by hand.
+
+    Central redirects attachment downloads to a presigned object-store URL. The
+    Central session headers go only to the host that was asked; the presigned
+    URL carries its own credentials, so it gets none."""
+    origin = urlsplit(url).netloc
+    for _ in range(MAX_REDIRECTS + 1):
+        response = await client.send(client.build_request("GET", url, headers=headers if urlsplit(url).netloc == origin else {}), stream=True)
+        if not response.is_redirect:
+            return response
+        location = response.headers.get("location")
+        await response.aclose()
+        if not location:
+            raise AttachmentTransferError("ODK attachment redirect has no location")
+        url = urljoin(url, location)
+    raise AttachmentTransferError("ODK attachment redirected too many times")
+
+
 async def embed(client, root, headers, entry, max_bytes):
     response = await client.get(root, headers=headers)
     if response.status_code == 404:
@@ -85,7 +107,8 @@ async def embed(client, root, headers, entry, max_bytes):
         if attachment.get("exists") is False:
             raise AttachmentTransferError("Referenced ODK attachment has not been uploaded")
         content = bytearray()
-        async with client.stream("GET", root + "/" + quote(name, safe=""), headers=headers) as download:
+        download = await open_download(client, root + "/" + quote(name, safe=""), headers)
+        try:
             download.raise_for_status()
             length = download.headers.get("content-length")
             if length and int(length) > max_bytes:
@@ -95,6 +118,8 @@ async def embed(client, root, headers, entry, max_bytes):
                 if len(content) > max_bytes:
                     raise AttachmentTransferError("ODK attachment exceeds configured size limit")
             mime = download.headers.get("content-type", "").split(";", 1)[0].strip() or mimetypes.guess_type(name)[0] or "application/octet-stream"
+        finally:
+            await download.aclose()
         files[name] = {"__type": "File", "name": name, "type": mime,
                        "data": base64.b64encode(content).decode("ascii")}
     replace_files(entry, files)

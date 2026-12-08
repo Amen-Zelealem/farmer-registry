@@ -197,7 +197,7 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
 
 
 class WebsubContentTests(unittest.TestCase):
-    """Cases of docker/registry-connector/tests/test_extension.py, against the coordinator's image."""
+    """WebSub content cases, against the coordinator's image."""
 
     class Connector:
         def __init__(self, transport="websub", **cfg):

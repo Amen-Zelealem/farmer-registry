@@ -166,7 +166,7 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "water_sources": (JSON, list[str]),
         "planted_date_ec": (String, str),  # Ethiopian calendar twin of planted_date
         "is_diseased": (Boolean, bool),
-        "disease_type": (String, str),  # INFESTATION_AGENT list
+        "disease_type": (JSON, list[str]),  # INFESTATION_AGENT list
     },
     "Livestock": {
         "water_sources": (JSON, list[str]),
@@ -177,7 +177,7 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "collected_date_ec": (String, str),  # Ethiopian calendar twin of collected_date
         "season": (String, str),  # CROP_SEASON list
         "is_diseased": (Boolean, bool),
-        "disease_type": (String, str),
+        "disease_type": (JSON, list[str]),
     },
     "FarmInputs": {
         "water_sources": (JSON, list[str]),

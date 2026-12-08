@@ -73,13 +73,15 @@ BEGIN
   SELECT string_agg(id, ', ') INTO found FROM (
     SELECT r.section_id || '.' || r.column_key || ' (' || r.list || ')' AS id
     FROM (VALUES
-      ('farmer_lands', 'soil_fertility', 'SOIL_FERTILITY'),
-      ('farmer_livestock', 'disease_type', 'LIVESTOCK_DISEASE'),
-      ('farmer_livestock_intake', 'disease_type', 'LIVESTOCK_DISEASE')) r(section_id, column_key, list)
+      ('farmer_lands', 'soil_fertility', 'SOIL_FERTILITY', 'select'),
+      ('farmer_crops', 'disease_type', 'INFESTATION_AGENT', 'multi-select'),
+      ('farmer_crops_intake', 'disease_type', 'INFESTATION_AGENT', 'multi-select'),
+      ('farmer_livestock', 'disease_type', 'LIVESTOCK_DISEASE', 'multi-select'),
+      ('farmer_livestock_intake', 'disease_type', 'LIVESTOCK_DISEASE', 'multi-select')) r(section_id, column_key, list, widget)
     WHERE NOT EXISTS (
       SELECT 1 FROM "public"."g2p_register_sections" s,
         jsonb_array_elements(s.section_ui_schema::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}') c
-      WHERE s.section_id = r.section_id AND c ->> 'column-key' = r.column_key AND c ->> 'widget' = 'select'
+      WHERE s.section_id = r.section_id AND c ->> 'column-key' = r.column_key AND c ->> 'widget' = r.widget
         AND c #>> '{widget-data-source,params,attribute_id}' = r.list
         AND c #>> '{widget-data-source,valueKey}' = 'value_code')) m;
   IF found IS NOT NULL THEN

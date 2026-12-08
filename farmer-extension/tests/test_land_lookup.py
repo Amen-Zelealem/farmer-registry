@@ -1,4 +1,5 @@
 """Tests for land_lookup.enrich_lands against a stub land service."""
+import asyncio
 import copy
 import importlib.util
 import json
@@ -133,6 +134,17 @@ class RequestTests(unittest.TestCase):
             before = copy.deepcopy(value)
             self.assertEqual(run(stub, value, env=env), before)
             self.assertEqual(stub.requests, [])
+
+    def test_no_blocking_call_on_a_running_event_loop(self):
+        stub = Stub(body=FOUND_TWO)
+
+        async def on_loop():
+            return run(stub)
+
+        with self.assertLogs('oan-land-lookup', logging.ERROR):
+            out = asyncio.run(on_loop())
+        self.assertEqual(out, sections())
+        self.assertEqual(stub.requests, [])
 
     def test_enabled_without_url_or_key_logs_and_changes_nothing(self):
         stub = Stub(body={})

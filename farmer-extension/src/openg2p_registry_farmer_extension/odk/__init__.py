@@ -18,6 +18,9 @@ Celery's signals; no platform file is changed.
 ODK_DATA_MODEL = "odk_to_farmer_intake"
 PULA_DATA_MODEL = "pula_to_farmer_intake"
 NRLAIS_DATA_MODEL = "nrlais_land_update"
+# Creator of every Pula intake and its documents. Fixed here: the signed
+# payload names no audit actor.
+PULA_ACTOR = "Pula Integration"
 SIGNED_DATA_MODELS = frozenset({ODK_DATA_MODEL, PULA_DATA_MODEL, NRLAIS_DATA_MODEL})
 
 

@@ -6,8 +6,7 @@ import importlib.util
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from sqlalchemy import Column, Date, DateTime, Integer, String, inspect
-from sqlalchemy.orm import declarative_base
+from sqlalchemy import Column, Date, DateTime, Integer, MetaData, String, Table
 
 PATH = (Path(__file__).resolve().parents[1] / "src/openg2p_registry_farmer_extension"
         / "register_domain/services/intake_datetimes.py")
@@ -15,19 +14,16 @@ spec = importlib.util.spec_from_file_location("intake_datetimes", PATH)
 dt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dt)
 
-Base = declarative_base()
-
-
-class Land(Base):
-    __tablename__ = "land"
-    id = Column(Integer, primary_key=True)
-    nrlais_checked_at = Column(DateTime(timezone=True))
-    created_at = Column(DateTime)
-    planted = Column(Date)
-    land_id = Column(String)
-
-
-COLUMNS = inspect(Land).columns
+# A plain table, not an ORM class: a mapper declared here would make a later
+# configure_mappers() rerun the platform's mapper hooks for the whole suite.
+COLUMNS = Table(
+    "land", MetaData(),
+    Column("id", Integer, primary_key=True),
+    Column("nrlais_checked_at", DateTime(timezone=True)),
+    Column("created_at", DateTime),
+    Column("planted", Date),
+    Column("land_id", String),
+).c
 
 
 def test_nrlais_checked_at_text_becomes_an_aware_datetime():

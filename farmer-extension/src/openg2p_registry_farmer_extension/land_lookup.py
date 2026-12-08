@@ -2,7 +2,13 @@
 
 Off unless OAN_LAND_LOOKUP_ENABLED is true. Never raises or retries; pending
 lands stay as entered and the land service writes them later.
+
+The call is blocking (at most MAX_BUDGET_MS + 2 s). It runs in the payload
+enrichers, which the Celery worker's ingest_data_transformation_worker calls
+synchronously with a sync Session, outside any event loop. If it is ever
+called on a running event loop it does not call out, so it cannot stall one.
 """
+import asyncio
 import json
 import logging
 import os
@@ -101,12 +107,23 @@ def apply_response(sections: dict, answer: Mapping[str, Any]) -> int:
     return changed
 
 
+def _on_event_loop() -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
 def enrich_lands(sections: dict, source: str, message_id: str | None = None, *,
                  env: Mapping[str, str] | None = None,
                  transport: httpx.BaseTransport | None = None) -> dict:
     """Merge NRLAIS lookup results into intake sections. Never raises."""
     env = os.environ if env is None else env
     if not _enabled(env):
+        return sections
+    if _on_event_loop():
+        _logger.error("land lookup for message %s skipped: called on a running event loop", message_id)
         return sections
     try:
         budget = _budget(env)

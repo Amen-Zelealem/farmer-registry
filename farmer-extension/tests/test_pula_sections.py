@@ -72,6 +72,50 @@ class PulaSectionsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'cannot enter a new one'):
             sections.prepare(value, lambda head: 'h')
 
+    def test_malformed_rows_are_refused_not_crashed(self):
+        for section, rows in (('farmer_identity', 'x'), ('farmer_identity', ['x']), ('farmer_identity', [None]),
+                              ('farmer_identity', [[1, 2]]), ('farmer_lands', {'land_ref': 'a'}),
+                              ('farmer_household_lookup', [5])):
+            value = message()
+            value['sections'][section] = rows
+            with self.subTest(section=section, rows=rows), self.assertRaises(ValueError):
+                sections.prepare(value, no_household)
+
+    def test_malformed_payloads_are_refused(self):
+        for value in (None, [], 'x', {'sections': ['farmer_identity']}):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                sections.prepare(value, no_household)
+
+    def test_unhashable_or_long_land_refs_are_refused(self):
+        for ref in (['land-1'], {'a': 1}, 7, 'x' * 101):
+            value = message()
+            value['sections']['farmer_lands'][0]['land_ref'] = ref
+            with self.subTest(ref=ref), self.assertRaisesRegex(ValueError, 'own land_ref'):
+                sections.prepare(value, no_household)
+            value = message()
+            value['sections']['farmer_crops_intake'][0]['link_land_ref'] = ref
+            with self.subTest(link=ref), self.assertRaisesRegex(ValueError, 'names no land'):
+                sections.prepare(value, no_household)
+
+    def test_bad_head_pula_id_is_refused(self):
+        for head in ([1], {'id': 1}, True, 'x' * 101):
+            with self.subTest(head=head), self.assertRaisesRegex(ValueError, 'head_pula_id'):
+                sections.prepare(message(head_pula_id=head), lambda head: 'h')
+
+    def test_rows_per_section_are_bounded(self):
+        value = message()
+        value['sections']['farmer_phones'] = [{}] * (sections.MAX_ROWS + 1)
+        with self.assertRaisesRegex(ValueError, 'at most'):
+            sections.prepare(value, no_household)
+        value = message()
+        value['sections']['farmer_lands'] = [{'land_ref': f'l{n}'} for n in range(sections.MAX_LANDS + 1)]
+        value['sections']['farmer_crops_intake'] = []
+        value['sections']['farmer_farm_inputs_intake'] = []
+        with self.assertRaisesRegex(ValueError, 'at most'):
+            sections.prepare(value, no_household)
+        value['sections']['farmer_lands'].pop()
+        self.assertEqual(len(sections.prepare(value, no_household)['farmer_lands']), sections.MAX_LANDS)
+
     def test_missing_sections_are_refused(self):
         with self.assertRaisesRegex(ValueError, 'sections are missing'):
             sections.prepare({'pula_id': 'ET-1'}, no_household)

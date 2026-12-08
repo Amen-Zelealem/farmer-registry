@@ -12,7 +12,7 @@ intake service reads it when the platform creates the submission.
 import contextvars
 import logging
 
-from . import ODK_DATA_MODEL, PULA_DATA_MODEL
+from . import ODK_DATA_MODEL, PULA_ACTOR, PULA_DATA_MODEL
 
 _logger = logging.getLogger(__name__)
 INGEST_TASK = "ingest_data_worker"
@@ -30,11 +30,11 @@ def collector(classified, enriched) -> str:
     if classified is None or enriched is None or \
             classified.data_model_id not in (ODK_DATA_MODEL, PULA_DATA_MODEL):
         return PLATFORM_ACTOR
+    if classified.data_model_id == PULA_DATA_MODEL:
+        return PULA_ACTOR
     data = enriched.enriched_data_json
     if not isinstance(data, dict):
         return PLATFORM_ACTOR
-    if classified.data_model_id == PULA_DATA_MODEL:
-        return _text(data.get("actor")) or PLATFORM_ACTOR
     # The enricher returns the submission itself; accept the connector's
     # payload envelope too, as the transform does.
     if isinstance(data.get("payload"), dict):

@@ -5,6 +5,7 @@ from openg2p_registry_core.interfaces import G2PPayloadEnricherInterface
 from sqlalchemy import select
 
 from ..land_lookup import enrich_lands, message_id_of
+from ..odk import PULA_ACTOR
 from ..odk.enricher import replace_files
 from .sections import prepare
 
@@ -13,8 +14,7 @@ class PulaToFarmerIntakeEnricher(G2PPayloadEnricherInterface):
     def enrich(self, data, session):
         from ..register_domain.models import G2PRegisterFarmer
 
-        raw = deepcopy(data.get("payload", data))
-        raw.pop("oan_intake_sections", None)
+        raw = deepcopy(data.get("payload", data)) if isinstance(data, dict) else data
 
         def household_of(head_pula_id):
             matches = session.execute(select(G2PRegisterFarmer).where(
@@ -27,5 +27,5 @@ class PulaToFarmerIntakeEnricher(G2PPayloadEnricherInterface):
 
         sections = prepare(raw, household_of)
         enrich_lands(sections, "PULA", message_id_of(data))
-        actor = str(raw.get("actor") or "system")
-        return {"actor": actor, "oan_intake_sections": replace_files(sections, session, actor)}
+        # The creator is fixed: a signed partner does not choose its audit actor.
+        return {"actor": PULA_ACTOR, "oan_intake_sections": replace_files(sections, session, PULA_ACTOR)}

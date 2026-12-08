@@ -1,7 +1,16 @@
 """NRLAIS Partner API messages: only UPDATEs of NRLAIS fields on the farmer's own records."""
 import pytest
 
-from openg2p_registry_farmer_extension.nrlais.message import InvalidNrlaisMessage, parse_change, payload_of
+from openg2p_registry_farmer_extension.nrlais.message import (
+    MAX_MESSAGE_BYTES,
+    MAX_SHAPE_BYTES,
+    InvalidNrlaisMessage,
+    check_size,
+    parse_change,
+    payload_of,
+)
+
+SQUARE = {"type": "Polygon", "coordinates": [[[38.7, 9.0], [38.8, 9.0], [38.8, 9.1], [38.7, 9.0]]]}
 
 
 def message(**overrides):
@@ -38,7 +47,41 @@ def test_payload_of_envelope():
     ({"rows": [{"internal_record_id": "L1", "unit": "HECTARE"}, {"internal_record_id": "L1", "unit": "ACRE"}]},
      "its own internal_record_id"),
     ({"rows": [{"internal_record_id": "L1", "latitude": "9.0"}]}, "not allowed"),
+    ({"farmer_internal_record_id": "F" * 101}, "farmer_internal_record_id"),
+    ({"rows": [{"internal_record_id": "L" * 101, "unit": "HECTARE"}]}, "its own internal_record_id"),
+    ({"rows": [{"internal_record_id": "L1", "land_size": "1250"}]}, "land_size must be a number"),
+    ({"rows": [{"internal_record_id": "L1", "land_size": True}]}, "land_size must be a number"),
+    ({"rows": [{"internal_record_id": "L1", "land_size": -1}]}, "land_size must be a number"),
+    ({"rows": [{"internal_record_id": "L1", "land_size": float("nan")}]}, "land_size must be a number"),
+    ({"rows": [{"internal_record_id": "L1", "unit": 7}]}, "unit must be text"),
+    ({"rows": [{"internal_record_id": "L1", "unit": ["HECTARE"]}]}, "unit must be text"),
+    ({"rows": [{"internal_record_id": "L1", "nrlais_status": "x" * 101}]}, "nrlais_status must be text"),
+    ({"rows": [{"internal_record_id": "L1", "nrlais_checked_at": "yesterday"}]}, "ISO 8601"),
+    ({"rows": [{"internal_record_id": "L1", "shape_coordinates_json": 5}]}, "GeoJSON text or an object"),
+    ({"rows": [{"internal_record_id": "L1", "shape_coordinates_json": "{not json"}]}, "not valid JSON"),
+    ({"rows": [{"internal_record_id": "L1", "shape_coordinates_json": "[1, 2]"}]}, "GeoJSON object"),
+    ({"rows": [{"internal_record_id": "L1", "shape_coordinates_json": " " * MAX_SHAPE_BYTES + "{}"}]},
+     "larger than"),
+    ({"rows": [{"internal_record_id": "L1",
+                "shape_coordinates_json": {"type": "Polygon", "coordinates": [[[0, 0]] * 50000]}}]}, "larger than"),
 ])
 def test_refused(overrides, reason):
     with pytest.raises(InvalidNrlaisMessage, match=reason):
         parse_change(message(**overrides))
+
+
+def test_field_values_of_the_right_type():
+    change = parse_change(message(rows=[{
+        "internal_record_id": "L1", "land_size": 0.5, "unit": "HECTARE", "current_land_use": None,
+        "shape_type": "Polygon", "shape_coordinates_json": SQUARE, "nrlais_checked_at": "2026-12-07T10:00:00+03:00"},
+        {"internal_record_id": "L2", "shape_coordinates_json": '{"type": "Polygon", "coordinates": []}'}]))
+    assert change.rows[0]["shape_coordinates_json"] == SQUARE
+    assert change.rows[0]["current_land_use"] is None
+
+
+def test_body_size_limit():
+    check_size({"body": {"message": {"payload": message()}}})
+    with pytest.raises(InvalidNrlaisMessage, match="larger than"):
+        check_size({"body": {"message": {"payload": message()}, "padding": "x" * MAX_MESSAGE_BYTES}})
+    with pytest.raises(InvalidNrlaisMessage, match="not JSON"):
+        check_size({"body": object()})

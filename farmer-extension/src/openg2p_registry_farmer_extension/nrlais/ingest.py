@@ -17,7 +17,14 @@ from sqlalchemy import func, select, text
 from ..odk.ingest import OdkSignedIngestService
 from ..odk.worker_token import service_token
 from . import NRLAIS_ACTOR, NRLAIS_DATA_MODEL
-from .message import LAND_SECTION, InvalidNrlaisMessage, NrlaisChange, parse_change, payload_of
+from .message import (
+    LAND_SECTION,
+    InvalidNrlaisMessage,
+    NrlaisChange,
+    check_size,
+    parse_change,
+    payload_of,
+)
 
 _logger = logging.getLogger("g2p-partner-service")
 
@@ -33,6 +40,10 @@ class NrlaisIngestService(OdkSignedIngestService):
             if data_model.data_model_id != NRLAIS_DATA_MODEL:
                 return await super().ingest_data(data_model_mnemonic, ingest_data,
                                                  register_id=register_id, intake_form_id=intake_form_id)
+            try:
+                check_size(ingest_data)
+            except InvalidNrlaisMessage as error:
+                raise _invalid(str(error)) from None
             partner, _, _, key_path = await self._match_model_signature_pattern(
                 data_model.data_model_id, ingest_data, session)
             message_id = self._match_message_id_pattern(ingest_data, key_path)

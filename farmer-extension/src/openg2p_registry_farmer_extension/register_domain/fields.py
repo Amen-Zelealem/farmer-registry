@@ -74,6 +74,9 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "pula_id": (String, str),
         # The identifier the farmer had in an earlier system, entered by staff.
         "legacy_id": (String, str),
+        # The PSUT identifier the farmer had in Gen 1 (an ID type there), free
+        # text of at most 100 characters, entered by staff. Optional.
+        "psut": (String(100), str),
         # Who collected the record, where and when: taken from the submission
         # and the enumerator's device, never typed on the form.
         "enumerator_name": (String, str),

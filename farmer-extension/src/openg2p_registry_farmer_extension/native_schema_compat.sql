@@ -25,6 +25,9 @@ BEGIN
       EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS is_head boolean', prefix || 'household_members');
       EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS relationship_to_the_head varchar', prefix || 'household_members');
     END IF;
+    IF to_regclass('public.' || prefix || 'farmers') IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS psut varchar(100)', prefix || 'farmers');
+    END IF;
     -- A farmer's land totals are kept to 2 decimals (register_domain/fields.py);
     -- they were numeric(16,6), which the farmer list showed as 2.250000.
     FOREACH total IN ARRAY ARRAY['total_land_area', 'total_land_owned_area', 'total_land_rent_area',

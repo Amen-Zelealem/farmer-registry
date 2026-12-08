@@ -48,7 +48,7 @@ Following OpenG2P's review of the previous registry:
 
 - Identifiers are attributes of the farmer, not a table or a section: the Fayda
   FIN is upstream's `foundational_id`, beside `rid`, `odk_farmer_id` and
-  `pula_id` in personal identification; it is typed on the intake form and
+  `pula_id` and the Gen 1 `psut` in personal identification; it is typed on the intake form and
   verified on the record with the platform's `id-authentication` widget (see
   [Fayda verification](#fayda-verification-of-the-record)). Offline ODK identity
   evidence follows the separate unverified intake approval path. A household

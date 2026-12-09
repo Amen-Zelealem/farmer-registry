@@ -116,6 +116,15 @@ def test_every_column_is_read_and_the_sections_are_the_odk_intake_sections():
         assert result[section] == []
 
 
+def test_gen1_location_codes_are_kept_as_given():
+    # openg2p-data #97: Gen1 codes do not nest and some kebele ids are lower case.
+    location = render({**BASE, 'region': ' et03 ', 'zone': 'ET0311', 'woreda': '31512',
+                       'kebele': '03113151299_pula_new'})['farmer_location'][0]
+    assert location['geo_lowest_level_value_id'] == '03113151299_pula_new'
+    assert [h['level_value_id'] for h in json.loads(location['geo_code_hierarchy_json'])['hierarchy']] == [
+        'ET03', 'ET0311', '31512', '03113151299_pula_new']
+
+
 def test_a_head_starts_a_household_with_the_farmer_as_its_only_member():
     result = render({**BASE, 'gender': 'f', 'middle_name': 'Middle'})
     assert result['farmer_household_lookup'] == [{'is_household_head': True}]

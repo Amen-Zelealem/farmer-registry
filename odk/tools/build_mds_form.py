@@ -36,8 +36,9 @@ the Master Data display in every language until a translation is added.
 Geography belongs to each environment's Master Data, not to the pack: an
 environment migrated from an older catalogue keeps its own unit ids, while an
 environment seeded from the pack serves the pack's P-codes (New Dev does since
-the commons deploy of 28 October 2026: ET01 ... ET01010101, 1362 woredas,
-19535 kebeles). --geography takes a directory
+the commons deploy of 28 October 2026; since openg2p-data #97 these are Gen1's own
+codes: ET01, ET0101, ET010101 or 100106, 10101888001, 1184 woredas, 19942 kebeles,
+not nested). --geography takes a directory
 with that catalogue's levels.json and values.json, in the pack's format, read
 from the environment's Master Data (g2p_geo_levels, g2p_geo_level_values). It
 defaults to the pack's own geography, for an environment seeded from the pack.
@@ -229,19 +230,28 @@ def normalise(name) -> str:
 
 
 def region_bridge(old_regions: list[dict], regions: list[dict]) -> tuple[dict[str, str], dict[str, str]]:
-    """v3 region number -> Master Data region code, by name.
+    """v3 region number -> Master Data region code, by name, else by number.
+
+    The v3 region number is the region's P-code number (1 -> ET01, 14 -> ET14). openg2p-data
+    #97 renamed regions to their Gen1 names (Oromia -> Oromiya, South Ethiopian -> South
+    Ethiopia), so a name that no longer matches falls back to ET + the two-digit number when
+    the geography has that region.
 
     Returns (mapping, unmatched) where unmatched maps an old key to the reason it has no code.
     """
     by_name: dict[str, list[str]] = {}
     for unit in regions:
         by_name.setdefault(normalise(unit["display_name"]), []).append(unit["level_value_id"])
+    codes = {unit["level_value_id"] for unit in regions}
     mapping, unmatched = {}, {}
     for row in old_regions:
         key, name = str(row["name"]), row.get("label::English (en)")
         found = by_name.get(normalise(name), [])
+        by_number = f"ET{int(key):02d}" if key.isdigit() else None
         if len(found) == 1:
             mapping[key] = found[0]
+        elif not found and by_number in codes:
+            mapping[key] = by_number
         else:
             unmatched[key] = (f"region '{name}' is not in the geography" if not found
                               else f"region '{name}' matches {len(found)} regions: {', '.join(found)}")
@@ -532,7 +542,7 @@ def main() -> None:
     parser.add_argument("--media", type=Path, default=MEDIA)
     parser.add_argument("--coops-source", type=Path, default=COOPS_SOURCE, help="the v3 cooperative list, keyed by v3 region number")
     parser.add_argument("--coops-out", type=Path, default=COOPS_TARGET)
-    parser.add_argument("--version", default="2026.12.03.1")
+    parser.add_argument("--version", default="2026.12.08.1")
     args = parser.parse_args()
     print(json.dumps(build(args.source, args.pack, args.out, args.media, args.version, args.geography, args.coops_source, args.coops_out), indent=2, ensure_ascii=False))
 

@@ -8,6 +8,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- The server no longer refuses a Land's `current_land_use` that is not on the CURRENT_LAND_USE list. Gen 1 production holds the land system's own wording (Rain fed annual crops, Built up area, ...), which the migration carries over as it is.
 - Consolidate the Farmer Registry domain into `openg2p_registry_farmer_extension` (G2R-635).
   The staff API, partner API and Celery install that one package on the OpenG2P platform.
   The seed image takes metadata and templates from the package; the sample loader and reporting SQL stay under `docker/db-seed/`.

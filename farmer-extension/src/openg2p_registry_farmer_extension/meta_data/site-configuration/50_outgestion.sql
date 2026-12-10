@@ -61,6 +61,15 @@ ON CONFLICT ("topic_id") DO NOTHING;
 UPDATE "public"."outgoing_topics" SET "is_active" = TRUE
 WHERE "topic_id" = 'farmer_reference_changed_v1_topic' AND NOT "is_active";
 
+-- 3. The answer to Crop's asynchronous search. Crop sends a signed, consented DCI search (POST /dci/async/search);
+--    the partner API acknowledges it and publishes the signed answer to the PARTNER topic of the sender's partner
+--    id, which the Crop connector receives. A PARTNER topic is not tied to a register or a data model: the answer
+--    is built by the same search response template as the synchronous search. The outgestion worker registers the
+--    topic at the WebSub hub (PENDING to PROCESSED) without any manual step.
+INSERT INTO "public"."outgoing_topics" ("topic_id","topic_type","register_id","data_model_id","partner_id","websub_topic","description","is_active","created_at","websub_register_status","websub_register_number_of_attempts") VALUES
+('farmer_search_response_crop_topic','PARTNER',NULL,NULL,'PARTNER_CROP_SOWN_PARTNER_INTERNAL','farmer-registry.search-response.crop.v1','Async search answers for the Crop registry',TRUE,'2026-12-10 00:00:00','PENDING',0)
+ON CONFLICT ("topic_id") DO NOTHING;
+
 -- Outgestion runs for the Farmer register only.
 UPDATE "public"."g2p_register_definitions" SET "outgest_applicable" = TRUE
 WHERE "register_id" = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd' AND NOT "outgest_applicable";

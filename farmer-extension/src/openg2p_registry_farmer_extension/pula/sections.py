@@ -57,10 +57,8 @@ def prepare(raw, household_of):
         land_ids[reference] = land["internal_record_id"] = str(uuid4())
     for name in LAND_CHILDREN:
         for child in sections.get(name, []):
-            reference = _ref(child.pop("link_land_ref", None))
-            if reference not in land_ids:
+            if _ref(child.pop("link_land_ref", None)) not in land_ids:
                 raise ValueError(f"Pula {name}: link_land_ref names no land of this farmer")
-            child["link_internal_record_id"] = land_ids[reference]
 
     head = raw.get("head_pula_id")
     if head is not None and (isinstance(head, bool) or not isinstance(head, (str, int)) or len(str(head)) > MAX_REF):

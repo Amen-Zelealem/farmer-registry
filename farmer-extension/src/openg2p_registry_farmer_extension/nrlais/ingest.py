@@ -109,11 +109,19 @@ class NrlaisIngestService(OdkSignedIngestService):
 
 
 def install() -> NrlaisIngestService:
+    """Take the ODK service's place: NrlaisIngestService extends it, so keeping both would
+    leave two ODK ingest services in the registry."""
     current = G2PIngestService.get_component()
     if isinstance(current, NrlaisIngestService):
         return current
     service = NrlaisIngestService()
     component_registry.remove(service)
-    index = component_registry.index(current) if current in component_registry else len(component_registry)
-    component_registry.insert(index, service)
+    if current in component_registry:
+        index = component_registry.index(current)
+        if isinstance(current, OdkSignedIngestService):
+            component_registry[index] = service
+        else:
+            component_registry.insert(index, service)
+    else:
+        component_registry.append(service)
     return service

@@ -74,7 +74,10 @@ ON CONFLICT ("topic_id") DO NOTHING;
 --    farmer-registry.farmer-profile.v1: the notice of 2. plus the farmer_reference block of the DCI answer
 --    (farmer_registry_farmer_profile_v1.j2), so Crop's ingestion pipeline can add or update the farmer without a
 --    search. The notice of 2. stays IDs-only for Livestock. Unlike the search, this notice is not consent-checked
---    per request: it goes to whoever subscribes to the topic at the hub.
+--    per request: it goes to whoever subscribes to the topic at the hub. So the topic is seeded INACTIVE;
+--    an operator activates it (UPDATE outgoing_topics SET is_active = TRUE WHERE topic_id =
+--    'farmer_registry_farmer_profile_v1_topic') once hub subscriptions are limited to the Crop connector and the
+--    ministry has accepted that exposure. A PARTNER topic cannot replace it: those carry answers to a request.
 INSERT INTO "public"."g2p_registry_documents" ("document_id","document_store_id","bucket","source_filename","created_by","created_at") VALUES
 ('farmer_registry_farmer_profile_v1_document','farmer_registry_farmer_profile_v1.j2','templates','farmer_registry_farmer_profile_v1.j2','seeder','2026-12-10 00:00:00')
 ON CONFLICT ("document_id") DO UPDATE SET "document_store_id" = EXCLUDED."document_store_id", "bucket" = EXCLUDED."bucket", "source_filename" = EXCLUDED."source_filename";
@@ -89,7 +92,7 @@ INSERT INTO "public"."outgoing_templates" ("template_id","data_model_id","regist
 ON CONFLICT ("template_id") DO UPDATE SET "data_model_id" = EXCLUDED."data_model_id", "register_id" = EXCLUDED."register_id", "template_document_id" = EXCLUDED."template_document_id";
 
 INSERT INTO "public"."outgoing_topics" ("topic_id","topic_type","register_id","data_model_id","partner_id","websub_topic","description","is_active","created_at","websub_register_status","websub_register_number_of_attempts") VALUES
-('farmer_registry_farmer_profile_v1_topic','REGISTER','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','19e4fc1c-1eb8-5c7a-8ec9-50b7c5bd6cbb',NULL,'farmer-registry.farmer-profile.v1','Approved farmer changes with the farmer profile, for the Crop registry',TRUE,'2026-12-10 00:00:00','PENDING',0)
+('farmer_registry_farmer_profile_v1_topic','REGISTER','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','19e4fc1c-1eb8-5c7a-8ec9-50b7c5bd6cbb',NULL,'farmer-registry.farmer-profile.v1','Approved farmer changes with the farmer profile, for the Crop registry',FALSE,'2026-12-10 00:00:00','PENDING',0)
 ON CONFLICT ("topic_id") DO NOTHING;
 
 -- Outgestion runs for the Farmer register only.

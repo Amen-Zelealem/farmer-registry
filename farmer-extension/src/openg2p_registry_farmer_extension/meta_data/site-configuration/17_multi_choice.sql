@@ -109,7 +109,8 @@ WHERE s.section_id IN ('farmer_farm_inputs','farmer_farm_inputs_intake') AND NOT
 -- data path or stored value changes.
 --
 --   farmer_lands        the parcel's Land ID first, then what kind of land and
---                       how big (size, unit, hectares), then its use and history.
+--                       how big (size, unit, hectares), then its use and history,
+--                       and last the NRLAIS check (read-only).
 --                       Soil fertility reads the SOIL_FERTILITY Master Data list;
 --                       rows already hold its codes (SF_HIGH, SF_MEDIUM, SF_LOW).
 --   farmer_farm_inputs  each "used" answer is followed by its amount; water,
@@ -133,7 +134,7 @@ SELECT pg_temp.oan_table_columns(
   ARRAY['farmer_lands'],
   ARRAY['land_id', 'land_ownership_type', 'land_size', 'unit', 'area_in_hectare', 'soil_fertility',
         'current_land_use', 'farming_type', 'year_of_acquisition', 'means_of_acquisition', 'land_kebele',
-        'certificate_storage_id', 'remark'],
+        'certificate_storage_id', 'remark', 'nrlais_status', 'nrlais_checked_at'],
   '{"unit": {"widget-label": "land_size_unit"},
     "soil_fertility": {"widget": "select",
       "widget-data-source": {"type": "api", "method": "POST", "params": {"attribute_id": "SOIL_FERTILITY"},

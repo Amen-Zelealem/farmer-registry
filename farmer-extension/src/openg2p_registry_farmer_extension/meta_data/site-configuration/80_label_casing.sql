@@ -165,6 +165,8 @@ SET "domain_translation" = (COALESCE("domain_translation"::jsonb, '{}'::jsonb) |
  "is_primary_cooperative_member": "Is primary cooperative member",
  "is_psnp_user": "PSNP beneficiary",
  "land_certificate": "Land certificate",
+ "nrlais_status": "NRLAIS status",
+ "nrlais_checked_at": "NRLAIS checked at",
  "land_document": "Landholding / land-use document",
  "land_document_type": "Land document type",
  "land_ownership": "Land ownership",

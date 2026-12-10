@@ -21,7 +21,9 @@ WITH additions (upstream_section_id, section_id, path, items) AS (
   -- cells and its upload button is one. A row shows "Attached" once it has a
   -- file: the table formats a cell with a "pattern" by filling its X
   -- characters, so a pattern without any is shown as it is. The area in
-  -- hectares is derived from the size and unit when the row is saved.
+  -- hectares is derived from the size and unit when the row is saved. The
+  -- NRLAIS status (valid or invalid, empty until checked) and when it was
+  -- checked are set by the Land API service, never by staff: read-only.
   ('farmer_farm_farm_details_section_01',
    'farmer_lands',
    '{panels,0,panels,0,widgets,0,widget-data-columns}'::text[],
@@ -37,7 +39,11 @@ WITH additions (upstream_section_id, section_id, path, items) AS (
       "widget-data-format": {"pattern": "Attached"}},
      {"widget": "number", "column-key": "area_in_hectare", "widget-type": "input", "widget-label": "area_in_hectare",
       "widget-readonly": true, "widget-data-path": "area_in_hectare",
-      "widget-data-format": {"numericType": "decimal", "decimalPlaces": 4, "decimalSeparator": ".", "thousandSeparator": ","}}]'::jsonb),
+      "widget-data-format": {"numericType": "decimal", "decimalPlaces": 4, "decimalSeparator": ".", "thousandSeparator": ","}},
+     {"widget": "text", "column-key": "nrlais_status", "widget-type": "input", "widget-label": "nrlais_status",
+      "widget-readonly": true, "widget-data-path": "nrlais_status"},
+     {"widget": "text", "column-key": "nrlais_checked_at", "widget-type": "input", "widget-label": "nrlais_checked_at",
+      "widget-readonly": true, "widget-data-path": "nrlais_checked_at"}]'::jsonb),
 
   -- Crops: whether the crop is diseased, and with what.
   ('farmer_crop_crop_details_section_01', 'farmer_crops', '{panels,0,panels,0,widgets,0,widget-data-columns}'::text[], NULL),

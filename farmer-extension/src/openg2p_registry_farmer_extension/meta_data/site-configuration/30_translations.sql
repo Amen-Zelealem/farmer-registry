@@ -94,6 +94,8 @@ WITH oan (language_code, labels) AS (
     "land_kebele": "Kebele",
     "land_certificate": "Land Certificate",
     "area_in_hectare": "Area (ha)",
+    "nrlais_status": "NRLAIS Status",
+    "nrlais_checked_at": "NRLAIS Checked At",
     "land_summary": "Land Summary",
     "total_land_area": "Total Land Area (ha)",
     "total_land_owned_area": "Owned Land (ha)",

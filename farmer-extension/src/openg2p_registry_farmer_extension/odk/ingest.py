@@ -17,7 +17,7 @@ from openg2p_registry_core.models import IncomingRawData, IncomingRawDataPayload
 from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
 from sqlalchemy import func, select
 
-from . import ODK_DATA_MODEL
+from . import SIGNED_DATA_MODELS
 from .signature import InvalidOdkSignature, verify_odk_signature
 
 _logger = logging.getLogger("g2p-partner-service")
@@ -31,7 +31,7 @@ class OdkSignedIngestService(G2PIngestService):
     async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
-            if data_model.data_model_id != ODK_DATA_MODEL:
+            if data_model.data_model_id not in SIGNED_DATA_MODELS:
                 return await super().ingest_data(data_model_mnemonic, ingest_data,
                                                  register_id=register_id, intake_form_id=intake_form_id)
             matched = await self._match_model_signature_pattern(data_model.data_model_id, ingest_data, session)
@@ -72,7 +72,7 @@ class OdkSignedIngestService(G2PIngestService):
         if cached is not None:
             return cached
         matched = await super()._match_model_signature_pattern(data_model_id, ingest_data, session)
-        if data_model_id == ODK_DATA_MODEL:
+        if data_model_id in SIGNED_DATA_MODELS:
             partner, signature, signature_payload, _ = matched
             try:
                 await verify_odk_signature(partner.partner_id, signature, signature_payload, ingest_data,

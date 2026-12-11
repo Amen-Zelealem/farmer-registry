@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { FileInputWidget, HeaderSectionWidget, widgetRegistry } from '@openg2p/registry-widgets';
+import { FileInputWidget, HeaderSectionWidget, ParentLookupWidget, widgetRegistry } from '@openg2p/registry-widgets';
 import { AGE_FROM_BIRTH_DATE_WIDGET, AgeFromBirthDateWidget } from './AgeFromBirthDateWidget';
 import { DOCUMENT_SLOT_VARIANT, DOCUMENTS_VARIANT, DocumentsWidget } from './DocumentsWidget';
 import { EnumeratorPositionWidget } from './EnumeratorPositionWidget';
@@ -8,6 +8,7 @@ import { FileCellWidget } from './FileCellWidget';
 import { FARMER_PHOTO_VARIANT, FarmerPhotoWidget } from './FarmerPhotoWidget';
 import { GeoPointWidget } from './GeoPointWidget';
 import { LocalNameWidget } from './LocalNameWidget';
+import { PARCEL_SHAPE_VARIANT, ParcelShapeWidget } from './ParcelShapeWidget';
 import { installCalendarPopupPlacement } from './calendarPopup';
 import { installPanelSpacing } from './panelSpacing';
 import { recordWidgetConfigs } from '../intake/widgetConfigs';
@@ -52,6 +53,17 @@ widgetRegistry.register({ widget: 'oan-file-cell', component: FileCellWidget as 
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
 widgetRegistry.register({ widget: 'oan-enumerator-position', component: EnumeratorPositionWidget as never });
 widgetRegistry.register({ widget: 'oan-local-name', component: LocalNameWidget as never });
+
+// Parcel shape column: parent-lookup variant so GeoJSON renders in view and edit.
+function ParentLookupOrVariant(props: Props) {
+    if (props.config['widget-variant'] === PARCEL_SHAPE_VARIANT) {
+        return createElement(ParcelShapeWidget, props as never);
+    }
+    return createElement(ParentLookupWidget, props as never);
+}
+
+widgetRegistry.register({ widget: 'parent-lookup', component: ParentLookupOrVariant });
+
 // The estimated age, filled from the birth date (the library has no calculated fields).
 widgetRegistry.register({ widget: AGE_FROM_BIRTH_DATE_WIDGET, component: AgeFromBirthDateWidget as never });
 // The Fayda ID field: the library's text input, with the whitespace around a

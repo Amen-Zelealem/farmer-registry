@@ -111,9 +111,10 @@ class Initializer(BaseInitializer):
                 for cls in classes:
                     await cls.create_migrate()
             await add_oan_columns()
-            from .schema_compat import migrate_existing_schema
+            from .schema_compat import create_land_candidates_view, migrate_existing_schema
 
             await migrate_existing_schema(dbengine.get())
+            await create_land_candidates_view(dbengine.get())
             await fill_derived_columns()
             await fill_list_summary()
             await rename_records()

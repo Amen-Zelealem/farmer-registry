@@ -152,6 +152,7 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "representative_document_type": (String, str),
         "other_document_purpose": (String, str),
         "other_document_name": (String, str),
+        "is_orphan": (Boolean, bool),
         # The outcome of the Fayda (eSignet) verification is core's: the
         # G2PRegisterAuthentication mixin on the Farmer model (models/).
     },

@@ -134,7 +134,8 @@ SELECT pg_temp.oan_table_columns(
   ARRAY['farmer_lands'],
   ARRAY['land_id', 'land_ownership_type', 'land_size', 'unit', 'area_in_hectare', 'soil_fertility',
         'current_land_use', 'farming_type', 'year_of_acquisition', 'means_of_acquisition', 'land_kebele',
-        'certificate_storage_id', 'remark'],
+        'certificate_storage_id', 'remark', 'nrlais_status', 'nrlais_checked_at', 'shape_type',
+        'shape_coordinates_json'],
   '{"unit": {"widget-label": "land_size_unit"}}'::jsonb);
 
 -- Soil fertility, current land use and means of acquisition are open text, not

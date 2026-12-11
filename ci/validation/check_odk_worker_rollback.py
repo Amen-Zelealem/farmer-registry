@@ -21,7 +21,7 @@ async def main():
         document_id=str(uuid4())
         session.add(G2PRegistryDocument(document_id=document_id,document_store_id="synthetic-never-published",bucket="documents",source_filename="synthetic.jpg",created_by="synthetic-odk",created_at=datetime.now()))
         await session.flush()
-        d={"basic_info":{"personal_info":{"first_name_english":"Synthetic","father_name_english":"ODK","grandfather_name_english":"Check","gender":"male","date_of_birth":"1980-01-01"}},"household_questions":{"household_head":"yes"},"national_id_section":{"national_fin":"009900000123","identity_document_type":"FAYDA","identity_document":document_id},"land_info":{"land_info_repeat":[{"land_id":"PLOT-1","oan_land_id":str(uuid4()),"land_ownership":"owner","total_land_area":1.0}]},"crop_information":{"crop_repeat":[{"crop_name_rep":"wheat","crop_season":"meher"}]}}
+        d={"basic_info":{"personal_info":{"first_name_english":"Synthetic","father_name_english":"ODK","grandfather_name_english":"Check","gender":"male","date_of_birth":"1980-01-01"}},"household_questions":{"household_head":"yes"},"national_id_section":{"national_fan":"0099000001234567","national_fin":"009900000123","identity_document_type":"FAYDA","identity_document":document_id},"land_info":{"land_info_repeat":[{"land_id":"PLOT-1","oan_land_id":str(uuid4()),"land_ownership":"owner","total_land_area":1.0}]},"crop_information":{"crop_repeat":[{"crop_name_rep":"wheat","crop_season":"meher"}]}}
         classified=SimpleNamespace(register_id="a1a4d25a-1cd4-4356-abac-985a0b3c6bcd",intake_form_id="a1a4d25a-1cd4-4356-abac-8782382649",partner_id=None)
         sections=await worker._get_ordered_form_sections(classified.intake_form_id,session)
         transformed=worker._validate_transformed_data_json(classified,SimpleNamespace(transformed_data_json=intake_sections(d)),sections)
@@ -31,7 +31,7 @@ async def main():
         land=(await session.execute(select(G2PIntakeFormLand).where(G2PIntakeFormLand.submission_id==submission_id))).scalar_one()
         crop=(await session.execute(select(G2PIntakeFormCrop).where(G2PIntakeFormCrop.submission_id==submission_id))).scalar_one()
         docs=(await session.execute(select(G2PIntakeFormSectionDocuments).where(G2PIntakeFormSectionDocuments.submission_id==submission_id))).scalars().all()
-        assert farmer.foundational_id=="009900000123"
+        assert (farmer.foundational_id,farmer.fin)==("0099000001234567","009900000123")  # the FAN is the Fayda ID, the FIN is fin
         assert crop.link_internal_record_id==land.internal_record_id
         assert len(docs)==1 and docs[0].label=="identity_document_1" and docs[0].section_id=="farmer_documents"
         await session.rollback()

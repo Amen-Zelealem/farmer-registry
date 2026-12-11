@@ -86,11 +86,12 @@ def test_it_sits_below_the_documents_on_the_record_and_the_intake_form():
     assert f"('farmer_intake__{SECTION}', '{SECTION}', 110)" in sql
 
 
-def test_the_lands_and_phones_tables_are_unchanged():
-    """The NRLAIS check and the collection date are shown only in the data migration block."""
-    for name in ("10_sections.sql", "17_multi_choice.sql", "91_table_format_checks.sql"):  # NRLAIS stays out
-        text = (SITE / name).read_text(encoding="utf-8")
-        assert "nrlais" not in text and "date_collected" not in text, name
+def test_the_phones_table_is_unchanged():
+    """The collection date is shown only in the data migration block. The NRLAIS check is also on the
+    Lands table, which the NRLAIS integration adds it to (62_nrlais_land_columns.sql)."""
+    for name in ("10_sections.sql", "17_multi_choice.sql", "91_table_format_checks.sql"):
+        assert "date_collected" not in (SITE / name).read_text(encoding="utf-8"), name
+    assert "nrlais" not in (SITE / "10_sections.sql").read_text(encoding="utf-8")
 
 
 def test_the_seed_checks_know_the_sections():

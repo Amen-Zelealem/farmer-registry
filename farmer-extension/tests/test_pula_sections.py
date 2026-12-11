@@ -32,13 +32,14 @@ class PulaSectionsTests(unittest.TestCase):
         for name in sections.ALLOWED_SECTIONS - {'farmer_email'}:
             self.assertIn(f'"{name}"', text)
 
-    def test_children_link_to_their_own_lands_new_uuid(self):
+    def test_lands_get_new_ids_and_children_are_left_to_the_farmer(self):
         out = sections.prepare(message(), no_household)
         lands = out['farmer_lands']
         self.assertNotEqual(lands[0]['internal_record_id'], lands[1]['internal_record_id'])
-        self.assertEqual(out['farmer_crops_intake'][0]['link_internal_record_id'], lands[1]['internal_record_id'])
-        self.assertEqual(out['farmer_farm_inputs_intake'][0]['link_internal_record_id'],
-                         lands[0]['internal_record_id'])
+        # A crop, farm input or livestock row belongs to the farmer, whom the
+        # intake save links it to; a land's id would be refused (land_link_validation).
+        self.assertNotIn('link_internal_record_id', out['farmer_crops_intake'][0])
+        self.assertNotIn('link_internal_record_id', out['farmer_farm_inputs_intake'][0])
         self.assertNotIn('land_ref', lands[0])
         self.assertNotIn('link_land_ref', out['farmer_crops_intake'][0])
 

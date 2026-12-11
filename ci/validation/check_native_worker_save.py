@@ -145,6 +145,8 @@ async def save_probe(Engine, task):
         # address travels in the personal details row (email and emails).
         bound = list(SECTIONS)
         bound.insert(bound.index("farmer_phones") + 1, "farmer_email")
+        # Read only, below the documents: set by the data migration, never by ODK.
+        bound.append("farmer_data_migration")
         expect([s.section_mnemonic for s in sections], bound, "ordered native section binding")
         finance_section = next(section for section in sections if section.section_mnemonic == SECTIONS[SECTIONS.index("farmer_farm_inputs_intake")])
         seeded_rules = collect_rules((section.section_register_id, section.section_ui_schema) for section in sections)

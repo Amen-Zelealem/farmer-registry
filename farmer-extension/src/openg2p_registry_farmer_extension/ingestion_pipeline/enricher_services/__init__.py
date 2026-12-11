@@ -2,6 +2,7 @@ from .g2p_farmer_enricher_services import (
     G2PDciFarmerCreateEnricherService,
     G2PDciFarmerUpdateEnricherService,
     G2PDciFarmerDeleteEnricherService,
+    G2PDciPulaFarmerCreateEnricherService,
     G2PSpdciFarmerCreateEnricherService,
     G2PSpdciFarmerUpdateEnricherService,
     G2PSpdciFarmerDeleteEnricherService,
@@ -22,5 +23,4 @@ from .g2p_household_member_enricher_services import (
 )
 
 from ...odk.enricher import OdkToFarmerIntakeEnricher
-from ...pula.enricher import PulaToFarmerIntakeEnricher
 from .pass_through import G2PPassThroughEnricherService

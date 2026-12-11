@@ -364,17 +364,15 @@ BEGIN
     RAISE EXCEPTION 'Fayda verification must be hidden on the farmer record until integration';
   END IF;
   -- Every dropdown's options come from Master Data (widget-data-source type
-  -- "api", service "attributes"); a yes/no is a boolean, not a list. The
-  -- exceptions are read-only displays of a code nobody chooses: the land
-  -- summary's ownership the server derives (owner, tenant or hybrid) and the
-  -- Fayda ID status the data migration sets (valid or invalid).
+  -- "api", service "attributes"); a yes/no is a boolean, not a list. The one
+  -- exception is the display of a code the server derives (the land
+  -- summary's ownership: owner, tenant or hybrid), which nobody chooses. A
+  -- value an integration sets, such as the Fayda ID status, is read-only text.
   IF EXISTS (
     SELECT 1 FROM "public"."g2p_register_sections", jsonb_path_query(section_ui_schema, 'strict $.**') w
     WHERE section_id = ANY (pg_temp.oan_section_ids())
       AND jsonb_typeof(w) = 'object' AND w->>'widget' IN ('select', 'multi-select')
       AND NOT (section_id = 'farmer_land_summary' AND w->>'widget-id' = 'land_ownership')
-      AND NOT (section_id = 'farmer_data_migration' AND w->>'widget-id' = 'foundational_id_status'
-               AND (w->>'widget-readonly')::boolean IS TRUE)
       AND w->'widget-data-source'->>'type' = 'static'
       AND EXISTS (SELECT 1 FROM jsonb_array_elements(w->'widget-data-source'->'options') o
                   WHERE jsonb_typeof(o->'value') <> 'boolean')

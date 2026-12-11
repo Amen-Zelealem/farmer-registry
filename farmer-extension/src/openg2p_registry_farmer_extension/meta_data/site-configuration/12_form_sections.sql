@@ -219,14 +219,9 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      "widget-readonly": true, "widget-required": false,
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.pula_id", "widget-data-validation": {"maxLength": 64},
      "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.pula_id", "operator": "notEmpty"}}]}}'),
-  -- The identifier the farmer or household had in an earlier system, entered by
-  -- staff or carried over by a migration. Optional and editable.
+  -- The PSUT identifier from Gen 1: free text, optional and editable. The
+  -- farmer's Legacy ID is in the data migration section (15_sections.sql).
   ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 2, 3,
-   '{"widget": "text", "widget-id": "legacy_id", "widget-type": "input", "widget-label": "legacy_id",
-     "widget-readonly": false, "widget-required": false,
-     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.legacy_id", "widget-data-validation": {"maxLength": 64}}'),
-  -- The PSUT identifier from Gen 1: free text, optional and editable.
-  ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 2, 4,
    '{"widget": "text", "widget-id": "psut", "widget-type": "input", "widget-label": "psut",
      "widget-readonly": false, "widget-required": false,
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut", "widget-data-validation": {"maxLength": 100}}'),
@@ -329,6 +324,8 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.mother_included",
      "widget-data-format": {"layout": "horizontal"},
      "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}}'),
+  -- The identifier the household had in an earlier system, entered by staff or
+  -- carried over by a migration. Optional and editable.
   ('household_information', 'household_household_household_information_section_01', 3, 5,
    '{"widget": "text", "widget-id": "legacy_id", "widget-type": "input", "widget-label": "legacy_id",
      "widget-readonly": false, "widget-required": false,

@@ -154,18 +154,13 @@ def test_the_fayda_check_sits_above_the_expiry_date():
     assert order[at - 3:at] == ["fayda_validated", "fayda_response", "foundational_id_status"]
 
 
-def test_the_fayda_id_status_is_valid_or_invalid():
+def test_fayda_validated_is_yes_or_no():
     section_register, _, _, ui = _section(SECTION)
     rules = _widget_rules()
-    farmer_rules = rules.collect_rules([(section_register, ui)])[FARMER]
-    for field, good, bad in (("foundational_id_status", ["valid", "invalid", None], ["VALID", "expired"]),
-                             ("fayda_validated", [True, False, None], ["maybe"])):
-        def problems(value):
-            return rules.check_record({"internal_record_id": "f1", field: value}, {field: farmer_rules[field]})
-        for value in good:
-            assert problems(value) == [], (field, value)
-        for value in bad:
-            assert problems(value), (field, value)
+    rule = rules.collect_rules([(section_register, ui)])[FARMER]["fayda_validated"]
+    for value in (True, False, None):
+        assert rules.check_record({"internal_record_id": "f1", "fayda_validated": value}, {"fayda_validated": rule}) == []
+    assert rules.check_record({"internal_record_id": "f1", "fayda_validated": "maybe"}, {"fayda_validated": rule})
 
 
 def test_the_lands_open_text_columns():

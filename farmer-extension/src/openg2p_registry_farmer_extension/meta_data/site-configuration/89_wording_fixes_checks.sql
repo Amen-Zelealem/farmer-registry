@@ -9,7 +9,7 @@ DECLARE
 BEGIN
   SELECT string_agg(k, ', ' ORDER BY k) INTO found
   FROM (VALUES
-    ('fayda_fin_hint', '12-digit FIN or 16-digit FAN'),
+    ('fayda_fin_hint', '16-digit FAN'),
     ('country_code', 'Country (2-letter code)'),
     ('location_hierarchy', 'Region, zone, woreda and kebele'),
     ('source_of_income', 'Sources of income'),

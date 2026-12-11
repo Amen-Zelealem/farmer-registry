@@ -180,8 +180,12 @@ def intake_sections(d):
     last = personal.get("grandfather_name_english") or personal.get("last_name")
     full_name = " ".join(str(x).strip() for x in (first,middle,last) if x)
     gender = code(personal.get("gender"), GENDER)
-    fin = national.get("national_fin") or national.get("national_fan") or national.get("national_uid")
-    fin = "".join(str(fin or "").split()) or None
+    # The Fayda ID takes the FAN (16 digits); a FIN (12 digits) is the farmer's fin. Any
+    # other value stays the Fayda ID, so the form's rule reports it rather than losing it.
+    ids = ["".join(str(national.get(k) or "").split()) for k in ("national_fan", "national_fin", "national_uid")]
+    fan = next((v for v in ids if len(v) == 16), None)
+    fin = next((v for v in ids if len(v) == 12), None)
+    fayda = fan or next((v for v in ids if v and len(v) != 12), None)
     # Partners search the IDs exactly (the partner API's UIN and RID types), so both are kept without spaces.
     rid = "".join(str(national.get("national_rid") or "").split()) or None
     reference = d.get("farmer_reference_id_section") or d.get("farmer_reference_id") or {}
@@ -192,7 +196,7 @@ def intake_sections(d):
     output = {key: [] for key in SECTIONS}
     output[SECTIONS[3]] = [{}]
     output[SECTIONS[0]] = [clean({"is_household_head":is_head,"link_internal_record_id":household_id})]
-    output[SECTIONS[1]] = [clean({"consent_form":consent,"foundational_id":fin,"rid":rid,
+    output[SECTIONS[1]] = [clean({"consent_form":consent,"foundational_id":fayda,"fin":fin,"rid":rid,
         "odk_farmer_id":reference,"has_national_id":boolean(national.get("national_id")),
         "import_source":"ODK", "odk_instance_id":(d.get("meta") or {}).get("instanceID") or d.get("__id"),
         "enumerator_name":survey.get("enumerator_name") or system.get("submitterName"),

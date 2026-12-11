@@ -64,12 +64,13 @@
 {% if 'longitude' in numbers and (numbers['longitude'] < -180 or numbers['longitude'] > 180) %}{{ fail('column longitude must be between -180 and 180, got ' ~ cell.get('longitude')) }}{% endif %}
 {% if ('latitude' in numbers) != ('longitude' in numbers) %}{{ fail('columns latitude and longitude must be given together') }}{% endif %}
 
-{#- Identity: the Fayda FIN (12 digits) or FAN (16 digits). The Farmer ID is never imported: the platform
-    generates it when the intake is approved. -#}
+{#- Identity: the fayda_id column takes the FAN (16 digits), which is the Fayda ID, or the FIN (12 digits),
+    which is the farmer's fin (the Fayda ID takes the FAN only). The Farmer ID is never imported: the
+    platform generates it when the intake is approved. -#}
 {% set fayda_id = cell.get('fayda_id', '') | replace(' ', '') %}
 {% if fayda_id and not (fayda_id.isdigit() and fayda_id | length in [12, 16]) %}{{ fail('column fayda_id must be a 16-digit FAN or a 12-digit FIN, got ' ~ fayda_id) }}{% endif %}
 {% set identity = {'import_source': 'FILE_IMPORT', 'has_national_id': fayda_id != ''} %}
-{% if fayda_id %}{% set _ = identity.update({'foundational_id': fayda_id}) %}{% endif %}
+{% if fayda_id | length == 16 %}{% set _ = identity.update({'foundational_id': fayda_id}) %}{% elif fayda_id %}{% set _ = identity.update({'fin': fayda_id}) %}{% endif %}
 {% for key in ['enumerator_name', 'enumerator_user_id'] %}{% if cell.get(key) %}{% set _ = identity.update({key: cell[key]}) %}{% endif %}{% endfor %}
 {% if 'data_collection_date' in dates %}{% set _ = identity.update({'data_collection_date': dates['data_collection_date']}) %}{% endif %}
 

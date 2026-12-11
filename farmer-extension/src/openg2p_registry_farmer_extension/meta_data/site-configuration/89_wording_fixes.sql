@@ -9,7 +9,7 @@
 UPDATE "public"."registry_languages"
 SET "domain_translation" = (COALESCE("domain_translation"::jsonb, '{}'::jsonb) ||
 '{
- "fayda_fin_hint": "12-digit FIN or 16-digit FAN",
+ "fayda_fin_hint": "16-digit FAN",
  "country_code": "Country (2-letter code)",
  "location_hierarchy": "Region, zone, woreda and kebele",
  "source_of_income": "Sources of income",

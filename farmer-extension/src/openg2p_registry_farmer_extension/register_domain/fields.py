@@ -133,9 +133,10 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "foundational_id_status": (String, str),
         # The Fayda ID's expiry date, as the previous registry had it.
         "foundational_id_expiry_date": (Date, date),
-        # The Fayda FIN (12 digits) the previous registry kept apart from the Fayda ID
-        # (foundational_id, a FIN or a FAN). Optional; its format is checked from the
-        # section's pattern (widget_rules.py).
+        # The Fayda FIN (12 digits). The Fayda ID (foundational_id) takes the FAN only;
+        # the FIN is kept here, set by the migration and the channels (ODK, file import,
+        # partners), never typed by staff and not shown on any screen. Optional; the
+        # server checks it is 12 digits (coded_values.fin_problem).
         "fin": (String, str),
         # The source databases the record was imported or enriched from (Gen1's "Source
         # DBs"). import_source above is how the record came in (ODK, Pula, ...): one value.
@@ -158,6 +159,10 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
     },
     "HouseholdMember": {
         "odk_member_id": (String, str),  # the ODK Member ID, as an attribute
+        # The member's Fayda FIN (12 digits): the Fayda ID (foundational_id) takes the
+        # FAN only, so a FIN sent by a partner or carried over by the migration is kept
+        # here. Optional; not shown on a screen.
+        "fin": (String, str),
         "birth_date_ec": (String, str),  # Ethiopian calendar twin of birth_date
         # The member's name in the farmer's language and in Amharic, as the
         # farmer's own (Farmer above), and the age when the birth date is not

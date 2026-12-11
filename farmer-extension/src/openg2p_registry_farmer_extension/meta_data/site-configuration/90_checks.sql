@@ -523,7 +523,7 @@ BEGIN
 END $$;
 
 -- Every label in Personal information is a key that has English text, and the
--- Fayda ID label names both forms (the field takes a FAN or a FIN).
+-- Fayda ID label names the FAN (the field takes the FAN; the FIN is the farmer's fin).
 DO $$
 DECLARE
   found text;
@@ -542,8 +542,8 @@ BEGIN
   END IF;
 
   IF EXISTS (SELECT 1 FROM "public"."registry_languages" l
-             WHERE l."is_default" AND l."domain_translation"::jsonb ->> 'fayda_fin' IS DISTINCT FROM 'Fayda ID (FAN or FIN)') THEN
-    RAISE EXCEPTION 'The Fayda ID label must read "Fayda ID (FAN or FIN)"';
+             WHERE l."is_default" AND l."domain_translation"::jsonb ->> 'fayda_fin' IS DISTINCT FROM 'Fayda ID (FAN)') THEN
+    RAISE EXCEPTION 'The Fayda ID label must read "Fayda ID (FAN)"';
   END IF;
 END $$;
 
@@ -554,37 +554,28 @@ DO $$
 DECLARE
   found text;
 BEGIN
-  -- Fayda ID: a 12-digit FIN or a 16-digit FAN, digits only.
+  -- Fayda ID: the 16-digit FAN, digits only. A 12-digit FIN is refused: it is the farmer's fin.
   SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
   FROM public.g2p_register_sections s,
     jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-id" == "foundational_id" && @.widget != null)') w
   WHERE (w #>> '{widget-data-validation,pattern}') IS NULL
-     OR NOT ('123456789012' ~ (w #>> '{widget-data-validation,pattern}'))
      OR NOT ('1234567890123456' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR '123456789012' ~ (w #>> '{widget-data-validation,pattern}')
      OR '12345678901' ~ (w #>> '{widget-data-validation,pattern}')
      OR '1234567890123' ~ (w #>> '{widget-data-validation,pattern}')
      OR '12345678901234567' ~ (w #>> '{widget-data-validation,pattern}')
      OR '12345678901A' ~ (w #>> '{widget-data-validation,pattern}');
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'The Fayda ID must take a 12-digit FIN or a 16-digit FAN only: %', found;
+    RAISE EXCEPTION 'The Fayda ID must take a 16-digit FAN only: %', found;
   END IF;
 
-  -- FIN (data migration related fields): 12 digits only, optional.
+  -- FIN: kept for partners and the channels, never shown (its 12-digit rule is
+  -- on the server, coded_values.fin_problem).
   SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
   FROM public.g2p_register_sections s,
-    jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-id" == "fin" && @.widget != null)') w
-  WHERE (w #>> '{widget-data-validation,pattern}') IS NULL
-     OR (w #>> '{widget-required}') = 'true'
-     OR NOT ('123456789012' ~ (w #>> '{widget-data-validation,pattern}'))
-     OR '12345678901' ~ (w #>> '{widget-data-validation,pattern}')
-     OR '1234567890123' ~ (w #>> '{widget-data-validation,pattern}')
-     OR '1234567890123456' ~ (w #>> '{widget-data-validation,pattern}')
-     OR '12345678901A' ~ (w #>> '{widget-data-validation,pattern}')
-     OR ' 123456789012' ~ (w #>> '{widget-data-validation,pattern}');
-  IF found IS NOT NULL OR NOT EXISTS (
-       SELECT 1 FROM public.g2p_register_sections s
-       WHERE s.section_id = 'farmer_data_migration' AND s.section_ui_schema::text LIKE '%"widget-id": "fin"%') THEN
-    RAISE EXCEPTION 'The FIN must be in the data migration section and take 12 digits only, optional: %', found;
+    jsonb_path_query(s.section_ui_schema, 'lax $.** ? ((@."widget-id" == "fin" || @."column-key" == "fin") && @.widget != null)') w;
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'The FIN is not shown on any screen: %', found;
   END IF;
 
   -- Phone number: an Ethiopian mobile number (19_phone_rules.sql).

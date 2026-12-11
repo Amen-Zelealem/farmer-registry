@@ -8,6 +8,8 @@
     TEMP- placeholder, and the re-publish with its FR- id (fr_id_republish.py)
     must not share that notice's event id. -#}
 {%- set identifier = (expanded.foundational_id or '') | string | replace(' ', '') -%}
+{#- The FIN is the farmer's fin; a 12-digit Fayda ID is a FIN stored before the Fayda ID took the FAN only. -#}
+{%- set fin_id = ((expanded.fin or '') | string | replace(' ', '')) or (identifier if identifier | length == 12 else '') -%}
 {%- set latest = namespace(approved=(expanded.last_approved_at or '') | string) -%}
 {%- for item in expanded.farmer_phone or [] -%}
 {%- if (item.last_approved_at or '') | string > latest.approved -%}{%- set latest.approved = item.last_approved_at | string -%}{%- endif -%}
@@ -18,7 +20,8 @@
   "farmer_id": {{ expanded.functional_record_id | tojson }}
   {%- if identifier | length == 16 %},
   "fayda_fan_id": {{ identifier | tojson }}
-  {%- elif identifier | length == 12 %},
-  "fayda_fin": {{ identifier | tojson }}
+  {%- endif %}
+  {%- if fin_id %},
+  "fayda_fin": {{ fin_id | tojson }}
   {%- endif %}
 }

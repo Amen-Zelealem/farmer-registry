@@ -143,7 +143,7 @@ Blank files: `import-templates/farmer_intake_import_template.xlsx` (with dropdow
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `fayda_id` | Identity (`farmer_identity.foundational_id`) | No | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped); sets `has_national_id` |
+| `fayda_id` | Identity (`farmer_identity.foundational_id`, or `fin` for a FIN) | No | A 16-digit FAN, which is the Fayda ID, or a 12-digit FIN, which is kept as the farmer's `fin`; digits only (spaces are dropped); sets `has_national_id` |
 | `first_name` | Personal details (`farmer_personal_details`) | Yes | Text |
 | `middle_name` | Personal details | No | Text |
 | `last_name` | Personal details | Yes | Text |

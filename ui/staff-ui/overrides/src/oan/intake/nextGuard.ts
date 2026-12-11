@@ -101,7 +101,7 @@ export function sectionProblems(content: Element, values: Record<string, unknown
     return problems;
 }
 
-/** "2 fields need attention: Fayda ID (Enter a 12-digit FIN …), Kebele (required)". */
+/** "2 fields need attention: Fayda ID (Enter the 16-digit FAN …), Kebele (required)". */
 export function summary(problems: Problem[], t: Translate): string {
     const items = problems.map((p) => `${p.label} (${p.reason})`);
     if (items.length === 1) return `${t('oan_intake_one_field')}: ${items[0]}`;

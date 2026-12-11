@@ -1,7 +1,7 @@
 """NRLAIS Partner API messages: only UPDATEs of NRLAIS fields on the farmer's own records."""
 import pytest
 
-from openg2p_registry_farmer_extension.nrlais.message import (
+from openg2p_registry_farmer_extension.ingestion_pipeline.nrlais_ingest import (
     MAX_MESSAGE_BYTES,
     MAX_SHAPE_BYTES,
     InvalidNrlaisMessage,
@@ -32,9 +32,19 @@ def test_farmer_location_is_never_changed():
                              rows=[{"internal_record_id": "F1", "latitude": "9.0", "longitude": "38.7"}]))
 
 
-def test_payload_of_envelope():
-    assert payload_of({"body": {"message": {"payload": {"a": 1}}}}) == {"a": 1}
-    assert payload_of({"body": "x"}) is None
+def dci(*records):
+    return {"body": {"message": {"search_response": [{"data": {"reg_records": list(records)}}]}}}
+
+
+def test_payload_of_dci_message():
+    assert payload_of(dci({"a": 1})) == {"a": 1}
+
+
+@pytest.mark.parametrize("envelope", [{"body": "x"}, {"body": {"message": {"payload": {"a": 1}}}}, None,
+                                      dci(), dci({"a": 1}, {"b": 2})])
+def test_a_message_without_exactly_one_dci_record_is_refused(envelope):
+    with pytest.raises(InvalidNrlaisMessage, match="reg_records"):
+        payload_of(envelope)
 
 
 @pytest.mark.parametrize("overrides, reason", [

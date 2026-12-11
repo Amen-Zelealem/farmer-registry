@@ -4,7 +4,8 @@ Registered by the extension Initializer BEFORE the core initializer so that
 G2PIntakeFormDataService.get_component() (an isinstance lookup over the component
 registry, first match wins) resolves to this subclass. Finalize is changed:
 Household submissions get the cross-section roster check the per-section hooks
-cannot provide. And ISO text in DateTime columns is parsed (intake_datetimes.py).
+cannot provide. ISO text in DateTime columns is parsed (intake_datetimes.py). And a land whose
+land id changes loses its NRLAIS result, which was another parcel's.
 """
 import logging
 
@@ -19,6 +20,17 @@ from .intake_datetimes import datetime_value, parse_datetime_strings
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
+# What NRLAIS said of a parcel (ingestion_pipeline/nrlais_ingest.py): an empty status is looked up again.
+NRLAIS_RESULT = ("nrlais_status", "nrlais_checked_at", "shape_type", "shape_coordinates_json")
+
+
+def without_stale_nrlais(existing, record_data: dict) -> dict:
+    """record_data, with the NRLAIS result cleared when it gives the land another land id."""
+    if "land_id" not in record_data or not getattr(existing, "nrlais_status", None):
+        return record_data
+    before, after = (str(value or "").strip() for value in (existing.land_id, record_data["land_id"]))
+    return record_data if before == after else {**record_data, **dict.fromkeys(NRLAIS_RESULT)}
+
 
 class G2PFarmerIntakeFormDataService(G2PIntakeFormDataService):
     async def finalize_submission_with_session(self, submission_id: str, session, *args, **kwargs):
@@ -27,6 +39,11 @@ class G2PFarmerIntakeFormDataService(G2PIntakeFormDataService):
         if getattr(register_definition, "register_mnemonic", None) == HOUSEHOLD_REGISTER_MNEMONIC:
             await validate_household_submission(submission.submission_id, session)
         return await super().finalize_submission_with_session(submission_id, session, *args, **kwargs)
+
+    async def _update_existing_record(self, existing, record_data: dict, model_class, session=None) -> None:
+        if getattr(model_class, "__tablename__", None) == "g2p_intake_form_lands":
+            record_data = without_stale_nrlais(existing, record_data)
+        await super()._update_existing_record(existing, record_data, model_class, session)
 
     def _convert_date_strings_to_objects(self, data_dict: dict, model_class) -> dict:
         converted = super()._convert_date_strings_to_objects(data_dict, model_class)

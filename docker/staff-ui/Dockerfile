@@ -29,6 +29,9 @@ RUN apk add --no-cache git \
 
 FROM base AS builder
 COPY --from=source /src/ui/staff-ui/package.json /src/ui/staff-ui/package-lock.json ./
+# Pin notifications package to a commit that still hosts the locked tarball.
+RUN sed -i 's#OpenG2P/notifications/raw/refs/heads/develop/#OpenG2P/notifications/raw/01c678abac3d4d8ede40e00645f1ba73246f741b/#g' \
+      package.json package-lock.json
 RUN npm ci --no-audit --no-fund --loglevel=error
 COPY --from=source /src/ui/staff-ui/ ./
 COPY ui/staff-ui/overrides/ ./

@@ -261,3 +261,14 @@ def test_known_coordinates_are_sent_and_unknown_ones_are_left_out():
     places = [farm["place"] for farm in response["farm_details"]]
     assert places[0]["geo"] == {"@type": "spdci:GeoLocation", "latitude": 9.2, "longitude": 38.8}
     assert places[1] == {"name": "Plot 2"}
+
+
+def test_profile_notice_carries_the_same_block_without_photo_and_lands():
+    template = _env().from_string((TEMPLATES / "farmer_registry_farmer_profile_v1.j2").read_text(encoding="utf-8"))
+    notice = json.loads(template.render(expanded={**FARMER, "foundational_id": "1234567890123456"}))
+    assert notice["event_type"] == "farmer-registry.farmer-profile.v1"
+    assert notice["farmer_id"] == "FR-000000000123"
+    assert notice["event_id"] == "i-1:2026-11-02T08:30:00:FR-000000000123"
+    full = _block({**FARMER, "foundational_id": "1234567890123456"})
+    assert {key: value for key, value in full.items() if key not in ("photo", "lands")} == notice["farmer_reference"]
+    assert "photo" not in notice["farmer_reference"] and "lands" not in notice["farmer_reference"]

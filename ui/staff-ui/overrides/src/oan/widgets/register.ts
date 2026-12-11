@@ -9,6 +9,7 @@ import { FARMER_PHOTO_VARIANT, FarmerPhotoWidget } from './FarmerPhotoWidget';
 import { GeoPointWidget } from './GeoPointWidget';
 import { LocalNameWidget } from './LocalNameWidget';
 import { installCalendarPopupPlacement } from './calendarPopup';
+import { installPanelSpacing } from './panelSpacing';
 import { recordWidgetConfigs } from '../intake/widgetConfigs';
 
 // The farmer photo is a "header-section" widget in the section metadata, so the
@@ -60,6 +61,9 @@ widgetRegistry.register({ widget: FAYDA_ID_WIDGET, component: FaydaIdWidget });
 // The Ethiopian-calendar date popup is lifted out of clipping ancestors
 // (G2R-642); one fix covers every date entry that renders it.
 installCalendarPopupPlacement();
+
+// Space between the tables stacked in one section (panelSpacing.ts).
+installPanelSpacing();
 
 // Record every registered widget's config while it is on screen, for the
 // intake Next guard (src/oan/intake/). Last, so it wraps OAN's widgets too.

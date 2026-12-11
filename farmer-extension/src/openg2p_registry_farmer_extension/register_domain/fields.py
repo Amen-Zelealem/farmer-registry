@@ -14,9 +14,9 @@ registry) has a column here or upstream, so a migration loses nothing; the
 README's migration map names the column for each.
 """
 
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, Integer, Numeric, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Integer, Numeric, String, Text
 
 # register mnemonic -> {field: (column type, python type)}
 OAN_FIELDS: dict[str, dict[str, tuple]] = {
@@ -72,7 +72,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "rid": (String, str),
         "odk_farmer_id": (String, str),
         "pula_id": (String, str),
-        # The identifier the farmer had in an earlier system, entered by staff.
+        # The identifier the farmer had in an earlier system, carried over by the
+        # migration; shown read-only in the data migration section (15_sections.sql).
         "legacy_id": (String, str),
         # The PSUT identifier the farmer had in Gen 1 (an ID type there), free
         # text of at most 100 characters, entered by staff. Optional.
@@ -117,6 +118,31 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "odk_instance_id": (String, str),
         "is_duplicated": (Boolean, bool),
         "legacy_state": (String, str),
+        # Data migration related fields: set by the data migration and the integrations,
+        # never by staff; shown read-only in their own section (15_sections.sql).
+        # NRLAIS orphan flag of the parcel's first right holder (rights[0].party.isorphan),
+        # set by the Land API service on an intake lookup; kept as the old Odoo registry
+        # had it, not checked against the farmer.
+        "is_orphan": (Boolean, bool),
+        # The Fayda ID's check by the Fayda connector, as the previous registry kept it on
+        # the ID (g2p.reg.id): validated (its fayda_processed, shown as "Fayda Validated"),
+        # the connector's response (PROCESSED, REJECTED, NO_STATUS, FAILED) and the ID's
+        # status (valid or invalid).
+        "fayda_validated": (Boolean, bool),
+        "fayda_response": (String, str),
+        "foundational_id_status": (String, str),
+        # The Fayda ID's expiry date, as the previous registry had it.
+        "foundational_id_expiry_date": (Date, date),
+        # The Fayda FIN (12 digits) the previous registry kept apart from the Fayda ID
+        # (foundational_id, a FIN or a FAN). Optional; its format is checked from the
+        # section's pattern (widget_rules.py).
+        "fin": (String, str),
+        # The source databases the record was imported or enriched from (Gen1's "Source
+        # DBs"). import_source above is how the record came in (ODK, Pula, ...): one value.
+        "import_sources": (JSON, list[str]),
+        # Where the record's enrichment stands, and why.
+        "enrichment_status": (String, str),
+        "enrichment_remark": (Text, str),
         # The kind of document uploaded in each documents category; the files
         # are the record's documents (12_form_sections.sql).
         "identity_document_type": (String, str),
@@ -161,6 +187,12 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # Derived: land_size in hectares, and whether a certificate is on file.
         "area_in_hectare": (Numeric(16, 6), float),
         "certificate_provided": (Boolean, bool),
+        # The land checked against NRLAIS by the Land API service (intake lookup or change
+        # request): valid or invalid, empty until checked, and when; always set together.
+        # The land service's ledger is the source of truth: this is the copy staff see,
+        # read-only in the farmer's data migration related fields (15_sections.sql).
+        "nrlais_status": (String, str),
+        "nrlais_checked_at": (DateTime(timezone=True), datetime),
     },
     "Crop": {
         "water_sources": (JSON, list[str]),
@@ -200,6 +232,9 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # secondary number from ODK, no for an "other" one, someone else's).
         # The farmer's has_personal_phone follows it (derivations.py).
         "is_own_phone": (Boolean, bool),
+        # When the number was collected, as the previous registry had it: read-only in
+        # the farmer's data migration related fields (15_sections.sql).
+        "date_collected": (Date, date),
     },
     "MembershipDetails": {
         "primary_commodity": (String, str),  # attribute lookup: the cluster's focal commodity

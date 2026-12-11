@@ -110,8 +110,9 @@ WHERE s.section_id IN ('farmer_farm_inputs','farmer_farm_inputs_intake') AND NOT
 --
 --   farmer_lands        the parcel's Land ID first, then what kind of land and
 --                       how big (size, unit, hectares), then its use and history.
---                       Soil fertility reads the SOIL_FERTILITY Master Data list;
---                       rows already hold its codes (SF_HIGH, SF_MEDIUM, SF_LOW).
+--                       Soil fertility, current land use and means of acquisition
+--                       are open text (below): Gen 1 holds the land system's own
+--                       wording, which no Master Data list has.
 --   farmer_farm_inputs  each "used" answer is followed by its amount; water,
 --                       machinery and finance are grouped. The water source
 --                       here is asked about irrigation, and the livestock water
@@ -134,10 +135,23 @@ SELECT pg_temp.oan_table_columns(
   ARRAY['land_id', 'land_ownership_type', 'land_size', 'unit', 'area_in_hectare', 'soil_fertility',
         'current_land_use', 'farming_type', 'year_of_acquisition', 'means_of_acquisition', 'land_kebele',
         'certificate_storage_id', 'remark'],
-  '{"unit": {"widget-label": "land_size_unit"},
-    "soil_fertility": {"widget": "select",
-      "widget-data-source": {"type": "api", "method": "POST", "params": {"attribute_id": "SOIL_FERTILITY"},
-                             "service": "attributes", "endpoint": "values", "labelKey": "value_display", "valueKey": "value_code"}}}'::jsonb);
+  '{"unit": {"widget-label": "land_size_unit"}}'::jsonb);
+
+-- Soil fertility, current land use and means of acquisition are open text, not
+-- dropdowns: Gen 1 holds the land system's own wording (Rain fed annual crops,
+-- Built up area, ...), which the Master Data lists do not have, and the server
+-- takes any text for them (coded_values.py). The list source goes with the
+-- dropdown; the label, path and stored value stay.
+UPDATE "public"."g2p_register_sections" s
+SET "section_ui_schema" = jsonb_set(s."section_ui_schema"::jsonb, '{panels,0,panels,0,widgets,0,widget-data-columns}', (
+  SELECT jsonb_agg(CASE WHEN c ->> 'column-key' IN ('soil_fertility', 'current_land_use', 'means_of_acquisition')
+                        THEN (c - 'widget-data-source') || '{"widget": "text", "widget-type": "input",
+                              "widget-data-validation": {"maxLength": 255}}'::jsonb
+                        ELSE c END ORDER BY ord)
+  FROM jsonb_array_elements(s."section_ui_schema"::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}')
+       WITH ORDINALITY x(c, ord)))
+WHERE s."section_id" = 'farmer_lands'
+  AND jsonb_typeof(s."section_ui_schema"::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}') = 'array';
 
 SELECT pg_temp.oan_table_columns(
   ARRAY['farmer_farm_inputs', 'farmer_farm_inputs_intake'],

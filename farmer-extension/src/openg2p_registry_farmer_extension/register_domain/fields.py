@@ -138,6 +138,23 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # partners), never typed by staff and not shown on any screen. Optional; the
         # server checks it is 12 digits (coded_values.fin_problem).
         "fin": (String, str),
+        # The farmer's Farmer ID in the previous registry (Gen1 res.partner.farmer_id), kept
+        # as it was for reference: the Gen2 Farmer ID (functional_record_id) starts from it
+        # but is the registry's to issue. Set by the migration, shown read-only in the data
+        # migration section (15_sections.sql).
+        "legacy_farmer_id": (String, str),
+        # Each Fayda identifier's status, description and expiry date, as the previous
+        # registry kept them on the ID (g2p.reg.id: status, description, expiry_date): the
+        # FAN's status and expiry date are above. Set by the migration and the integrations,
+        # never by staff: the FAN's and the RID's are shown read-only in the data migration
+        # section (15_sections.sql); the FIN's are hidden, like the FIN itself.
+        "foundational_id_description": (Text, str),
+        "fin_status": (String, str),
+        "fin_description": (Text, str),
+        "fin_expiry_date": (Date, date),
+        "rid_status": (String, str),
+        "rid_description": (Text, str),
+        "rid_expiry_date": (Date, date),
         # The source databases the record was imported or enriched from (Gen1's "Source
         # DBs"). import_source above is how the record came in (ODK, Pula, ...): one value.
         "import_sources": (JSON, list[str]),

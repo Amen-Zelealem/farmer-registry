@@ -569,11 +569,12 @@ BEGIN
     RAISE EXCEPTION 'The Fayda ID must take a 16-digit FAN only: %', found;
   END IF;
 
-  -- FIN: kept for partners and the channels, never shown (its 12-digit rule is
-  -- on the server, coded_values.fin_problem).
+  -- FIN and its status, description and expiry date: kept, never shown (the
+  -- FIN's 12-digit rule is on the server, coded_values.fin_problem).
   SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
   FROM public.g2p_register_sections s,
-    jsonb_path_query(s.section_ui_schema, 'lax $.** ? ((@."widget-id" == "fin" || @."column-key" == "fin") && @.widget != null)') w;
+    jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@.widget != null && (@."widget-id" like_regex "^fin(_status|_description|_expiry_date)?$"
+                                                          || @."column-key" like_regex "^fin(_status|_description|_expiry_date)?$"))') w;
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'The FIN is not shown on any screen: %', found;
   END IF;

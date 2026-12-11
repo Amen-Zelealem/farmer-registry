@@ -182,3 +182,43 @@ def test_the_lands_open_text_columns():
     land = coded[coded.index('    "Land": {'):coded.index("    },", coded.index('    "Land": {'))]
     for field in ("soil_fertility", "current_land_use", "means_of_acquisition"):
         assert f'"{field}"' not in land, field  # the server takes any text
+
+
+def test_each_fayda_identifier_has_its_status_description_and_expiry_date():
+    """As Gen1 keeps them on each ID (g2p.reg.id): the FAN's status and expiry date existed already."""
+    farmer = _fields_block("Farmer")
+    for column in ('"foundational_id_description": (Text, str)',
+                   '"fin_status": (String, str)', '"fin_description": (Text, str)', '"fin_expiry_date": (Date, date)',
+                   '"rid_status": (String, str)', '"rid_description": (Text, str)', '"rid_expiry_date": (Date, date)'):
+        assert column in farmer, column
+
+
+def test_the_fan_and_rid_details_are_shown_read_only_and_the_fin_details_are_not():
+    ui = _section(SECTION)[3]
+    shown = {w.get("widget-id"): w for w in _widgets(ui) if w.get("widget-id")}
+    for name in ("foundational_id_description", "rid_status", "rid_description", "rid_expiry_date"):
+        assert shown[name]["widget-readonly"] is True and shown[name]["widget-data-path"] == f"{FARMER}.{name}", name
+    assert shown["rid_expiry_date"]["widget"] == "date"
+    sql = "".join(p.read_text(encoding="utf-8") for p in SITE.glob("1*.sql"))
+    for name in ("fin_status", "fin_description", "fin_expiry_date"):
+        assert f'"widget-id": "{name}"' not in sql and f'"column-key": "{name}"' not in sql, name
+    assert "^fin(_status|_description|_expiry_date)?$" in (SITE / "90_checks.sql").read_text(encoding="utf-8")
+
+
+def test_the_fan_and_rid_details_have_labels():
+    for name in ("30_translations.sql", "80_label_casing.sql"):
+        text = (SITE / name).read_text(encoding="utf-8")
+        for label in ("foundational_id_description", "rid_status", "rid_description", "rid_expiry_date"):
+            assert f'"{label}": "' in text, (name, label)
+
+
+def test_the_gen1_farmer_id_is_kept_for_reference():
+    """legacy_farmer_id: the farmer's Gen1 Farmer ID (res.partner.farmer_id), shown read-only under the Legacy ID, labelled "Legacy Farmer Id"."""
+    assert '"legacy_farmer_id": (String, str)' in _fields_block("Farmer")
+    ui = _section(SECTION)[3]
+    order = [w.get("widget-id") for w in _widgets(ui) if w.get("widget-id")]
+    assert order[order.index("legacy_id") + 1] == "legacy_farmer_id"
+    widget = next(w for w in _widgets(ui) if w.get("widget-id") == "legacy_farmer_id")
+    assert widget["widget-readonly"] is True and widget["widget-data-path"] == f"{FARMER}.legacy_farmer_id"
+    for name in ("30_translations.sql", "80_label_casing.sql"):
+        assert '"legacy_farmer_id": "Legacy Farmer Id"' in (SITE / name).read_text(encoding="utf-8"), name

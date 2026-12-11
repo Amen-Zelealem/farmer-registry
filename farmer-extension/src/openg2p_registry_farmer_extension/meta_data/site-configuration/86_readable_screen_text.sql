@@ -136,7 +136,7 @@ SET "domain_translation" = (COALESCE("domain_translation"::jsonb, '{}'::jsonb) |
  "farmer_ingestion_intake": "Farmer registration",
  "household_ingestion_intake": "Household registration",
  "has_national_id": "Has a Fayda ID",
- "fayda_fin_format": "Enter the Fayda ID as a 12-digit FIN or a 16-digit FAN, using digits only. Verification is optional; upload ID evidence for approval.",
+ "fayda_fin_format": "Enter the Fayda ID as the 16-digit FAN, using digits only. Verification is optional; upload ID evidence for approval.",
  "identity_verification": "Fayda ID verification",
  "fertilizer_use": "Uses fertilizer",
  "amount_fertilizer_utilized": "Amount of fertilizer used",

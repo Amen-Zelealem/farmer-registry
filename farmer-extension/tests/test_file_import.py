@@ -99,8 +99,12 @@ def test_every_column_is_read_and_the_sections_are_the_odk_intake_sections():
                 identity_document_type='fayda', marital_status='married', farming_type='crop farming')
     result = render(full)
     assert set(result) == set(SECTIONS)
+    # A 12-digit FIN is the farmer's fin: the Fayda ID takes the 16-digit FAN only.
     assert result['farmer_identity'] == [{'import_source': 'FILE_IMPORT', 'has_national_id': True,
-                                          'foundational_id': '123456789012'}]
+                                          'fin': '123456789012'}]
+    full['fayda_id'] = '1234 5678 9012 3456'
+    assert render(full)['farmer_identity'] == [{'import_source': 'FILE_IMPORT', 'has_national_id': True,
+                                                'foundational_id': '1234567890123456'}]
     personal = result['farmer_personal_details'][0]
     assert (personal['gender'], personal['birth_date'], personal['marital_status']) == ('Male', '1980-01-02', 'married')
     assert [p['phone_number'] for p in result['farmer_phones']] == ['911000000', '0922000000']

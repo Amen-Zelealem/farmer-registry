@@ -1,4 +1,4 @@
-// G2R-595: the Fayda ID (FIN or FAN) field takes the whitespace around a typed
+// G2R-595: the Fayda ID (the FAN) field takes the whitespace around a typed
 // or pasted ID off before the widget library validates and stores it.
 //
 // The widget is found the way the staff UI finds it: the section metadata
@@ -65,14 +65,14 @@ describe('Fayda ID field', () => {
         expect(config['widget-id']).toBe('foundational_id');
         expect(config.widget).toBe('oan-fayda-id');
         expect(widgetRegistry.has('oan-fayda-id')).toBe(true);
-        expect(config['widget-data-validation'].pattern).toBe('^([0-9]{12}|[0-9]{16})$');
+        expect(config['widget-data-validation'].pattern).toBe('^[0-9]{16}$');
     });
 
     it.each([
-        ['  123456789012', '123456789012'],
-        ['123456789012 \t', '123456789012'],
+        ['  1234567890123456', '1234567890123456'],
+        ['1234567890123456 \t', '1234567890123456'],
         ['\n0123456789012345\r\n', '0123456789012345'],
-        [' 012345678901 ', '012345678901'],
+        [' 0123456789012345 ', '0123456789012345'],
     ])('stores %j as %j and validates the trimmed value', (typed, kept) => {
         const store = mount(metadataConfig());
         type(typed);
@@ -81,7 +81,8 @@ describe('Fayda ID field', () => {
         expect(input().value).toBe(kept);
     });
 
-    it.each(['1234 56789012', ' 1234 56789012 ', '12345678901', '1234567890123', '12345678901a', '12345678901234567'])(
+    // A 12-digit FIN is refused too: the Fayda ID takes the FAN only (the FIN is the farmer's fin).
+    it.each(['1234 567890123456', ' 1234 567890123456 ', '123456789012', '1234567890123', '123456789012345a', '12345678901234567'])(
         'still refuses %j',
         (typed) => {
             const store = mount(metadataConfig());
@@ -94,7 +95,7 @@ describe('Fayda ID field', () => {
     );
 
     it('clears the value when the field is emptied, also when only whitespace is left', () => {
-        const store = mount(metadataConfig(), { foundational_id: '123456789012' });
+        const store = mount(metadataConfig(), { foundational_id: '1234567890123456' });
         type('   ');
         expect(saved(store) ?? null).toBeNull();
         expect(errors(store)).toEqual(['This field is required']);

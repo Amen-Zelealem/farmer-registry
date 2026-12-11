@@ -25,6 +25,7 @@ This module has no framework imports at load time, so it can be tested alone.
 
 import asyncio
 import logging
+import re
 import time
 
 _logger = logging.getLogger("oan-coded-values")
@@ -99,17 +100,30 @@ def choice_problems(record: dict, say, lists: dict[str, dict[str, str]], choices
 def fayda_problem(record: dict, say) -> str | None:
     """Has national ID answered Yes with no Fayda ID to show for it.
 
-    A record that does not carry the Fayda ID at all (a partial change of an
-    existing record) is not judged.
+    The Fayda ID takes the FAN only, so a FIN (the record's fin, sent by ODK, a file
+    import or a partner) counts as well. A record that does not carry the Fayda ID at
+    all (a partial change of an existing record) is not judged.
     """
     answer = record.get("has_national_id")
     yes = answer is True or (isinstance(answer, str) and answer.strip().lower() in ("true", "yes", "1"))
-    if not yes or not _blank(record.get("foundational_id")):
+    if not yes or not _blank(record.get("foundational_id")) or not _blank(record.get("fin")):
         return None
     if "foundational_id" not in record and record.get("internal_record_id"):
         return None
     return say("rule_fayda_missing", label=say.text("has_national_id", "Has a Fayda ID"),
-               fayda=say.text("foundational_id", "Fayda ID (FAN or FIN)"))
+               fayda=say.text("foundational_id", "Fayda ID (FAN)"))
+
+
+_FIN = re.compile(r"[0-9]{12}")
+
+
+def fin_problem(record: dict, say) -> str | None:
+    """A FIN (the record's fin) that is not 12 digits. The FIN is not shown on any screen,
+    so its rule is here rather than on a widget; it is optional."""
+    value = record.get("fin")
+    if _blank(value) or (isinstance(value, str) and _FIN.fullmatch(value)):
+        return None
+    return say("rule_fin_format", label=say.text("fin", "FIN"), value=value)
 
 
 def location_problem(record: dict, say, known: set[str] | None) -> str | None:
@@ -259,10 +273,13 @@ async def stored_value_problems(records: list[dict], say, register: str = "Farme
 
 async def coded_value_problems(records: list[dict], say, register: str = "Farmer") -> list[str]:
     """The problems of a register's records' Master Data values; for the Farmer
-    also the location and the Fayda answer."""
+    also the location and the Fayda answer; for the Farmer and a household member
+    the FIN's format."""
     problems = await stored_value_problems(records, say, register)
     if register == "Farmer":
         problems += [problem for problem in (fayda_problem(record, say) for record in records) if problem]
+    if register in ("Farmer", "HouseholdMember"):
+        problems += [problem for problem in (fin_problem(record, say) for record in records) if problem]
     return problems
 
 

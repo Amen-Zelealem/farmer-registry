@@ -72,7 +72,7 @@ def test_one_read_only_section_not_scored():
 def test_it_shows_every_field_the_lands_and_the_phones_as_tables():
     ui = _section(SECTION)[3]
     shown = {w.get("widget-id") or w.get("column-key") for w in _widgets(ui)}
-    assert {"legacy_id", "fin", "fayda_validated", "fayda_response", "foundational_id_status", "import_sources", "foundational_id_expiry_date", "is_orphan", "enrichment_status",
+    assert {"legacy_id", "fayda_validated", "fayda_response", "foundational_id_status", "import_sources", "foundational_id_expiry_date", "is_orphan", "enrichment_status",
             "enrichment_remark", "land_id", "nrlais_status", "nrlais_checked_at", "phone_number",
             "date_collected"} <= shown
     tables = {w["widget-data-path"] for w in _widgets(ui) if w["widget"] == "table"}
@@ -126,24 +126,31 @@ def _widget_rules():
     return module
 
 
-def test_the_fin_takes_12_digits_and_is_optional():
-    """The server applies the section's FIN rule (widget_rules.py), as the staff UI does."""
-    section_register, _, _, ui = _section(SECTION)
-    fin = next(w for w in _widgets(ui) if w.get("widget-id") == "fin")
-    assert fin["widget-data-path"] == f"{FARMER}.fin" and not fin.get("widget-required")
-    rules = _widget_rules()
-    farmer_rules = rules.collect_rules([(section_register, ui)])[FARMER]
-    assert "fin" in farmer_rules
+def _coded_values():
+    path = EXT / "register_domain/services/coded_values.py"
+    spec = importlib.util.spec_from_file_location("coded_values", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
-    def problems(value):
-        return rules.check_record({"internal_record_id": "f1", "fin": value}, {"fin": farmer_rules["fin"]})
 
-    assert problems("123456789012") == []
-    for blank in (None, ""):
-        assert problems(blank) == [], blank
+def test_the_fin_is_not_shown_on_any_screen():
+    """The FIN is kept for partners and the channels but hidden, whether a farmer has one or not."""
+    sql = "".join(p.read_text(encoding="utf-8") for p in SITE.glob("1*.sql"))
+    assert '"widget-id": "fin"' not in sql and '"column-key": "fin"' not in sql
+    assert "The FIN is not shown on any screen" in (SITE / "90_checks.sql").read_text(encoding="utf-8")
+
+
+def test_the_server_keeps_the_fin_to_12_digits_and_optional():
+    """With no widget, the FIN's rule is on the server (coded_values.fin_problem), for farmers and members."""
+    coded = _coded_values()
+    say = _widget_rules()._Say({"fin": "FIN"})
+    for good in ("123456789012", None, ""):
+        assert coded.fin_problem({"fin": good}, say) is None, good
     for wrong in ("12345678901", "1234567890123", "1234567890123456", "12345678901A", "1234 5678 9012"):
-        assert [p.split(": ", 1)[1] for p in problems(wrong)] == ["Enter a 12-digit FIN, digits only."], wrong
-    assert rules.check_record({"fin": "12345678901"}, {"fin": farmer_rules["fin"]})  # a new record too
+        assert coded.fin_problem({"fin": wrong}, say) == f'FIN: "{wrong}" is not a FIN. A FIN is 12 digits.', wrong
+    text = (EXT / "register_domain/services/coded_values.py").read_text(encoding="utf-8")
+    assert 'if register in ("Farmer", "HouseholdMember"):' in text
 
 
 def test_the_fayda_check_sits_above_the_expiry_date():

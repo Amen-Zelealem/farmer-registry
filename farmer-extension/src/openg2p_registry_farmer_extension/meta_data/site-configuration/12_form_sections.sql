@@ -175,8 +175,9 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
   ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 5, '{"widget-id": "marital_status"}'),
   ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 6, '{"widget-id": "education_level"}'),
   -- Identity, in the order it is filled in: whether the farmer has a national
-  -- ID, then (when yes) the Fayda ID, typed by staff (FIN, 12 digits, or FAN,
-  -- 16 digits), then the Fayda registration ID; the other systems' IDs in the
+  -- ID, then (when yes) the Fayda ID, typed by staff: the FAN, 16 digits (a
+  -- FIN, 12 digits, is the farmer's fin, set by the migration and the
+  -- channels and not shown on any screen), then the Fayda registration ID; the other systems' IDs in the
   -- next column. Approval is the control: a typed ID with the uploaded ID
   -- document is accepted; verification (18_identity_verification.sql, on the
   -- farmer's record) is evidence, and a verified ID is locked afterwards.
@@ -199,9 +200,9 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      '{"widget": "oan-fayda-id", "widget-id": "foundational_id", "widget-type": "input", "widget-label": "fayda_fin",
       "widget-readonly": false, "widget-required": false,
       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.foundational_id",
-     "widget-data-placeholder": "12 or 16 digits",
+     "widget-data-placeholder": "16 digits",
      "widget-data-helptext": "fayda_id_help",
-     "widget-data-validation": {"pattern": "^([0-9]{12}|[0-9]{16})$", "patternMessage": "fayda_fin_format"},
+     "widget-data-validation": {"pattern": "^[0-9]{16}$", "patternMessage": "fayda_fin_format"},
      "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_national_id", "operator": "equals", "value": true}}, {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_national_id", "operator": "equals", "value": true}}, {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_authentication_status", "operator": "equals", "value": "SUCCESS"}}]}}'),
   ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 1, 4,
    '{"widget": "text", "widget-id": "rid", "widget-type": "input", "widget-label": "fayda_rid",

@@ -1,4 +1,8 @@
-"""Partner API ingest for NRLAIS_LAND_UPDATE: one signed DCI message -> one change request."""
+"""Partner API ingest for NRLAIS_LAND_UPDATE, one signed DCI message at a time.
+
+Lands in the register: the message becomes one change request. Lands on a form still draft or
+awaiting approval: the values are saved on the form, whose own approval covers them.
+"""
 import json
 import logging
 import math
@@ -10,8 +14,13 @@ from typing import Any
 from fastapi.responses import JSONResponse
 from openg2p_fastapi_common.context import component_registry, get_async_session_maker
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
-from openg2p_registry_core.models import G2PRegisterSection, IncomingRawData, IncomingRawDataPayload
-from openg2p_registry_core.models.enum import ProcessStatusEnum
+from openg2p_registry_core.models import (
+    G2PIntakeFormSubmission,
+    G2PRegisterSection,
+    IncomingRawData,
+    IncomingRawDataPayload,
+)
+from openg2p_registry_core.models.enum import ApprovalStatusEnum, ProcessStatusEnum
 from openg2p_registry_core.schemas import ChangePayload, ChangeRequestRequestPayload
 from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
 from openg2p_registry_core.services.g2p_register_change_request_service import (
@@ -22,11 +31,15 @@ from sqlalchemy import func, select, text
 from ..odk import NRLAIS_DATA_MODEL
 from ..odk.ingest import OdkSignedIngestService
 from ..odk.worker_token import service_token
+from ..register_domain.derived import hectares
+from ..register_domain.services.intake_datetimes import datetime_value
 
 NRLAIS_ACTOR = "NRLAIS Land Service"
 _logger = logging.getLogger("g2p-partner-service")
 
 LAND_SECTION = "farmer_lands"
+# The correlation id of a message saved on a form, in place of a change request's id.
+INTAKE_FORM_PREFIX = "intake-form:"
 MAX_ROWS = 50
 # A whole signed envelope, serialized. A parcel shape is the only large value.
 MAX_MESSAGE_BYTES = 1024 * 1024
@@ -160,6 +173,16 @@ def parse_change(payload: Any) -> NrlaisChange:
     return NrlaisChange(farmer, section_id, tab_id, out)
 
 
+def set_land_values(land: Any, row: dict[str, Any], columns: Any) -> None:
+    """One message row onto a form's land, with the hectares that follow from it."""
+    for key, value in row.items():
+        if key in LAND_FIELDS:
+            if key == "shape_coordinates_json" and isinstance(value, str):
+                value = json.loads(value)
+            setattr(land, key, datetime_value(value, columns[key]))
+    land.area_in_hectare = hectares(land.land_size, land.unit)
+
+
 def _invalid(message: str) -> G2PRegistryException:
     return G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
 
@@ -192,8 +215,9 @@ class NrlaisIngestService(OdkSignedIngestService):
                 if first is not None:
                     _logger.info("NRLAIS message %s from %s already ingested", message_id, partner.partner_id)
                     return first.ingest_correlation_id, None
-                await self._check_records(change, session)
-                change_request_id = await self._create_change_request(change, partner.partner_id, session)
+                form = await self._save_on_form(change, session)
+                change_request_id = (f"{INTAKE_FORM_PREFIX}{form}" if form else
+                                     await self._create_change_request(change, partner.partner_id, session))
                 ingest_id = str(uuid.uuid4())
                 session.add(IncomingRawData(
                     ingest_id=ingest_id, partner_id=partner.partner_id,
@@ -202,24 +226,45 @@ class NrlaisIngestService(OdkSignedIngestService):
                     classification_status=ProcessStatusEnum.NOT_APPLICABLE.value))
                 session.add(IncomingRawDataPayload(ingest_id=ingest_id, raw_data_json=ingest_data))
                 await session.commit()
-                _logger.info("NRLAIS message %s from %s: change request %s for %d %s row(s)", message_id,
+                _logger.info("NRLAIS message %s from %s: %s for %d %s row(s)", message_id,
                              partner.partner_id, change_request_id, len(change.rows), change.section_id)
                 return change_request_id, None
             finally:
                 await session.execute(select(func.pg_advisory_unlock(*lock)))
 
     @staticmethod
-    async def _check_records(change: NrlaisChange, session) -> None:
-        if change.section_id != LAND_SECTION:
-            return
+    async def _save_on_form(change: NrlaisChange, session) -> str | None:
+        """Save the change on the form its lands are waiting on, and return the form's submission id.
+        None when they are active lands of the register instead: those need a change request."""
         found = (await session.execute(
             text("SELECT internal_record_id FROM g2p_register_lands WHERE internal_record_id = ANY(:ids) "
                  "AND link_internal_record_id = :farmer AND record_status = 'ACTIVE'"),
             {"ids": change.record_ids, "farmer": change.farmer_internal_record_id})).scalars().all()
         missing = sorted(set(change.record_ids) - set(found))
-        if missing:
-            raise _invalid(f"NRLAIS message: not active lands of farmer "
-                           f"{change.farmer_internal_record_id}: {missing}")
+        if not missing:
+            return None
+        from ..register_domain.models import G2PIntakeFormLand
+
+        on_forms = (
+            select(G2PIntakeFormLand, G2PIntakeFormSubmission)
+            .join(G2PIntakeFormSubmission, G2PIntakeFormSubmission.submission_id == G2PIntakeFormLand.submission_id)
+            .where(G2PIntakeFormLand.internal_record_id.in_(change.record_ids),
+                   G2PIntakeFormLand.link_internal_record_id == change.farmer_internal_record_id))
+        # Locked until the commit: an approval or an edit of the form meanwhile waits for these values.
+        rows = (await session.execute(on_forms.with_for_update())).all()
+        pending = [land for land, form in rows if form.approval_status == ApprovalStatusEnum.PENDING.value]
+        forms = {str(land.submission_id) for land in pending}
+        if len(forms) == 1 and sorted(land.internal_record_id for land in pending) == sorted(change.record_ids):
+            values = {row["internal_record_id"]: row for row in change.rows}
+            for land in pending:
+                set_land_values(land, values[land.internal_record_id], G2PIntakeFormLand.__table__.columns)
+            return forms.pop()
+        if any(form.approval_status == ApprovalStatusEnum.APPROVED.value
+               and form.register_ingest_process_status != ProcessStatusEnum.PROCESSED.value for _, form in rows):
+            raise _invalid("NRLAIS message: these lands were just approved and are not in the register yet; "
+                           "send it again later")
+        raise _invalid(f"NRLAIS message: not active lands of farmer "
+                       f"{change.farmer_internal_record_id}, nor on a form awaiting approval: {missing}")
 
     @staticmethod
     async def _create_change_request(change: NrlaisChange, partner_id: str, session) -> str:

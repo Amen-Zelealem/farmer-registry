@@ -8,6 +8,8 @@ the git log and the pull requests.
 
 ### Changed
 
+- Farmer intake: every cooperative and cluster membership field, the identity document type and its file are optional. A file import or ODK row that lacked only these now goes to approval instead of staying a draft.
+- Not every household member has to be registered: the members (at least the head) may be fewer than the household size, and approval keeps the declared counts. More members than the size is still refused.
 - The server no longer refuses a Land's `current_land_use` that is not on the CURRENT_LAND_USE list. Gen 1 production holds the land system's own wording (Rain fed annual crops, Built up area, ...), which the migration carries over as it is.
 - Consolidate the Farmer Registry domain into `openg2p_registry_farmer_extension` (G2R-635).
   The staff API, partner API and Celery install that one package on the OpenG2P platform.

@@ -5,9 +5,9 @@
   lists them with their codes).
   Imported: identity, personal details, phones, socio-economic answers, the household when the farmer heads it
   (the farmer is its only member), location, membership and one land. Not imported: crops, farm inputs,
-  livestock, household members other than the farmer, the photo and the identity document file. A file cannot
-  carry a file, and the identity document is required, so an imported intake stays a draft with the reason in
-  its remarks until staff attach it and submit (register_domain/services/required_fields.py).
+  livestock, household members other than the farmer, the photo and the identity document file. An
+  imported intake missing a required field stays a draft with the reason in its remarks until staff complete it
+  and submit (register_domain/services/required_fields.py).
   A value the template cannot read fails this row only, with the column named in the error; that includes a code
   that is not in the column's Master Data list (the generated block below). The registry's own rules run again
   when the intake is saved.

@@ -67,7 +67,7 @@ SET "domain_translation" = (COALESCE("domain_translation"::jsonb, '{}'::jsonb) |
  "ethiopic_script_only": "Use Ethiopic (Ge''ez) script.",
  "phone_ethiopian_mobile": "Enter an Ethiopian mobile number, for example 0912345678 or +251912345678.",
  "land_size_positive": "Land size must be greater than 0.",
- "size_of_group_helptext": "Total members of the household: at least male + female members, and equal to the members listed below.",
+ "size_of_group_helptext": "Total members of the household: at least male + female members. Not every member has to be listed below.",
  "is_head_helptext": "Tick for exactly one member: the household head.",
  "relationship_to_the_head_helptext": "Leave empty for the head (saved as self); required for every other member.",
 

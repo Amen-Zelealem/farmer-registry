@@ -17,7 +17,7 @@
 -- be answered No. An unanswered question stays empty.
 
 -- Documents: six categories, each with the kind of document and up to
--- `slots` files. Only the identity document is required.
+-- `slots` files. All are optional.
 --
 -- The staff UI saves each file under its file widget's label, and on reload
 -- puts a document back at documents.<label>, one file per label. So a category
@@ -34,7 +34,7 @@
 -- every other dropdown: nothing is listed in the registry.
 WITH doc_categories (category, col, ord, type_field, required, attribute_id) AS (
   VALUES
-  ('identity_document', 1, 1, 'identity_document_type', true, 'IDENTITY_DOCUMENT_TYPE'),
+  ('identity_document', 1, 1, 'identity_document_type', false, 'IDENTITY_DOCUMENT_TYPE'),
   ('bank_document', 1, 2, 'bank_document_type', false, 'BANK_DOCUMENT_TYPE'),
   ('land_document', 2, 1, 'land_document_type', false, 'LAND_DOCUMENT_TYPE'),
   ('representative_document', 2, 2, 'representative_document_type', false, 'REPRESENTATIVE_DOCUMENT_TYPE'),
@@ -268,22 +268,20 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
        {"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_farmer", "value": true, "operator": "equals"}}]}}'),
 
   -- Membership: one column per kind of membership, and the cluster's focal
-  -- commodity for cluster members.
-  ('farmer_membership', 'farmer_membership_membership_details_01', 1, 1, '{"widget-id": "is_primary_cooperative_member"}'),
+  -- commodity for cluster members. Every field is optional.
+  ('farmer_membership', 'farmer_membership_membership_details_01', 1, 1, '{"widget-id": "is_primary_cooperative_member", "widget-required": false}'),
   ('farmer_membership', 'farmer_membership_membership_details_01', 1, 2,
-   -- Required only when the member answer is yes (the name is hidden otherwise).
+   -- Shown only when the member answer is yes.
    '{"widget-id": "primary_cooperative_name", "widget-required": false,
      "widget-data-options": {"actions": [
-       {"action": "show", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.is_primary_cooperative_member", "value": true, "operator": "equals"}},
-       {"action": "require", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.is_primary_cooperative_member", "value": true, "operator": "equals"}}]}}'),
-  ('farmer_membership', 'farmer_membership_membership_details_01', 2, 1, '{"widget-id": "is_cooperative_union_member"}'),
+       {"action": "show", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.is_primary_cooperative_member", "value": true, "operator": "equals"}}]}}'),
+  ('farmer_membership', 'farmer_membership_membership_details_01', 2, 1, '{"widget-id": "is_cooperative_union_member", "widget-required": false}'),
   ('farmer_membership', 'farmer_membership_membership_details_01', 2, 2,
-   -- Required only when the member answer is yes (the name is hidden otherwise).
+   -- Shown only when the member answer is yes.
    '{"widget-id": "cooperative_union_name", "widget-required": false,
      "widget-data-options": {"actions": [
-       {"action": "show", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.is_cooperative_union_member", "value": true, "operator": "equals"}},
-       {"action": "require", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.is_cooperative_union_member", "value": true, "operator": "equals"}}]}}'),
-  ('farmer_membership', 'farmer_membership_membership_details_01', 3, 1, '{"widget-id": "is_farmer_cluster_member"}'),
+       {"action": "show", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.is_cooperative_union_member", "value": true, "operator": "equals"}}]}}'),
+  ('farmer_membership', 'farmer_membership_membership_details_01', 3, 1, '{"widget-id": "is_farmer_cluster_member", "widget-required": false}'),
   ('farmer_membership', 'farmer_membership_membership_details_01', 3, 2, '{"widget-id": "farmer_cluster_role", "widget-readonly": false}'),
   ('farmer_membership', 'farmer_membership_membership_details_01', 3, 3,
    '{"widget": "select", "widget-id": "primary_commodity", "widget-type": "input", "widget-label": "primary_commodity",

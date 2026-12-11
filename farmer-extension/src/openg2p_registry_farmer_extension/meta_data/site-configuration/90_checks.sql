@@ -639,10 +639,7 @@ BEGIN
       ('farmer_personal_details', 'first_name'), ('farmer_personal_details', 'last_name'),
       ('farmer_personal_details', 'gender'), ('farmer_personal_details', 'marital_status'),
       ('farmer_personal_details', 'education_level'),
-      ('farmer_membership', 'is_primary_cooperative_member'), ('farmer_membership', 'is_cooperative_union_member'),
-      ('farmer_membership', 'is_farmer_cluster_member'),
-      ('farmer_socio_economic_health', 'disabled'), ('farmer_location', 'farmer_geo_hierarchy'),
-      ('farmer_documents', 'identity_document_type'), ('farmer_documents', 'identity_document_1')
+      ('farmer_socio_economic_health', 'disabled'), ('farmer_location', 'farmer_geo_hierarchy')
     ) r(section_id, widget_id) JOIN LATERAL (SELECT r.section_id || '.' || r.widget_id AS id) i ON true
   WHERE NOT EXISTS (
     SELECT 1 FROM public.g2p_register_sections s,
@@ -650,6 +647,16 @@ BEGIN
     WHERE s.section_id = r.section_id AND w->>'widget-id' = r.widget_id);
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields every farmer must have are not required in the section metadata: %', found;
+  END IF;
+
+  -- No field of the membership, documents or photo sections is required.
+  SELECT string_agg(DISTINCT s.section_id || '.' || (w->>'widget-id'), ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema,
+      'lax $.**.widgets[*] ? (@."widget-required" == true || @."widget-data-options".actions[*].action == "require")') w
+  WHERE s.section_id IN ('farmer_membership', 'farmer_documents', 'farmer_photo');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Fields that must be optional are required in the section metadata: %', found;
   END IF;
 END $$;
 

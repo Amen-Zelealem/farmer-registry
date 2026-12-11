@@ -242,6 +242,20 @@ def test_a_register_s_fields_are_checked_against_their_own_lists(monkeypatch):
     assert asyncio.run(coded_values.coded_value_problems([{"unit": "HECTARE"}], SAY, "Land")) == []
 
 
+def test_current_land_use_is_not_checked_so_wording_from_gen_1_is_kept(monkeypatch):
+    rows = [{"attribute_id": "CURRENT_LAND_USE", "value_code": "AGRICULTURAL", "value_display": "Agricultural"},
+            {"attribute_id": "LAND_SIZE_UNIT", "value_code": "HECTARE", "value_display": "Hectare"}]
+    monkeypatch.setattr(coded_values, "_client", lambda: _Client(rows=rows))
+    # a value Gen 1 production holds that the list does not have
+    assert asyncio.run(coded_values.coded_value_problems(
+        [{"current_land_use": "Rain fed annual crops", "unit": "HECTARE"}], SAY, "Land")) == []
+    assert asyncio.run(coded_values.master_data_unchecked([{"current_land_use": "Built up area"}], "Land")) is False
+    # the Land's other coded fields are still checked
+    assert asyncio.run(coded_values.coded_value_problems(
+        [{"current_land_use": "Rain fed annual crops", "unit": "FURLONG"}], SAY, "Land")) == [
+        "Unit: choose one of Hectare."]
+
+
 def test_a_code_master_data_adds_is_accepted_without_a_code_change(monkeypatch):
     rows = [{"attribute_id": "EDUCATION_LEVEL", "value_code": c, "value_display": c} for c in ("basic", "phd")]
     monkeypatch.setattr(coded_values, "_client", lambda: _Client(rows=rows))

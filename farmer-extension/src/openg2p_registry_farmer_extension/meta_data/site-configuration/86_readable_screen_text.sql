@@ -114,6 +114,7 @@ SET "domain_translation" = (COALESCE("domain_translation"::jsonb, '{}'::jsonb) |
  "fr_farmer_phone_numbers": "Phone numbers",
  "fr_farmer_reg_ids": "Farmer identification",
  "farmer_documents": "Documents",
+ "farmer_data_migration": "Data migration related fields",
  "farmer_socio_economic_health": "Socio-economic and health",
  "DRAFT": "Draft",
  "FINAL": "Final",

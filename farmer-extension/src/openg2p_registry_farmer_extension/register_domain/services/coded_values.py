@@ -45,10 +45,11 @@ CHOICES_BY_REGISTER = {
     "HouseholdMember": {
         "relationship_to_the_head": ("RELATIONSHIP_TO_HEAD", "relationship_to_the_head", "Relationship to the head"),
     },
+    # current_land_use is not checked: Gen 1 holds the land system's own wording (Rain fed annual
+    # crops, Built up area, ...), which the CURRENT_LAND_USE list does not have. The form still offers the list.
     "Land": {
         "land_ownership_type": ("LAND_OWNERSHIP_TYPE", "land_ownership_type", "Land ownership type"),
         "unit": ("LAND_SIZE_UNIT", "unit", "Unit"),
-        "current_land_use": ("CURRENT_LAND_USE", "current_land_use", "Current land use"),
         "farming_type": ("FARMING_TYPE", "farming_type", "Farming type"),
     },
     "Crop": {

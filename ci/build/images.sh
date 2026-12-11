@@ -33,8 +33,7 @@ docker build -f docker/sanity-tests/Dockerfile -t "oan-ci/sanity-tests:$tag" .
 
 # The connector images are built by ci/services/coordinator.py from upstream source plus integrations/registry-connector
 # and the docker/registry-connector-ui overlay, and tested inside the image (test/runtime/test_connector_media.py).
-# docker/registry-connector (the published image plus openg2p_registry_connector_extension) is no longer built; it stays
-# in the tree for one release so staging can roll back to its last image.
+# (The former docker/registry-connector image was removed; its logic lives in integrations/registry-connector.)
 
 # The extension's tests, against the platform it is installed on. They read
 # upstream UI files from the repository, so the whole tree is mounted.

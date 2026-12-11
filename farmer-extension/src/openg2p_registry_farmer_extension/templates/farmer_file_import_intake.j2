@@ -114,11 +114,13 @@
       'other_land_owner': yes_no.get('other_land_owner', false)}) %}
 {% endif %}
 
-{#- Location: Master Data geo unit ids (P-codes), each level needs the one above it; the deepest level given is
-    the farmer's place and the registry fills the names from Master Data. -#}
+{#- Location: Master Data geo unit ids, Gen1's own codes since openg2p-data #97 (ET04, ET0408, ET040801 or 100106,
+    40801101001); each level needs the one above it; the deepest level given is the farmer's place and the registry
+    fills the names from Master Data. Only an ET-style code is upper-cased (et04 -> ET04): some Gen1 kebele ids are
+    lower case (03113151299_pula_new) and must stay as they are. -#}
 {% set geo = {} %}
 {% set hierarchy = [] %}
-{% for level in ['region', 'zone', 'woreda', 'kebele'] %}{% set value = cell.get(level, '') | upper %}{% if value %}
+{% for level in ['region', 'zone', 'woreda', 'kebele'] %}{% set raw = cell.get(level, '') | trim %}{% set value = (raw | upper) if (raw[:2] | lower == 'et' and raw[2:].isdigit()) else raw %}{% if value %}
   {% if hierarchy | length != loop.index0 %}{{ fail('column ' ~ level ~ ' needs the level above it, got ' ~ value) }}{% endif %}
   {% set _ = hierarchy.append({'level_mnemonic': level | upper, 'level_value_id': value, 'level_value_mnemonic': value}) %}
 {% endif %}{% endfor %}

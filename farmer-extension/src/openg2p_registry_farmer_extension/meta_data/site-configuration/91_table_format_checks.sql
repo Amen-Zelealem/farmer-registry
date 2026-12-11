@@ -74,17 +74,31 @@ BEGIN
   SELECT string_agg(id, ', ') INTO found FROM (
     SELECT r.section_id || '.' || r.column_key || ' (' || r.list || ')' AS id
     FROM (VALUES
-      ('farmer_lands', 'soil_fertility', 'SOIL_FERTILITY'),
-      ('farmer_livestock', 'disease_type', 'LIVESTOCK_DISEASE'),
-      ('farmer_livestock_intake', 'disease_type', 'LIVESTOCK_DISEASE')) r(section_id, column_key, list)
+      ('farmer_crops', 'disease_type', 'INFESTATION_AGENT', 'multi-select'),
+      ('farmer_crops_intake', 'disease_type', 'INFESTATION_AGENT', 'multi-select'),
+      ('farmer_livestock', 'disease_type', 'LIVESTOCK_DISEASE', 'multi-select'),
+      ('farmer_livestock_intake', 'disease_type', 'LIVESTOCK_DISEASE', 'multi-select')) r(section_id, column_key, list, widget)
     WHERE NOT EXISTS (
       SELECT 1 FROM "public"."g2p_register_sections" s,
         jsonb_array_elements(s.section_ui_schema::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}') c
-      WHERE s.section_id = r.section_id AND c ->> 'column-key' = r.column_key AND c ->> 'widget' = 'select'
+      WHERE s.section_id = r.section_id AND c ->> 'column-key' = r.column_key AND c ->> 'widget' = r.widget
         AND c #>> '{widget-data-source,params,attribute_id}' = r.list
         AND c #>> '{widget-data-source,valueKey}' = 'value_code')) m;
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Table select columns do not read their Master Data list: %', found;
+  END IF;
+
+  -- The land's soil fertility, current land use and means of acquisition are open
+  -- text, so Gen 1's wording is kept (17_multi_choice.sql).
+  SELECT string_agg(k, ', ' ORDER BY k) INTO found
+  FROM unnest(ARRAY['soil_fertility', 'current_land_use', 'means_of_acquisition']) k
+  WHERE NOT EXISTS (
+    SELECT 1 FROM "public"."g2p_register_sections" s,
+      jsonb_array_elements(s.section_ui_schema::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}') c
+    WHERE s.section_id = 'farmer_lands' AND c ->> 'column-key' = k AND c ->> 'widget' = 'text'
+      AND NOT c ? 'widget-data-source');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'A land column is not open text: %', found;
   END IF;
 
   IF NOT EXISTS (

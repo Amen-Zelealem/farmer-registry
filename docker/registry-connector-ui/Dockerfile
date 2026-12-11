@@ -2,7 +2,7 @@
 # behind an OpenG2P staff login (keycloak-js, as the AWE and Consent Manager consoles log in).
 # oan-admin-login.js takes the page's entry script: it logs in, then adds the bearer token to
 # the UI's same-origin API calls and loads the published bundle. The API side checks the role
-# (docker/registry-connector, admin_auth). Build context = repo root.
+# (integrations/registry-connector, admin_auth). Build context = repo root.
 ARG UPSTREAM_IMAGE=openg2p/registry-connector-ui:0.0.0-develop.11@sha256:4debf367c62869f96070b1f3fb1aa2df1065122424350b7346260f8dad11a6f4
 
 FROM node:20-alpine AS keycloak-js

@@ -42,7 +42,7 @@ WHERE section_id IN ('farmer_household_household_member_section_02', 'household_
 UPDATE "public"."registry_languages"
 SET "domain_translation" = (COALESCE("domain_translation"::jsonb, '{}'::jsonb) ||
 '{
- "size_of_group_helptext": "Everyone in the household, the head included: at least male + female members, and equal to the members listed below.",
+ "size_of_group_helptext": "Everyone in the household, the head included: at least male + female members. Not every member has to be listed below.",
  "is_head_helptext": "Exactly one member is the head. When the farmer is the household head, the farmer is listed and marked as the head automatically.",
  "relationship_to_the_head_helptext": "Required for every member who is not the head."
 }'::jsonb)::json

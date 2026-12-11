@@ -364,14 +364,17 @@ BEGIN
     RAISE EXCEPTION 'Fayda verification must be hidden on the farmer record until integration';
   END IF;
   -- Every dropdown's options come from Master Data (widget-data-source type
-  -- "api", service "attributes"); a yes/no is a boolean, not a list. The one
-  -- exception is the display of a code the server derives (the land
-  -- summary's ownership: owner, tenant or hybrid), which nobody chooses.
+  -- "api", service "attributes"); a yes/no is a boolean, not a list. The
+  -- exceptions are read-only displays of a code nobody chooses: the land
+  -- summary's ownership the server derives (owner, tenant or hybrid) and the
+  -- Fayda ID status the data migration sets (valid or invalid).
   IF EXISTS (
     SELECT 1 FROM "public"."g2p_register_sections", jsonb_path_query(section_ui_schema, 'strict $.**') w
     WHERE section_id = ANY (pg_temp.oan_section_ids())
       AND jsonb_typeof(w) = 'object' AND w->>'widget' IN ('select', 'multi-select')
       AND NOT (section_id = 'farmer_land_summary' AND w->>'widget-id' = 'land_ownership')
+      AND NOT (section_id = 'farmer_data_migration' AND w->>'widget-id' = 'foundational_id_status'
+               AND (w->>'widget-readonly')::boolean IS TRUE)
       AND w->'widget-data-source'->>'type' = 'static'
       AND EXISTS (SELECT 1 FROM jsonb_array_elements(w->'widget-data-source'->'options') o
                   WHERE jsonb_typeof(o->'value') <> 'boolean')
@@ -639,10 +642,7 @@ BEGIN
       ('farmer_personal_details', 'first_name'), ('farmer_personal_details', 'last_name'),
       ('farmer_personal_details', 'gender'), ('farmer_personal_details', 'marital_status'),
       ('farmer_personal_details', 'education_level'),
-      ('farmer_membership', 'is_primary_cooperative_member'), ('farmer_membership', 'is_cooperative_union_member'),
-      ('farmer_membership', 'is_farmer_cluster_member'),
-      ('farmer_socio_economic_health', 'disabled'), ('farmer_location', 'farmer_geo_hierarchy'),
-      ('farmer_documents', 'identity_document_type'), ('farmer_documents', 'identity_document_1')
+      ('farmer_socio_economic_health', 'disabled'), ('farmer_location', 'farmer_geo_hierarchy')
     ) r(section_id, widget_id) JOIN LATERAL (SELECT r.section_id || '.' || r.widget_id AS id) i ON true
   WHERE NOT EXISTS (
     SELECT 1 FROM public.g2p_register_sections s,
@@ -650,6 +650,16 @@ BEGIN
     WHERE s.section_id = r.section_id AND w->>'widget-id' = r.widget_id);
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields every farmer must have are not required in the section metadata: %', found;
+  END IF;
+
+  -- No field of the membership, documents or photo sections is required.
+  SELECT string_agg(DISTINCT s.section_id || '.' || (w->>'widget-id'), ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema,
+      'lax $.**.widgets[*] ? (@."widget-required" == true || @."widget-data-options".actions[*].action == "require")') w
+  WHERE s.section_id IN ('farmer_membership', 'farmer_documents', 'farmer_photo');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Fields that must be optional are required in the section metadata: %', found;
   END IF;
 END $$;
 

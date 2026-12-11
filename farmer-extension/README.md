@@ -129,8 +129,8 @@ still saves its coordinates, and the location is chosen from the lists.
 
 ### Documents
 
-Six categories, each with the kind of document and up to five files; only the
-identity document is required (`12_form_sections.sql`). The staff UI stores one
+Six categories, each with the kind of document and up to five files; all are
+optional (`12_form_sections.sql`). The staff UI stores one
 file per file widget label, so a category is five upstream file widgets
 (`<category>_1` .. `_5`) shown as one list. A new file goes to the first free
 slot; a saved document keeps its slot, since it is stored under that label.

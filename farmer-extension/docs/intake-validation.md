@@ -114,7 +114,9 @@ Messages are the English defaults.
 | First name, last name, birth date, gender required in every row | UI, API | "First Name: this is required. Fill it in on every row before saving." |
 | exactly one head | API | "Household Members: no member is marked as the head. Tick Is Head for the head of the household." · "…more than one member is marked as the head. Tick Is Head for one member only." |
 | relationship for everyone but the head; Self only for the head | UI, API | "Relationship to the Head: missing for a member who is not the head. Pick it for every other member." · "Relationship to the Head: Self is only for the head. Tick Is Head for that member, or pick their relationship." |
-| members match the household's male/female counts | API | "Household Members: 2 male and 1 female are entered, but the household says 1 male and 2 female. Correct the members' gender or the household's counts so they match." |
+| at least the head is listed; the other members are optional | UI, API | "Household members: none are entered. Add at least the head before submitting." |
+| no more members than the Household Size | UI, API | "Household members: 4 entered, but the household size is 3. Remove members, or correct the household size." |
+| no more male or female members than the household's counts | UI, API | "Household members: 2 male and 1 female are entered, more than the 1 male and 2 female the household says. Correct the members' gender or the household's counts." |
 
 ### Location
 
@@ -143,21 +145,21 @@ Messages are the English defaults.
 
 | Field | Rule | Where | Message |
 | --- | --- | --- | --- |
-| Cooperative / union / cluster member | required, Yes or No | UI, API | "…: \"…\" is not one of the choices. Pick one from the list." |
-| Cooperative / union name | shown and required when a member | UI | upstream "required" |
+| Cooperative / union / cluster member | optional, Yes or No | UI, API | "…: \"…\" is not one of the choices. Pick one from the list." |
+| Cooperative / union name, cluster role, primary commodity | optional, shown when a member | UI | — |
 
 ## Files and documents
 
 | Rule | Value | Where | Message |
 | --- | --- | --- | --- |
 | Categories | identity, bank, land, representative, farmer, other | metadata | — |
-| Required | identity document (type + at least one file); all others optional | UI | upstream "required" |
+| Required | none | — | — |
 | Files per category | up to 5 | UI | "Up to 5 files can be attached here. Remove one to add another." |
 | Types | PDF, JPG, JPEG, PNG | UI | "scan.docx cannot be attached here. Choose a PDF, JPG, JPEG or PNG file." |
 | Size | ≤ 2 MB per file | UI | "The file is larger than 2 MB. Choose a smaller file, or scan it again at a lower resolution." |
 | Server limit | PNG/JPEG/WebP ≤ 5 MB, PDF ≤ 10 MB, content sniffed (the extension must match the bytes) | API (core) | core's text, e.g. "File content could not be identified as an allowed type." |
 | Land certificate (lands table) | one file, same types and size | UI | as above |
-| Farmer photo | 4:5 portrait, JPEG/PNG/WebP input converted to JPEG, ≤ 100 KB after resizing to 750 px | UI | see Photo |
+| Farmer photo | optional; 4:5 portrait, JPEG/PNG/WebP input converted to JPEG, ≤ 100 KB after resizing to 750 px | UI | see Photo |
 
 The UI is stricter than the server, so a user of the form never reaches the
 server's file messages; only an API client can. Those messages are core's and

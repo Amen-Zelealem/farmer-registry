@@ -108,17 +108,6 @@ BEGIN
     RAISE EXCEPTION 'Farmer tab widgets shown only under a condition have no show action: %', found;
   END IF;
 
-  -- The two cooperative names are required when their member answer is yes.
-  SELECT string_agg(c.wid, ', ') INTO found
-  FROM (VALUES ('primary_cooperative_name'), ('cooperative_union_name')) c(wid)
-  WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_register_sections" s
-          WHERE s.section_id = 'farmer_membership' AND jsonb_path_exists(s.section_ui_schema,
-            'lax $.**.widgets[*] ? (@."widget-id" == $id && exists(@."widget-data-options".actions[*] ? (@.action == "require")))',
-            jsonb_build_object('id', c.wid)));
-  IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'Cooperative names have no require action: %', found;
-  END IF;
-
   -- The Yes/No questions are radios whose No is the value false. The platform boolean widget saves
   -- "No" as empty, so a required question could not be answered No and a rule on "No" never matched;
   -- a radio with static true/false options keeps the answer.

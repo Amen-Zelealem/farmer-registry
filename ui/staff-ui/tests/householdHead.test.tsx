@@ -88,6 +88,15 @@ describe('the farmer as household head', () => {
         expect(rosterProblem(form({ is_household_head: true }, rows, household), t)).toBeNull();
     });
 
+    it('accepts fewer members than the household size, and refuses more', () => {
+        const rows = rowsWithFarmerHead(form({ is_household_head: true }), [spouse])!;
+        const problem = (household: Record<string, unknown>) =>
+            rosterProblem(form({ is_household_head: true }, rows, household), t);
+        expect(problem({ size_of_group: 5, number_of_male_members: 2, number_of_female_members: 3 })).toBeNull();
+        expect(problem({ size_of_group: 1 })).toBe('oan_roster_count');
+        expect(problem({ size_of_group: 5, number_of_male_members: 0, number_of_female_members: 3 })).toBe('oan_roster_genders');
+    });
+
     function screen(intake: boolean) {
         const root = document.createElement('div');
         root.innerHTML = intake

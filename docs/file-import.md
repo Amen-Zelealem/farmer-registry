@@ -91,8 +91,8 @@ the resulting intakes needs the usual approval roles; an upload approves nothing
 3. Save as `.xlsx` (recommended), keeping the data on the first sheet. A `.csv` saved as UTF-8 with the same header
    also works.
 4. In the staff portal open **New intake → Import from file**, choose **Farmer intake**, and upload the file.
-5. Watch the intakes appear in the intake list. Open each draft, attach the identity document and complete any
-   field named in the remarks, then submit it for approval.
+5. Watch the intakes appear in the intake list. Open each draft and complete any field named in the remarks,
+   then submit it for approval.
 
 Start with a few rows when using the template for the first time.
 
@@ -100,7 +100,7 @@ Start with a few rows when using the template for the first time.
 
 | What you see | What it means | What to do |
 |---|---|---|
-| A new intake, status **Draft**, remarks naming the missing fields | The row was read but the intake is not complete. Every imported farmer lands here at least for the identity document file | Open it, attach the identity document, fill the named fields, submit |
+| A new intake, status **Draft**, remarks naming the missing fields | The row was read but the intake is not complete | Open it, fill the named fields, submit |
 | A new intake waiting for approval | The row was complete | Nothing; approvers handle it |
 | Fewer intakes than rows | Some rows failed; the rest went through | Ask an operator for the row errors (see [Monitoring](#monitoring-and-troubleshooting)), fix those rows and upload only them again |
 | No intakes at all after several minutes | The file failed as a whole | Ask an operator; the usual causes are under [Troubleshooting](#monitoring-and-troubleshooting) |
@@ -116,7 +116,7 @@ Every value is checked at three points. The first only helps whoever fills the s
 |---|---|---|---|
 | 1. Workbook | Excel, while typing | Dropdowns for coded and yes/no columns; date, number, whole-number and latitude/longitude checks; text format for IDs and phone numbers so leading zeros stay | Excel refuses the value. A CSV, or a value pasted over a cell, skips this layer |
 | 2. Import template | `farmer_file_import_intake.j2`, per row | Required columns; codes against the column's Master Data list (`M`/`F` read as `MALE`/`FEMALE`); yes/no values; dates, numbers, whole numbers; Fayda ID length; latitude/longitude range and pairing; each place level has the level above it | That row fails with an error naming the column, for example `column land_ownership_type must be a LAND_OWNERSHIP_TYPE code, got OWNED`. Other rows continue |
-| 3. Registry | Farmer intake rules when the intake is saved and finalized | Name rules, phone rules, Fayda ID uniqueness, required fields of each section, the identity document | The intake stays a draft with the reason in its remarks |
+| 3. Registry | Farmer intake rules when the intake is saved and finalized | Name rules, phone rules, Fayda ID uniqueness, required fields of each section | The intake stays a draft with the reason in its remarks |
 
 The code lists in layers 1 and 2 are generated from the Master Data lists the staff-portal dropdowns read, at the
 openg2p-data commit the registry seeds, so a code the workbook offers is a code the registry accepts.
@@ -181,11 +181,11 @@ Blank files: `import-templates/farmer_intake_import_template.xlsx` (with dropdow
 | `land_size` | One land | No | Number (required to submit when a land is given) |
 | `land_unit` | One land | No | `LAND_SIZE_UNIT` code; default `HECTARE` |
 | `land_ownership_type` | One land | No | `LAND_OWNERSHIP_TYPE` code (required to submit when a land is given) |
-| `is_primary_cooperative_member` | Membership (`farmer_membership`) | No | Yes/no (required to submit) |
+| `is_primary_cooperative_member` | Membership (`farmer_membership`) | No | Yes/no |
 | `primary_cooperative_name` | Membership | No | Text |
-| `is_cooperative_union_member` | Membership | No | Yes/no (required to submit) |
+| `is_cooperative_union_member` | Membership | No | Yes/no |
 | `cooperative_union_name` | Membership | No | Text |
-| `is_farmer_cluster_member` | Membership | No | Yes/no (required to submit) |
+| `is_farmer_cluster_member` | Membership | No | Yes/no |
 | `farmer_cluster_role` | Membership | No | `FARMER_CLUSTER_ROLE` code |
 | `primary_commodity` | Membership | No | `CROP_COMMODITY` code, for example `CROP_TEFF` |
 | `identity_document_type` | Documents (`farmer_documents`) | No | `IDENTITY_DOCUMENT_TYPE` code; the file itself is attached by staff |
@@ -261,7 +261,7 @@ LIMIT 50;
 | File `FAILED` with an error reading the file | Unsupported format, a CSV that is not UTF-8, or the data not on the first sheet | Save from the template as `.xlsx`, data on the first sheet |
 | Rows `FAILED` at transformation with `column … must be …` | A value the template refuses | Fix that column in those rows and upload only the fixed rows |
 | Rows `FAILED` at transformation with a missing-template error | The template document is not in the templates bucket | Redeploy; the seed uploads `farmer_file_import_intake.j2` |
-| Every intake is a draft | Expected: the identity document file cannot come from a spreadsheet | Staff attach the document and submit |
+| Every intake is a draft | A field every farmer must have is empty in the file | Complete the fields named in the remarks and submit |
 | Intakes are complete but no approval task appears | The intake service could not get its service token to start the workflow | Check the Farmer worker logs for the service token request (`odk/worker_token.py`); it is the same path ODK intakes use |
 
 ## For maintainers
@@ -338,8 +338,8 @@ new `import-templates/farmer_intake_import_template.xlsx` there when the change 
 
 ## Questions and answers
 
-**Why does every imported farmer stay a draft?** The identity document is a required file, and a spreadsheet cannot
-carry a file. Staff attach it and submit.
+**Why did an imported farmer stay a draft?** A required field is empty; the remarks name it. The identity document is
+optional, so a complete row goes straight to approval without one.
 
 **Can I update existing farmers with a file?** Not with this configuration. It creates intakes (the platform's `ADD`
 action). Changes to a registered farmer go through a change request in the staff portal.

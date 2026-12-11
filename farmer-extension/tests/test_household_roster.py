@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from openg2p_registry_farmer_extension.register_domain.services.utils.household_roster import (
     apply_household_roster_counts,
     compute_household_roster_counts,
+    reconcile_household_roster_counts,
     union_roster_people,
 )
 
@@ -180,6 +181,52 @@ class HouseholdRosterTests(unittest.TestCase):
         self.assertEqual(household.number_of_children, 0)
         self.assertEqual(household.number_of_male_members, 2)
         self.assertEqual(household.number_of_female_members, 1)
+
+    def _household(self, size, male, female, children=None, elderly=None):
+        return SimpleNamespace(
+            size_of_group=size,
+            number_of_male_members=male,
+            number_of_female_members=female,
+            number_of_children=children,
+            number_of_elderly_members=elderly,
+        )
+
+    def _sizes(self, household):
+        return (
+            household.size_of_group,
+            household.number_of_male_members,
+            household.number_of_female_members,
+            household.number_of_children,
+        )
+
+    def test_approving_a_partial_roster_keeps_the_declared_counts(self):
+        household = self._household(5, 2, 3, children=2)
+        head = compute_household_roster_counts([_person(gender="MALE", estimated_age=40)])
+        reconcile_household_roster_counts(household, head)
+        self.assertEqual(self._sizes(household), (5, 2, 3, 2))
+
+    def test_registering_a_declared_member_does_not_grow_the_household(self):
+        household = self._household(5, 2, 3, children=2)
+        head = _person(gender="MALE", estimated_age=40)
+        before = compute_household_roster_counts([head])
+        after = compute_household_roster_counts([head, _person(gender="FEMALE", estimated_age=8)])
+        reconcile_household_roster_counts(household, after, before)
+        self.assertEqual(self._sizes(household), (5, 2, 3, 2))
+
+    def test_removing_a_member_of_a_partial_roster_comes_off_the_declared_counts(self):
+        household = self._household(5, 2, 3, children=2)
+        head = _person(gender="MALE", estimated_age=40)
+        before = compute_household_roster_counts([head, _person(gender="FEMALE", estimated_age=8)])
+        after = compute_household_roster_counts([head])
+        reconcile_household_roster_counts(household, after, before)
+        self.assertEqual(self._sizes(household), (4, 2, 2, 1))
+
+    def test_a_complete_roster_still_sets_the_counts(self):
+        household = self._household(2, 1, 1)
+        head, wife = _person(gender="MALE", estimated_age=40), _person(gender="FEMALE", estimated_age=38)
+        before = compute_household_roster_counts([head, wife])
+        reconcile_household_roster_counts(household, compute_household_roster_counts([head]), before)
+        self.assertEqual(self._sizes(household), (1, 1, 0, 0))
 
 
 if __name__ == "__main__":

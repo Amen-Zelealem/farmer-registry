@@ -17,6 +17,7 @@ type Props = {
 
 export const LAND_CERTIFICATE_VARIANT = 'oan-land-certificate';
 export const DOCUMENTS_URL = '/api/shared/get-documents';
+export const PREVIEW_URL = '/api/oan/document-preview';
 
 type Shown = { url: string; name: string; kind: 'image' | 'pdf' | 'other'; revoke?: boolean };
 
@@ -41,16 +42,26 @@ const kindOf = (name: string, type: string): Shown['kind'] => {
 const documentIdOf = (value: unknown): string =>
     typeof value === 'string' ? value : isStoredDocumentRef(value) ? String(value.document_id ?? '') : '';
 
-/** A viewable URL for the cell's file: the file itself before upload, else the stored document's link. */
+const previewHref = (documentId: string) =>
+    `${PREVIEW_URL}?document_id=${encodeURIComponent(documentId)}`;
+
+async function blobPreview(documentId: string, name: string, typeHint: string): Promise<Shown | null> {
+    const response = await fetch(previewHref(documentId), { credentials: 'include' });
+    if (!response.ok) return null;
+    const type = response.headers.get('content-type') || typeHint || 'application/octet-stream';
+    const url = URL.createObjectURL(await response.blob());
+    return { url, name, kind: kindOf(name, type), revoke: true };
+}
+
 export async function certificateUrl(value: unknown): Promise<Shown | null> {
     if (isSerializedFile(value)) {
         const bytes = Uint8Array.from(atob(value.data), (c) => c.charCodeAt(0));
         const url = URL.createObjectURL(new Blob([bytes], { type: value.type || 'application/octet-stream' }));
         return { url, name: value.name, kind: kindOf(value.name, value.type), revoke: true };
     }
-    if (isStoredDocumentRef(value) && value.presigned_url) {
+    if (isStoredDocumentRef(value) && value.document_id) {
         const name = value.source_filename || value.label || '';
-        return { url: value.presigned_url, name, kind: kindOf(name, '') };
+        return blobPreview(String(value.document_id), name, '');
     }
     const id = documentIdOf(value);
     if (!id) return null;
@@ -62,9 +73,10 @@ export async function certificateUrl(value: unknown): Promise<Shown | null> {
     });
     const documents = response.ok ? await response.json() : null;
     const document = Array.isArray(documents) ? documents[0] : null;
-    if (!document?.presigned_url) return null;
+    if (!document?.presigned_url && !document?.document_id) return null;
     const name = document.source_filename || document.label || '';
-    return { url: document.presigned_url, name, kind: kindOf(name, document.content_type || document.mime_type || '') };
+    const type = document.content_type || document.mime_type || '';
+    return blobPreview(String(document.document_id || id), name, type);
 }
 
 /**

@@ -43,7 +43,6 @@ SET "domain_translation" = (COALESCE("domain_translation"::jsonb, '{}'::jsonb) |
  "land_validate": "Validate",
  "land_validating": "Checking NRLAIS…",
  "land_validate_save_first": "Save the land first",
- "land_validate_reload": "Reload",
  "land_validate_failed": "The land could not be validated. Try again later.",
  "land_validate_valid": "Valid in NRLAIS.",
  "land_validate_invalid": "Not found in NRLAIS.",

@@ -144,7 +144,7 @@ async def validate(land_record_id: str, *, staff_name: str, bearer_token: str | 
     if saved.startswith(INTAKE_FORM_PREFIX):
         return Result(SAVED_ON_FORM, status, "Saved on the form.")
     return Result(SENT, status, "Sent for approval. The NRLAIS approver checks it against NRLAIS and "
-                  "approves it within a few minutes; reload to see the change.", saved)
+                  "approves it within a few minutes", saved)
 
 
 # --- POST /oan/lands/validate ------------------------------------------------

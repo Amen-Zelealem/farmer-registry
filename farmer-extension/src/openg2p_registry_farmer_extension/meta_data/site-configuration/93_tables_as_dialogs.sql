@@ -13,7 +13,8 @@
 -- changes. A dialog passes its columns to the widgets without
 -- "widget-data-options", so the land certificate's file limits (accept,
 -- maxSize) are also copied to "oan-file-options", which the OAN file cell
--- reads (ui/staff-ui/overrides/src/oan/widgets/FileCellWidget.tsx).
+-- reads (ui/staff-ui/overrides/src/oan/widgets/FileCellWidget.tsx), for the
+-- certificate's widget too (66_land_actions.sql).
 -- Idempotent.
 CREATE OR REPLACE FUNCTION pg_temp.oan_table_as_dialog(node jsonb)
 RETURNS jsonb LANGUAGE plpgsql AS $$
@@ -29,7 +30,8 @@ BEGIN
     IF node->>'widget' = 'table' THEN
       result := result || '{"widget": "dialog-table", "widget-type": "dialog-table"}'::jsonb;
     END IF;
-    IF node->>'widget' = 'oan-file-cell' AND jsonb_typeof(node->'widget-data-options') = 'object' THEN
+    IF (node->>'widget' = 'oan-file-cell' OR node->>'widget-variant' = 'oan-land-certificate')
+       AND jsonb_typeof(node->'widget-data-options') = 'object' THEN
       result := result || jsonb_build_object('oan-file-options', node->'widget-data-options');
     END IF;
   ELSE

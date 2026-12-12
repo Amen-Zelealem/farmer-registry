@@ -61,6 +61,8 @@ registry:
       VERIFY_SERVICE_URL: 'https://farmer-registry.{{ .Values.global.baseDomain }}/v1/verify'
       CSP_SRC_IMG: 'self blob: data: https://minio-farmer.{{ .Values.global.baseDomain }}
         https://tile.openstreetmap.org'
+      CSP_SRC_FRAME: 'self blob: https://minio-farmer.{{ .Values.global.baseDomain }}'
+      CSP_SRC_OBJECT: 'self'
       MASTERDATA_BACKEND_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
       PARTNER_INGEST_URL: 'https://partner-farmer.{{ .Values.global.baseDomain }}/partner/ingest_data?data_model=dcivc'
       NOTIFICATION_BACKEND_URL: ''

@@ -292,14 +292,15 @@ class MessageIdTests(unittest.TestCase):
 
 
 class EnricherWiringTests(unittest.TestCase):
-    def test_odk_and_pula_enrichers_call_it_after_building_sections(self):
+    def test_odk_and_dci_enrichers_call_it_after_building_sections(self):
         src = ROOT / 'src/openg2p_registry_farmer_extension'
         odk = (src / 'odk/enricher.py').read_text(encoding='utf-8')
-        pula = (src / 'ingestion_pipeline/enricher_services/g2p_farmer_enricher_services.py').read_text(encoding='utf-8')
+        dci = (src / 'ingestion_pipeline/enricher_services/g2p_farmer_enricher_services.py').read_text(encoding='utf-8')
         self.assertLess(odk.index('intake_sections(raw)'),
                         odk.index('enrich_lands(raw["oan_intake_sections"], "ODK"'))
-        self.assertLess(pula.index('prepare_pula(deepcopy(data), household_of)'), pula.index('enrich_lands(sections, "PULA"'))
-        self.assertLess(pula.index('enrich_lands(sections, "PULA"'), pula.index('replace_files(sections'))
+        self.assertLess(dci.index('prepare_sections(deepcopy(data), household_of)'),
+                        dci.index('enrich_lands(sections, source'))
+        self.assertLess(dci.index('enrich_lands(sections, source'), dci.index('replace_files(sections'))
 
 
 if __name__ == '__main__':

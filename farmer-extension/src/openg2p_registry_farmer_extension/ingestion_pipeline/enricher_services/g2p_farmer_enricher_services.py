@@ -8,8 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ...land_lookup import enrich_lands, message_id_of
+from ...nidp_lookup import enrich_fayda, fayda_id_holder
 from ...odk import PULA_ACTOR
-from ...odk.enricher import replace_files
+from ...odk.enricher import replace_files, store_file
 
 _logger = logging.getLogger('g2p-payload-enricher-service')
 
@@ -123,6 +124,8 @@ class G2PDciPulaFarmerCreateEnricherService(G2PPayloadEnricherInterface):
 
         sections = prepare_pula(deepcopy(data), household_of)
         enrich_lands(sections, "PULA", message_id_of(data))
+        enrich_fayda(sections, store=lambda photo: store_file(photo, session, PULA_ACTOR),
+                     held_by=fayda_id_holder(session))
         # The creator is fixed: a signed partner does not choose its audit actor.
         return {"actor": PULA_ACTOR, "oan_intake_sections": replace_files(sections, session, PULA_ACTOR)}
 

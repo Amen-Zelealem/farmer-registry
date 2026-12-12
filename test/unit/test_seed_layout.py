@@ -33,5 +33,6 @@ def test_approval_seed_runs_in_dependency_order():
         "50_either_officer_or_admin.sql",
         "60_pula_approver.sql",
         "61_nrlais_approver.sql",
+        "62_nidp_approver.sql",
     ]
     assert (root / "40_callback_secret.sql.tpl").is_file()

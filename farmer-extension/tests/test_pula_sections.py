@@ -176,5 +176,56 @@ class PulaSectionsTests(unittest.TestCase):
             prepare({'pula_id': 'ET-1'}, no_household)
 
 
+class PulaDocumentTests(unittest.TestCase):
+    """The connector's inline files are stored with the core document handler."""
+
+    def setUp(self):
+        from unittest.mock import MagicMock, patch
+
+        self.handler = MagicMock()
+        self.handler.upload.return_value = 'store-1'
+        for target, value in (('openg2p_registry_core.helpers.document.get_document_handler', lambda: self.handler),
+                              ('openg2p_registry_core.helpers.file_validation_profiles.'
+                               'get_upload_validation_profile', lambda *a, **k: None)):
+            patcher = patch(target, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.session = MagicMock()
+
+    def test_a_file_becomes_a_registry_document_of_the_connector(self):
+        import base64
+
+        from openg2p_registry_core.models import G2PRegistryDocument
+        from openg2p_registry_core.models.enum import DocumentBucket
+
+        photo = {'__type': 'File', 'name': 'farmer.jpg', 'type': 'image/jpeg',
+                 'data': base64.b64encode(b'jpeg-bytes').decode()}
+        value = message()
+        value['sections']['farmer_photo'] = [{'record_image_document_id': photo}]
+        out = sections.G2PDciFarmerCreateEnricherService().enrich(value, self.session)
+
+        stored = out['oan_intake_sections']['farmer_photo'][0]['record_image_document_id']
+        upload = self.handler.upload.call_args.kwargs
+        self.assertEqual(upload['data'].read(), b'jpeg-bytes')
+        self.assertEqual(upload['bucket'], DocumentBucket.DOCUMENTS)
+        self.assertEqual(upload['content_type'], 'image/jpeg')
+        row = self.session.add.call_args.args[0]
+        self.assertIsInstance(row, G2PRegistryDocument)
+        self.assertEqual((row.document_id, row.document_store_id, row.source_filename, row.created_by),
+                         (stored, 'store-1', 'farmer.jpg', 'Pula Integration'))
+        self.session.commit.assert_not_called()
+
+    def test_an_unreadable_or_empty_file_is_refused(self):
+        for data in ('not base64!', ''):
+            with self.assertRaisesRegex(ValueError, 'Intake attachment'):
+                sections.store_document({'__type': 'File', 'data': data}, self.session, 'Pula Integration')
+        self.handler.upload.assert_not_called()
+
+    def test_the_enricher_does_not_use_the_odk_enricher(self):
+        text = Path(sections.__file__).read_text(encoding='utf-8')
+        self.assertNotIn('odk.enricher', text)
+        self.assertNotIn('from ...odk', text)
+
+
 if __name__ == '__main__':
     unittest.main()

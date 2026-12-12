@@ -20,9 +20,7 @@ PULA_DATA_MODEL = "pula_to_farmer_intake"
 NRLAIS_DATA_MODEL = "nrlais_land_update"
 # The dedup service's Fayda results for approved farmers (ingestion_pipeline/nidp_ingest.py).
 NIDP_DATA_MODEL = "nidp_fayda_update"
-# Creator of every Pula intake and its documents. Fixed here: the signed
-# payload names no audit actor.
-PULA_ACTOR = "Pula Integration"
+from ..ingestion_pipeline import PULA_ACTOR  # noqa: E402
 SIGNED_DATA_MODELS = frozenset({ODK_DATA_MODEL, PULA_DATA_MODEL, NRLAIS_DATA_MODEL, NIDP_DATA_MODEL})
 
 

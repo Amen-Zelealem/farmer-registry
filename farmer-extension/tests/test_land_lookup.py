@@ -304,7 +304,7 @@ class EnricherWiringTests(unittest.TestCase):
                         odk.index('enrich_lands(raw["oan_intake_sections"], "ODK"'))
         self.assertLess(dci.index('prepare_sections(deepcopy(data), household_of)'),
                         dci.index('enrich_lands(sections, source'))
-        self.assertLess(dci.index('enrich_lands(sections, source'), dci.index('replace_files(sections'))
+        self.assertLess(dci.index('enrich_lands(sections, source'), dci.index('store_documents(sections'))
 
 
 if __name__ == '__main__':

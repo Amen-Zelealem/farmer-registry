@@ -9,7 +9,7 @@ import math
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Awaitable, Callable
 
 from fastapi.responses import JSONResponse
 from openg2p_fastapi_common.context import component_registry, get_async_session_maker
@@ -215,9 +215,8 @@ class NrlaisIngestService(OdkSignedIngestService):
                 if first is not None:
                     _logger.info("NRLAIS message %s from %s already ingested", message_id, partner.partner_id)
                     return first.ingest_correlation_id, None
-                form = await self._save_on_form(change, session)
-                change_request_id = (f"{INTAKE_FORM_PREFIX}{form}" if form else
-                                     await self._create_change_request(change, partner.partner_id, session))
+                change_request_id = await self.save_change(change, session, source_partner_id=partner.partner_id,
+                                                           created_by=NRLAIS_ACTOR)
                 ingest_id = str(uuid.uuid4())
                 session.add(IncomingRawData(
                     ingest_id=ingest_id, partner_id=partner.partner_id,
@@ -267,7 +266,22 @@ class NrlaisIngestService(OdkSignedIngestService):
                        f"{change.farmer_internal_record_id}, nor on a form awaiting approval: {missing}")
 
     @staticmethod
-    async def _create_change_request(change: NrlaisChange, partner_id: str, session) -> str:
+    async def save_change(change: NrlaisChange, session, *, source_partner_id: str, created_by: str,
+                          token: Callable[[], Awaitable[str | None]] = service_token,
+                          requester_sub: str | None = None) -> str:
+        """Save NRLAIS values for lands: on the form they are waiting on, or else as a change request
+        in `created_by`'s name, its workflow started with `token`. Returns the change request's id,
+        or the form's as INTAKE_FORM_PREFIX + submission id. The caller commits."""
+        form = await NrlaisIngestService._save_on_form(change, session)
+        if form:
+            return f"{INTAKE_FORM_PREFIX}{form}"
+        return await NrlaisIngestService._create_change_request(
+            change, session, source_partner_id=source_partner_id, created_by=created_by,
+            bearer_token=await token(), requester_sub=requester_sub)
+
+    @staticmethod
+    async def _create_change_request(change: NrlaisChange, session, *, source_partner_id: str, created_by: str,
+                                     bearer_token: str | None, requester_sub: str | None) -> str:
         section = (await session.execute(
             select(G2PRegisterSection).where(G2PRegisterSection.section_id == change.section_id)
         )).scalar_one_or_none()
@@ -279,8 +293,8 @@ class NrlaisIngestService(OdkSignedIngestService):
             internal_record_id=change.farmer_internal_record_id,
             change_payload=[ChangePayload(**row) for row in change.rows])
         created = await G2PRegisterChangeRequestService.get_component().create_change_request(
-            payload, source_partner_id=partner_id, created_by=NRLAIS_ACTOR,
-            bearer_token=await service_token(), skip_awe_when_token_missing=True)
+            payload, source_partner_id=source_partner_id, created_by=created_by, bearer_token=bearer_token,
+            requester_sub=requester_sub, skip_awe_when_token_missing=True)
         return str(created.change_request_id)
 
 

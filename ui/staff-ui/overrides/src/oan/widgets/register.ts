@@ -7,6 +7,7 @@ import { FAYDA_ID_WIDGET, FaydaIdWidget } from './FaydaIdWidget';
 import { FileCellWidget } from './FileCellWidget';
 import { FARMER_PHOTO_VARIANT, FarmerPhotoWidget } from './FarmerPhotoWidget';
 import { GeoPointWidget } from './GeoPointWidget';
+import { LAND_ACTIONS_VARIANT, LandActionsWidget } from './LandActionsWidget';
 import { LAND_CERTIFICATE_VARIANT, LandCertificateWidget } from './LandCertificateWidget';
 import { LocalNameWidget } from './LocalNameWidget';
 import { PARCEL_SHAPE_VARIANT, ParcelShapeWidget } from './ParcelShapeWidget';
@@ -57,11 +58,12 @@ widgetRegistry.register({ widget: 'oan-local-name', component: LocalNameWidget a
 
 // Lands table cells drawn in the table as well as in the row's dialog: the table
 // renders a cell's widget only for "select" and "parent-lookup" columns, so these
-// are parent-lookup variants. The parcel shape (View map) and the certificate
-// (Preview, and the file cell in the dialog).
+// are parent-lookup variants. The parcel shape (View map), the certificate
+// (Preview, and the file cell in the dialog) and the Actions column (Validate).
 const PARENT_LOOKUP_VARIANTS: Record<string, ComponentType<any>> = {
     [PARCEL_SHAPE_VARIANT]: ParcelShapeWidget,
     [LAND_CERTIFICATE_VARIANT]: LandCertificateWidget,
+    [LAND_ACTIONS_VARIANT]: LandActionsWidget,
 };
 
 function ParentLookupOrVariant(props: Props) {

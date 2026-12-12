@@ -4,8 +4,8 @@ Registered by the extension Initializer BEFORE the core initializer so that
 G2PIntakeFormDataService.get_component() (an isinstance lookup over the component
 registry, first match wins) resolves to this subclass. Finalize is changed:
 Household submissions get the cross-section roster check the per-section hooks
-cannot provide. ISO text in DateTime columns is parsed (intake_datetimes.py). And a land whose
-land id changes loses its NRLAIS result, which was another parcel's.
+cannot provide. ISO text in DateTime columns is parsed (intake_datetimes.py). And a land keeps
+its stored NRLAIS result, unless its land id changes: then it was another parcel's.
 """
 import logging
 
@@ -25,12 +25,18 @@ NRLAIS_RESULT = ("nrlais_status", "nrlais_checked_at", "shape_type", "shape_coor
 
 
 def without_stale_nrlais(existing, record_data: dict) -> dict:
-    """record_data, with the NRLAIS result cleared when it gives the land another land id."""
-    if "land_id" not in record_data or not getattr(existing, "nrlais_status", None):
+    """record_data, keeping the NRLAIS result as stored. Only NRLAIS writes it: a staff form shows it
+    read only, and a form opened before a Validate or a land service update holds an older one.
+    Cleared instead when the land gets another land id, as the result was another parcel's."""
+    if not getattr(existing, "nrlais_status", None):
         return record_data
-    before, after = (str(value or "").strip() for value in (existing.land_id, record_data["land_id"]))
-    return record_data if before == after else {**record_data, **dict.fromkeys(NRLAIS_RESULT)}
-
+    if "land_id" in record_data:
+        before, after = (str(value or "").strip() for value in (existing.land_id, record_data["land_id"]))
+        if before != after:
+            return {**record_data, **dict.fromkeys(NRLAIS_RESULT)}
+    if not any(key in record_data for key in NRLAIS_RESULT):
+        return record_data
+    return {key: value for key, value in record_data.items() if key not in NRLAIS_RESULT}
 
 class G2PFarmerIntakeFormDataService(G2PIntakeFormDataService):
     async def finalize_submission_with_session(self, submission_id: str, session, *args, **kwargs):

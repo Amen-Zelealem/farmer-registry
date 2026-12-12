@@ -299,3 +299,22 @@ The db-seed image carries configuration only. The OAN theme (palette, background
 logo) and the sample data are checked out from OAN `openg2p-data` at one pinned
 `OPENG2P_DATA_REF`; `scripts/themes/build_theme_sql.py farmer` renders the theme into
 `site-configuration/90_oan_theme.sql`. The factory `OpenG2P-theme` row stays as it is today.
+
+## NRLAIS land lookup on intake
+
+The ODK and Pula enrichers fill a new farmer's lands from NRLAIS (`land_lookup.py`):
+
+1. Ask NRLAIS directly (`nrlais_client.py`). A parcel, or "no such parcel", is used as it is.
+2. Any other result (timeout, 401, 429, 5xx, time used up) sends that land and those after it to the
+   land service, `POST /v1/lookups`.
+3. Lands still pending stay as entered; the land service updates them after approval.
+
+It never fails an intake. Set on the Celery worker:
+
+| Variable | |
+|---|---|
+| `OAN_LAND_LOOKUP_ENABLED` | `true` turns the whole lookup on |
+| `OAN_NRLAIS_BASE_URL` | `https://<host>/pub-api/v1`; without it step 1 is skipped |
+| `OAN_NRLAIS_API_KEY` | secret; without it step 1 is skipped |
+| `OAN_LAND_LOOKUP_URL`, `OAN_LAND_LOOKUP_API_KEY` | the land service; the key is a secret |
+| `OAN_LAND_LOOKUP_BUDGET_MS` | time for each of the two steps: 8000 by default, 15000 at most |

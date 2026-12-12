@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { isStoredDocumentRef, useWidgetContext } from '@openg2p/registry-widgets';
 import { accepts, acceptedTypes, isSerializedFile, serializeFile } from './files';
 
@@ -12,6 +12,8 @@ type Props = {
     onChange?: (value: unknown) => void;
     onBlur?: () => void;
     isEnabled?: boolean;
+    /** Shown after the buttons, such as the land certificate's Preview. */
+    extra?: ReactNode;
 };
 
 const LABELS: Record<string, string> = {
@@ -36,7 +38,7 @@ const LABELS: Record<string, string> = {
  *   widget: "oan-file-cell"
  *   widget-data-options: {accept, maxSize (bytes)} (optional)
  */
-export function FileCellWidget({ config, value, onChange, onBlur, isEnabled = true }: Props) {
+export function FileCellWidget({ config, value, onChange, onBlur, isEnabled = true, extra }: Props) {
     const { t } = useWidgetContext();
     const input = useRef<HTMLInputElement>(null);
     const [error, setError] = useState<string | null>(null);
@@ -121,6 +123,7 @@ export function FileCellWidget({ config, value, onChange, onBlur, isEnabled = tr
                     {label('documents_remove')}
                 </button>
             )}
+            {extra}
             {error && (
                 <span className="oan-file-cell-error" role="alert">
                     {error}

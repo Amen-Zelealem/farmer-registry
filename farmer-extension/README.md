@@ -318,3 +318,20 @@ It never fails an intake. Set on the Celery worker:
 | `OAN_NRLAIS_API_KEY` | secret; without it step 1 is skipped |
 | `OAN_LAND_LOOKUP_URL`, `OAN_LAND_LOOKUP_API_KEY` | the land service; the key is a secret |
 | `OAN_LAND_LOOKUP_BUDGET_MS` | time for each of the two steps: 8000 by default, 15000 at most |
+
+### Validate and certificate Preview in the Lands table
+
+The Lands table has an Actions column with a Validate button (`land_validate.py`,
+`POST /oan/lands/validate` on the staff API, permission `changeRequest:create`). It looks the land
+up as above, then saves the answer the way the land service's NRLAIS messages are saved
+(`NrlaisIngestService.save_change`):
+
+- a land on a form still draft or awaiting approval: on the form, whose approval covers it;
+- a land of the register: a change request in the staff user's name from source
+  `oan-land-validate`. The land service's NRLAIS approver approves it after it has looked the land
+  up in NRLAIS itself and found the same values (its `LAND_SVC_VALIDATE_SOURCE_IDS`); otherwise
+  it waits for an officer.
+
+No answer changes nothing. The staff API needs the same `OAN_LAND_LOOKUP_*` and `OAN_NRLAIS_*`
+settings as the Celery worker. The certificate column gets a Preview of the stored file (image or
+PDF) next to the attached file.

@@ -18,6 +18,7 @@ the git log and the pull requests.
 ### Added
 
 - ODK and Pula intakes look their lands up in NRLAIS directly; a land NRLAIS gives no answer for goes to the land service (`POST /v1/lookups`). Off until `OAN_NRLAIS_BASE_URL` and `OAN_NRLAIS_API_KEY` are set on the Celery worker.
+- Lands table: a Validate button re-checks a land in NRLAIS. A land on a form gets the values at once; a land of the register gets a change request that the land service's NRLAIS approver approves once NRLAIS confirms the values. The certificate column gets a Preview.
 - Guard tests for contracts between files that nothing checks at runtime (#342, #343, #344):
   - base model columns match the platform pin;
   - every seed INSERT has ON CONFLICT;

@@ -104,6 +104,13 @@ def test_otherwise_the_nrlais_result_stays(status, record):
     assert without_stale_nrlais(SimpleNamespace(land_id="X", nrlais_status=status), record) is record
 
 
+def test_a_save_from_an_older_page_keeps_the_stored_nrlais_result():
+    checked = SimpleNamespace(land_id="X", nrlais_status="valid")
+    stale = {"land_id": "X", "land_size": 2, "nrlais_status": None, "shape_type": None, "remark": "r"}
+    assert without_stale_nrlais(checked, stale) == {"land_id": "X", "land_size": 2, "remark": "r"}
+    assert without_stale_nrlais(checked, {"nrlais_checked_at": None}) == {}
+
+
 def test_the_view_lists_register_and_pending_lands():
     view = land_candidates_statements()[0]
     registered, pending = view.split("UNION ALL")

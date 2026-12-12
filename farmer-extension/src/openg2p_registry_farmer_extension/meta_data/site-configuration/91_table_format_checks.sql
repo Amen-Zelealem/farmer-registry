@@ -50,7 +50,7 @@ BEGIN
     ('farmer_lands', ARRAY['land_id', 'land_ownership_type', 'land_size', 'unit', 'area_in_hectare', 'soil_fertility',
         'current_land_use', 'farming_type', 'year_of_acquisition', 'means_of_acquisition', 'land_kebele',
         'certificate_storage_id', 'remark', 'nrlais_status', 'nrlais_checked_at', 'shape_type',
-        'shape_coordinates_json']),
+        'shape_coordinates_json', 'internal_record_id']),
     ('farmer_farm_inputs', ARRAY['fertilizer_use', 'amount_fertilizer_utilized',
         'pesticide_use', 'amount_pesticide_utilized', 'insecticide_use', 'amount_insecticide_utilized',
         'improved_seed_use', 'amount_improved_seed_utilized', 'water_sources', 'irrigation_type',

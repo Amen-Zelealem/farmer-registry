@@ -8,7 +8,7 @@ return501; `/configure` is a local test-control endpoint only.
 Start with `postman simulation run postman/simulations/odk-identity.sim.yaml
 --port49216 --output ndjson`; use the listening event's URL. Run
 `OAN_ODK_PM_SIMULATION_URL=http://127.0.0.1:49216/pm python -m pytest
-farmer-extension/tests/test_odk_signature_http.py`. The Docker client uses
+farmer-extension/tests/test_partner_signature_http.py`. The Docker client uses
 `host.docker.internal` in place of localhost.
 
 Keys, partner IDs and message IDs are generated in test memory. No existing

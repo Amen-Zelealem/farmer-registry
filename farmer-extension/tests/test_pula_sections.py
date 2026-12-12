@@ -26,6 +26,15 @@ def no_household(household, source):
     raise AssertionError('not expected')
 
 
+def new_farmer_session():
+    """A session in which the registry knows no farmer by the message's Pula ID."""
+    from unittest.mock import MagicMock
+
+    session = MagicMock()
+    session.execute.return_value.first.return_value = None
+    return session
+
+
 def prepare(raw, household_of):
     return sections.prepare_sections(raw, household_of)[0]
 
@@ -35,7 +44,6 @@ class PulaDciMessageTests(unittest.TestCase):
         """The business payload, signature and enricher class the seed names, on a message as it is sent."""
         import re
         from types import SimpleNamespace
-        from unittest.mock import MagicMock
 
         from openg2p_registry_core.helpers import PatternMatcher
         from openg2p_registry_farmer_extension.ingestion_pipeline import enricher_services
@@ -48,7 +56,7 @@ class PulaDciMessageTests(unittest.TestCase):
         record = PatternMatcher().get_business_payload(
             SimpleNamespace(key_path_for_business_payload=path), envelope)
         self.assertEqual(record, message())
-        out = getattr(enricher_services, name)().enrich(record, MagicMock())
+        out = getattr(enricher_services, name)().enrich(record, new_farmer_session())
         self.assertEqual(out['actor'], 'Pula Integration')
         self.assertEqual(len(out['oan_intake_sections']['farmer_lands']), 2)
         self.assertEqual(record, message(), 'the stored message is not changed')
@@ -190,7 +198,7 @@ class PulaDocumentTests(unittest.TestCase):
             patcher = patch(target, value)
             patcher.start()
             self.addCleanup(patcher.stop)
-        self.session = MagicMock()
+        self.session = new_farmer_session()
 
     def test_a_file_becomes_a_registry_document_of_the_connector(self):
         import base64

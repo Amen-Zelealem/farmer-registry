@@ -18,6 +18,9 @@ the git log and the pull requests.
 - Farmer intake: every cooperative and cluster membership field, the identity document type and its file are optional. A file import or ODK row that lacked only these now goes to approval instead of staying a draft.
 - Not every household member has to be registered: the members (at least the head) may be fewer than the household size, and approval keeps the declared counts. More members than the size is still refused.
 - The server no longer refuses a Land's `current_land_use` that is not on the CURRENT_LAND_USE list. Gen 1 production holds the land system's own wording (Rain fed annual crops, Built up area, ...), which the migration carries over as it is.
+- Pula intakes: a new farmer whose `pula_id` the registry already has (a registered farmer, an intake in hand, or a message on its way to one) is refused, and the identity row must carry a `pula_id`. The message contract is [docs/pula-intake.md](docs/pula-intake.md).
+- Pula seed rows (`65_pula_ingestion.sql`) are fully upserted, as ODK's are: every seed run puts them back to the file.
+- The Partner API's signature and once-only checks, the ingested intake's creator and the worker's token, shared by ODK, Pula, NRLAIS and NIDP, move from `odk/` to `ingestion_pipeline/` (`signed_ingest.py`, `signature.py`, `actor.py`, `worker_token.py`); inline files are stored by `ingestion_pipeline/documents.py`. Error texts name a partner message, not an ODK one.
 - Consolidate the Farmer Registry domain into `openg2p_registry_farmer_extension` (G2R-635).
   The staff API, partner API and Celery install that one package on the OpenG2P platform.
   The seed image takes metadata and templates from the package; the sample loader and reporting SQL stay under `docker/db-seed/`.

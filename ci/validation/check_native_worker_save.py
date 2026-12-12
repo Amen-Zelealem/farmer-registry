@@ -182,7 +182,6 @@ async def save_probe(Engine, task):
                 data["farmer_crops_intake"][1]["link_internal_record_id"] = str(uuid.uuid4())
             transformed = task._validate_transformed_data_json(classified, SimpleNamespace(transformed_data_json=data), sections)
             submission_id = await task._create_submission_async(classified, session)
-            # The ingest task's refusals, as odk/actor.py starts them at task_prerun.
             fields = services.install_farmer_household_check.__globals__["hold_back"].__globals__
             fields["refusals"].set({})
             await task._save_sections_async(submission_id, classified, sections, transformed, session)

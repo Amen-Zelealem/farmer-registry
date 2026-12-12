@@ -211,7 +211,7 @@ async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None,
         return 0
     db = db or _Db()
     ask = ask or (lambda value: lookup._ask(value, env, None, time.sleep))
-    store = store or _store_file
+    store = store or _store_document
     today = today or datetime.now(UTC).date()
     done = 0
     async with session_maker() as session:
@@ -256,9 +256,9 @@ def _fans(entry, value: str) -> list[str]:
     return [fan] if fan and fan != value else []
 
 
-def _store_file(photo: dict, session) -> str:
-    from openg2p_registry_farmer_extension.odk.enricher import store_file
-    return store_file(photo, session, ACTOR)
+def _store_document(photo: dict, session) -> str:
+    from openg2p_registry_farmer_extension.ingestion_pipeline.documents import store_document
+    return store_document(photo, session, ACTOR)
 
 
 def add_schedule(beat_app, worker_queue: str) -> None:

@@ -1,13 +1,6 @@
-"""The ODK collector as an ingested intake's creator.
+"""An ingested intake's creator: the ODK collector or the Pula integration, not "system".
 
-The platform creates every ingested intake as "system". For an ODK submission
-the creator shown to staff is the collector named on the form (or, failing
-that, Central's uploading account): a display and audit name, never a Registry
-login or an approval identity. The authenticated partner stays the source.
-
-The worker task knows which ingest it is processing; the intake service does
-not. Celery's task_prerun signal records the ingest id for the task, and the
-intake service reads it when the platform creates the submission.
+Celery's task_prerun records the ingest id, which the intake service reads at creation.
 """
 import contextvars
 import logging
@@ -18,7 +11,7 @@ _logger = logging.getLogger(__name__)
 INGEST_TASK = "ingest_data_worker"
 PLATFORM_ACTOR = "system"
 
-_ingest_id = contextvars.ContextVar("oan_odk_ingest_id", default=None)
+_ingest_id = contextvars.ContextVar("oan_ingest_id", default=None)
 
 
 def _text(value):
@@ -26,7 +19,7 @@ def _text(value):
 
 
 def collector(classified, enriched) -> str:
-    """The collector for an ODK ingest, as farmer_transform.j2 reads it."""
+    """The creator of an ODK or Pula ingest; "system" for any other."""
     if classified is None or enriched is None or \
             classified.data_model_id not in (ODK_DATA_MODEL, PULA_DATA_MODEL):
         return PLATFORM_ACTOR

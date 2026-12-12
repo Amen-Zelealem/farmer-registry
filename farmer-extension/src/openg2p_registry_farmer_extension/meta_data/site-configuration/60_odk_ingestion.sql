@@ -9,7 +9,7 @@
 --
 -- The Partner API wraps the request as {"body": <request>}, so every path
 -- starts at $.body. OAN checks the signature and accepts each message id once
--- (odk/ingest.py). The worker classifies the payload onto the Farmer Ingestion
+-- (ingestion_pipeline/signed_ingest.py). The worker classifies the payload onto the Farmer Ingestion
 -- Intake form, the OAN enricher (OdkToFarmerIntakeEnricher, odk/enricher.py)
 -- stores the submission's photos and files as registry documents and maps it
 -- onto the form's sections, odk_to_farmer_intake.j2 hands those sections to the

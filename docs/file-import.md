@@ -262,7 +262,7 @@ LIMIT 50;
 | Rows `FAILED` at transformation with `column … must be …` | A value the template refuses | Fix that column in those rows and upload only the fixed rows |
 | Rows `FAILED` at transformation with a missing-template error | The template document is not in the templates bucket | Redeploy; the seed uploads `farmer_file_import_intake.j2` |
 | Every intake is a draft | A field every farmer must have is empty in the file | Complete the fields named in the remarks and submit |
-| Intakes are complete but no approval task appears | The intake service could not get its service token to start the workflow | Check the Farmer worker logs for the service token request (`odk/worker_token.py`); it is the same path ODK intakes use |
+| Intakes are complete but no approval task appears | The intake service could not get its service token to start the workflow | Check the Farmer worker logs for the service token request (`ingestion_pipeline/worker_token.py`); it is the same path ODK and Pula intakes use |
 
 ## For maintainers
 

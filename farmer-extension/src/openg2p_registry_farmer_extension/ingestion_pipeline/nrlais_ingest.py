@@ -28,9 +28,9 @@ from openg2p_registry_core.services.g2p_register_change_request_service import (
 )
 from sqlalchemy import func, select, text
 
-from ..odk import NRLAIS_DATA_MODEL
-from ..odk.ingest import OdkSignedIngestService
-from ..odk.worker_token import service_token
+from . import NRLAIS_DATA_MODEL
+from .signed_ingest import SignedIngestService
+from .worker_token import service_token
 from ..register_domain.derived import hectares
 from ..register_domain.services.intake_datetimes import datetime_value
 
@@ -187,7 +187,7 @@ def _invalid(message: str) -> G2PRegistryException:
     return G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
 
 
-class NrlaisIngestService(OdkSignedIngestService):
+class NrlaisIngestService(SignedIngestService):
     async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
@@ -313,7 +313,7 @@ def install_ingest() -> NrlaisIngestService:
     component_registry.remove(service)
     if current in component_registry:
         index = component_registry.index(current)
-        if isinstance(current, OdkSignedIngestService):
+        if isinstance(current, SignedIngestService):
             component_registry[index] = service
         else:
             component_registry.insert(index, service)

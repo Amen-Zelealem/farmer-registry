@@ -1,18 +1,14 @@
-"""NRLAIS land data for a farmer intake, from oan-land-api-integration.
+"""Optional NRLAIS land enrichment for ODK/Pula intakes via POST /v1/lookups.
 
-The ODK and Pula enrichers call enrich_lands() once their intake sections exist.
-It sends every land that has a land_id to the land service's POST /v1/lookups,
-which owns the NRLAIS key, the rate limit, the mapping, the status ledger and
-every retry, and merges what comes back into the land and location sections.
+Off unless OAN_LAND_LOOKUP_ENABLED is true. Never raises or retries; pending
+lands stay as entered and the land service writes them later.
 
-It never raises and never retries. A land the service could not finish within
-the time budget is left as entered; the service has recorded it and writes it
-later through a change request, once the intake is approved. If the service is
-down, nothing is lost either: its hourly sweep of the register finds the land.
-
-Contract: oan-land-api-integration docs/openapi.yaml. Rules followed here:
-docs/enricher-guide.md. Off unless OAN_LAND_LOOKUP_ENABLED is true.
+The call is blocking (at most MAX_BUDGET_MS + 2 s). It runs in the payload
+enrichers, which the Celery worker's ingest_data_transformation_worker calls
+synchronously with a sync Session, outside any event loop. If it is ever
+called on a running event loop it does not call out, so it cannot stall one.
 """
+import asyncio
 import json
 import logging
 import os
@@ -29,11 +25,9 @@ IDENTITY = "farmer_identity"
 MAX_LANDS = 20
 DEFAULT_BUDGET_MS = 8000
 MAX_BUDGET_MS = 15000
-# The only keys the service may set: openapi.yaml LandFields and FarmerFields.
 LAND_KEYS = frozenset({"shape_type", "shape_coordinates_json", "land_size", "unit", "current_land_use",
                        "nrlais_status", "nrlais_checked_at"})
-# Never latitude / longitude: the farmer keeps the GPS point collected on the form, not the
-# NRLAIS parcel centre (decided 2026-12-07).
+# Keep form GPS; do not overwrite with the NRLAIS parcel centre.
 FARMER_KEYS = frozenset({"is_orphan"})
 APPLY_STATUSES = ("found", "not_found")
 
@@ -76,12 +70,10 @@ def _farmer_ref(sections: Mapping[str, Any]) -> dict[str, str | None]:
 
 def build_request(sections: Mapping[str, Any], source: str, message_id: str | None,
                   budget_ms: int) -> dict | None:
-    """The LookupRequest body, or None when no land has a land_id."""
     lands = _land_rows(sections)
     if not lands:
         return None
     if len(lands) > MAX_LANDS:
-        # Very rare; the rest have no ledger row, so the sweep takes them after approval.
         _logger.warning("land lookup: %d lands on one intake, sending the first %d", len(lands), MAX_LANDS)
     return {
         "source": source,
@@ -94,7 +86,6 @@ def build_request(sections: Mapping[str, Any], source: str, message_id: str | No
 
 
 def apply_response(sections: dict, answer: Mapping[str, Any]) -> int:
-    """Merge a LookupResponse into the sections. Returns how many lands changed."""
     by_id = {str(row["internal_record_id"]): row for row in _land_rows(sections)}
     changed = 0
     for result in answer.get("results") or []:
@@ -116,15 +107,23 @@ def apply_response(sections: dict, answer: Mapping[str, Any]) -> int:
     return changed
 
 
+def _on_event_loop() -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
 def enrich_lands(sections: dict, source: str, message_id: str | None = None, *,
                  env: Mapping[str, str] | None = None,
                  transport: httpx.BaseTransport | None = None) -> dict:
-    """Add NRLAIS data to the intake's lands in place, and return the sections.
-
-    Never raises: any failure leaves the sections as they were.
-    """
+    """Merge NRLAIS lookup results into intake sections. Never raises."""
     env = os.environ if env is None else env
     if not _enabled(env):
+        return sections
+    if _on_event_loop():
+        _logger.error("land lookup for message %s skipped: called on a running event loop", message_id)
         return sections
     try:
         budget = _budget(env)
@@ -139,7 +138,6 @@ def enrich_lands(sections: dict, source: str, message_id: str | None = None, *,
         with httpx.Client(timeout=(budget + 2000) / 1000, transport=transport) as client:
             response = client.post(url + "/v1/lookups", json=body, headers={"X-API-Key": key})
         if response.status_code != 200:
-            # 400 and 401 are a bug or a wrong key: no retry fixes them, so say so loudly.
             level = logging.ERROR if response.status_code in (400, 401) else logging.WARNING
             _logger.log(level, "land lookup for message %s: HTTP %s %s", message_id,
                         response.status_code, response.text[:300])
@@ -153,7 +151,6 @@ def enrich_lands(sections: dict, source: str, message_id: str | None = None, *,
 
 
 def message_id_of(data: Any) -> str | None:
-    """The partner envelope's message id, when the enricher's input carries it."""
     if not isinstance(data, Mapping):
         return None
     for key in ("ingest_message_id", "message_id"):

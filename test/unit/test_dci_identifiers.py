@@ -1,7 +1,7 @@
 """The IDs in the DCI farmer record: each under the identifier type the partner API searches it by.
 
-UIN is the Fayda ID, FARMER_ID the farmer's Farmer ID (OpenG2P's G2P-5719), FID a household member's
-own registry ID, RID the Fayda registration ID. A farmer without a Fayda ID is sent with FARMER_ID only, never with the Farmer ID labelled UIN, so a receiver outside OpenG2P (A2C,
+UIN is the Fayda ID (the FAN), FARMER_ID the farmer's Farmer ID (OpenG2P's G2P-5719), FID a household member's
+own registry ID, RID the Fayda registration ID, FIN the Fayda FIN (the fin column). A farmer without a Fayda ID is sent with FARMER_ID only, never with the Farmer ID labelled UIN, so a receiver outside OpenG2P (A2C,
 Grievance, ...) can search the farmer again with any ID it was given. Renders the template the
 way the registry does (ChainableUndefined, sorted JSON), without the platform installed.
 """
@@ -122,6 +122,10 @@ def _fayda(rendered):
             rendered["household_members"][0]["foundational_id"])
 
 
+def _fin(rendered):
+    return (rendered["farmer_personal_info"][0]["fin"], rendered["household_members"][0]["fin"])
+
+
 def test_a_received_record_takes_the_fayda_id_by_its_type_never_the_farmer_id():
     # What this registry sends now: the Farmer ID next to the Fayda ID, in either order.
     ids = [{"identifier_type": "FARMER_ID", "identifier_value": "FR-000000000123"},
@@ -129,7 +133,9 @@ def test_a_received_record_takes_the_fayda_id_by_its_type_never_the_farmer_id():
            {"identifier_type": "UIN", "identifier_value": "1234 5678 9012 3456"}]
     members = [{"identifier_type": "FID", "identifier_value": "FR-000000000124"},
                {"identifier_type": "FIN", "identifier_value": "123456789012"}]
-    assert _fayda(_inbound(ids, members)) == ("1234567890123456", "123456789012")
+    rendered = _inbound(ids, members)
+    # The Fayda ID takes the FAN; the member's FIN is the member's fin.
+    assert _fayda(rendered) == ("1234567890123456", "") and _fin(rendered) == ("", "123456789012")
 
 
 def test_a_received_record_without_a_fayda_id_has_none():
@@ -139,6 +145,29 @@ def test_a_received_record_without_a_fayda_id_has_none():
 
 def test_a_sender_that_sends_one_untyped_identifier_still_gives_the_fayda_id():
     # The shape received before: one identifier object, its type not always set.
-    assert _fayda(_inbound({"identifier_value": "123456789012"},
-                           [{"identifier_type": "NATIONAL_ID", "identifier_value": "1234567890123456"}])) == (
-        "123456789012", "1234567890123456")
+    rendered = _inbound({"identifier_value": "123456789012"},
+                        [{"identifier_type": "NATIONAL_ID", "identifier_value": "1234567890123456"}])
+    assert _fayda(rendered) == ("", "1234567890123456") and _fin(rendered) == ("123456789012", "")
+
+
+def test_a_received_fan_and_fin_go_to_their_own_fields():
+    ids = [{"identifier_type": "FIN", "identifier_value": "1234 5678 9012"},
+           {"identifier_type": "FAN", "identifier_value": "1234567890123456"}]
+    rendered = _inbound(ids)
+    assert rendered["farmer_personal_info"][0]["foundational_id"] == "1234567890123456"
+    assert rendered["farmer_personal_info"][0]["fin"] == "123456789012"
+
+
+@pytest.mark.parametrize("name", ["openg2p_farmer_to_dci.json.j2", "farmer_dci_search_response.j2"])
+def test_a_farmers_fin_is_sent_under_fin(name):
+    record = _render(name, _farmer(foundational_id="1234567890123456", functional_record_id="FR-000000000123",
+                                   fin="123456789012"))
+    for ids in _farmer_lists(record):
+        assert _types(ids) == [("UIN", "1234567890123456"), ("FARMER_ID", "FR-000000000123"),
+                               ("FIN", "123456789012")]
+
+
+def test_a_fin_is_searched_on_the_fin_column():
+    columns, allowed = _partner_api_env()
+    assert columns["FIN"] == "fin" and columns["FAN"] == columns["UIN"] == "foundational_id"
+    assert "fin" in allowed

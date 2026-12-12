@@ -198,6 +198,18 @@ def environment_overlay(name, environment="dev"):
     return load(Path(__file__).resolve().parents[2] / "helm/environments" / environment / (name + ".yaml"))
 
 
+def partner_api_search_env():
+    """The partner API's DCI search settings, as the chart's own values.yaml sets them.
+
+    reconcile_dev nulls every packaged default the installed workload does not have yet, to keep the
+    installed workload as it is; a null does not remove a default the parent chart sets, it leaves an
+    empty variable, and the new partner API pod then cannot start (an empty JSON setting). These are
+    settings OAN adds on purpose, so they are pinned explicitly like the other approved variables."""
+    values = load(Path(__file__).resolve().parents[2] / "helm/openg2p-farmer-registry/values.yaml")
+    env = values.get("registry", {}).get("partnerApi", {}).get("envVars", {})
+    return {name: value for name, value in env.items() if name.startswith("REGISTRY_PARTNER_API_DCI_")}
+
+
 def identity_overlay(environment="dev"):
     return load(Path(__file__).resolve().parents[2] / "helm/environments" / environment / "farmer-identity.yaml")
 
@@ -380,6 +392,10 @@ def prepare(values, before, registry, tag, migrate_identity=False, environment="
         for name, value in object_store_env(suffix, environment).items():
             config[component].setdefault("envVars", {})[name] = value
             config[component].get("envVarsFrom", {}).pop(name, None)
+    if environment in OAN_ENVIRONMENTS:
+        for name, value in partner_api_search_env().items():
+            config["partnerApi"].setdefault("envVars", {})[name] = value
+            config["partnerApi"].get("envVarsFrom", {}).pop(name, None)
     merge(values, registrant_auth_overlay(environment))
     merge(values, dci_signing_overlay(environment))
     merge(values, pull_secret_overlay(environment))

@@ -55,11 +55,7 @@ const polygon = (raw: unknown): Ring[] | null => {
     return rings.every((r): r is Ring => r !== null) ? rings : null;
 };
 
-/**
- * The land's shape as the land service stores it: a GeoJSON Polygon or
- * MultiPolygon (shape_coordinates_json), as an object or as JSON text. A
- * Feature is accepted for its geometry. Anything else is unreadable.
- */
+/** Parse GeoJSON Polygon/MultiPolygon (or Feature) for the parcel map. */
 export function parseParcel(value: unknown): Parcel | null | 'unreadable' {
     if (value === null || value === undefined || value === '') return null;
     let data: any = value;
@@ -89,17 +85,7 @@ const bounds = (parcel: Parcel) => {
     return { west: Math.min(...lons), east: Math.max(...lons), south: Math.min(...lats), north: Math.max(...lats) };
 };
 
-/**
- * The parcel shape NRLAIS returned for a land (oan-land-api-integration). In
- * the Lands table it reads "Polygon" (or "Multipolygon, 2 parts") with a button
- * that opens the parcel drawn on OpenStreetMap. No area is shown: the land's
- * official size is its own column (land_size, unit). Read-only: the land
- * service writes the shape.
- *
- * Section metadata (a table column, site-configuration/64_parcel_shape_widget.sql):
- *   widget: "parent-lookup", widget-variant: "oan-parcel-shape" (register.ts says why)
- *   widget-data-format: {tileUrl, attribution} (optional)
- */
+/** Read-only parcel shape cell: summary label plus OSM map dialog. */
 export function ParcelShapeWidget({ config, value }: Props) {
     const { t } = useWidgetContext();
     const [open, setOpen] = useState(false);

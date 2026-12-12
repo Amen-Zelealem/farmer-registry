@@ -85,7 +85,7 @@ class G2PRegisterDomainServiceHousehold(G2PRegisterDomainService):
 
     async def _validate_members_against_size(self, record: dict) -> None:
         """Re-saving the household section after members were entered must not
-        leave size_of_group out of step with the members table. A brand-new
+        leave size_of_group below the number of members recorded. A brand-new
         household has no internal_record_id and no members yet, so this only
         bites on edits; the members section enforces the same rule from its side
         (see G2PRegisterDomainServiceHouseholdMember)."""
@@ -105,10 +105,10 @@ class G2PRegisterDomainServiceHousehold(G2PRegisterDomainService):
                     G2PIntakeFormHouseholdMember.link_internal_record_id == str(household_id)
                 )
             )
-        if member_count and member_count != size_of_group:
+        if member_count and member_count > size_of_group:
             validation_error(
                 f"size_of_group is {size_of_group} but {member_count} household member(s) "
-                "are recorded; update the members or the size so they match"
+                "are recorded; there must not be more members than the size of the group"
             )
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:

@@ -17,7 +17,7 @@
 -- be answered No. An unanswered question stays empty.
 
 -- Documents: six categories, each with the kind of document and up to
--- `slots` files. Only the identity document is required.
+-- `slots` files. All are optional.
 --
 -- The staff UI saves each file under its file widget's label, and on reload
 -- puts a document back at documents.<label>, one file per label. So a category
@@ -34,7 +34,7 @@
 -- every other dropdown: nothing is listed in the registry.
 WITH doc_categories (category, col, ord, type_field, required, attribute_id) AS (
   VALUES
-  ('identity_document', 1, 1, 'identity_document_type', true, 'IDENTITY_DOCUMENT_TYPE'),
+  ('identity_document', 1, 1, 'identity_document_type', false, 'IDENTITY_DOCUMENT_TYPE'),
   ('bank_document', 1, 2, 'bank_document_type', false, 'BANK_DOCUMENT_TYPE'),
   ('land_document', 2, 1, 'land_document_type', false, 'LAND_DOCUMENT_TYPE'),
   ('representative_document', 2, 2, 'representative_document_type', false, 'REPRESENTATIVE_DOCUMENT_TYPE'),
@@ -175,8 +175,9 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
   ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 5, '{"widget-id": "marital_status"}'),
   ('farmer_personal_details', 'farmer_farmer_personal_identification_section_01', 4, 6, '{"widget-id": "education_level"}'),
   -- Identity, in the order it is filled in: whether the farmer has a national
-  -- ID, then (when yes) the Fayda ID, typed by staff (FIN, 12 digits, or FAN,
-  -- 16 digits), then the Fayda registration ID; the other systems' IDs in the
+  -- ID, then (when yes) the Fayda ID, typed by staff: the FAN, 16 digits (a
+  -- FIN, 12 digits, is the farmer's fin, set by the migration and the
+  -- channels and not shown on any screen), then the Fayda registration ID; the other systems' IDs in the
   -- next column. Approval is the control: a typed ID with the uploaded ID
   -- document is accepted; verification (18_identity_verification.sql, on the
   -- farmer's record) is evidence, and a verified ID is locked afterwards.
@@ -199,9 +200,9 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      '{"widget": "oan-fayda-id", "widget-id": "foundational_id", "widget-type": "input", "widget-label": "fayda_fin",
       "widget-readonly": false, "widget-required": false,
       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.foundational_id",
-     "widget-data-placeholder": "12 or 16 digits",
+     "widget-data-placeholder": "16 digits",
      "widget-data-helptext": "fayda_id_help",
-     "widget-data-validation": {"pattern": "^([0-9]{12}|[0-9]{16})$", "patternMessage": "fayda_fin_format"},
+     "widget-data-validation": {"pattern": "^[0-9]{16}$", "patternMessage": "fayda_fin_format"},
      "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_national_id", "operator": "equals", "value": true}}, {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_national_id", "operator": "equals", "value": true}}, {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_authentication_status", "operator": "equals", "value": "SUCCESS"}}]}}'),
   ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 1, 4,
    '{"widget": "text", "widget-id": "rid", "widget-type": "input", "widget-label": "fayda_rid",
@@ -219,6 +220,12 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      "widget-readonly": true, "widget-required": false,
      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.pula_id", "widget-data-validation": {"maxLength": 64},
      "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.pula_id", "operator": "notEmpty"}}]}}'),
+  -- The PSUT identifier from Gen 1: free text, optional and editable. The
+  -- farmer's Legacy ID is in the data migration section (15_sections.sql).
+  ('farmer_identity', 'farmer_farmer_personal_identification_section_01', 2, 3,
+   '{"widget": "text", "widget-id": "psut", "widget-type": "input", "widget-label": "psut",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut", "widget-data-validation": {"maxLength": 100}}'),
 
   -- Socio-economic and health: disability, income, then farming.
   ('farmer_socio_economic_health', 'farmer_farmer_socio_economic_and_health_section_04', 1, 1,
@@ -262,22 +269,20 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
        {"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_farmer", "value": true, "operator": "equals"}}]}}'),
 
   -- Membership: one column per kind of membership, and the cluster's focal
-  -- commodity for cluster members.
-  ('farmer_membership', 'farmer_membership_membership_details_01', 1, 1, '{"widget-id": "is_primary_cooperative_member"}'),
+  -- commodity for cluster members. Every field is optional.
+  ('farmer_membership', 'farmer_membership_membership_details_01', 1, 1, '{"widget-id": "is_primary_cooperative_member", "widget-required": false}'),
   ('farmer_membership', 'farmer_membership_membership_details_01', 1, 2,
-   -- Required only when the member answer is yes (the name is hidden otherwise).
+   -- Shown only when the member answer is yes.
    '{"widget-id": "primary_cooperative_name", "widget-required": false,
      "widget-data-options": {"actions": [
-       {"action": "show", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.is_primary_cooperative_member", "value": true, "operator": "equals"}},
-       {"action": "require", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.is_primary_cooperative_member", "value": true, "operator": "equals"}}]}}'),
-  ('farmer_membership', 'farmer_membership_membership_details_01', 2, 1, '{"widget-id": "is_cooperative_union_member"}'),
+       {"action": "show", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.is_primary_cooperative_member", "value": true, "operator": "equals"}}]}}'),
+  ('farmer_membership', 'farmer_membership_membership_details_01', 2, 1, '{"widget-id": "is_cooperative_union_member", "widget-required": false}'),
   ('farmer_membership', 'farmer_membership_membership_details_01', 2, 2,
-   -- Required only when the member answer is yes (the name is hidden otherwise).
+   -- Shown only when the member answer is yes.
    '{"widget-id": "cooperative_union_name", "widget-required": false,
      "widget-data-options": {"actions": [
-       {"action": "show", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.is_cooperative_union_member", "value": true, "operator": "equals"}},
-       {"action": "require", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.is_cooperative_union_member", "value": true, "operator": "equals"}}]}}'),
-  ('farmer_membership', 'farmer_membership_membership_details_01', 3, 1, '{"widget-id": "is_farmer_cluster_member"}'),
+       {"action": "show", "condition": {"field": "495f251c-83a5-4025-a307-1925712c9d0b.is_cooperative_union_member", "value": true, "operator": "equals"}}]}}'),
+  ('farmer_membership', 'farmer_membership_membership_details_01', 3, 1, '{"widget-id": "is_farmer_cluster_member", "widget-required": false}'),
   ('farmer_membership', 'farmer_membership_membership_details_01', 3, 2, '{"widget-id": "farmer_cluster_role", "widget-readonly": false}'),
   ('farmer_membership', 'farmer_membership_membership_details_01', 3, 3,
    '{"widget": "select", "widget-id": "primary_commodity", "widget-type": "input", "widget-label": "primary_commodity",
@@ -318,6 +323,12 @@ form_layout (section_id, upstream_section_id, col, ord, w) AS (
      "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.mother_included",
      "widget-data-format": {"layout": "horizontal"},
      "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}}'),
+  -- The identifier the household had in an earlier system, entered by staff or
+  -- carried over by a migration. Optional and editable.
+  ('household_information', 'household_household_household_information_section_01', 3, 5,
+   '{"widget": "text", "widget-id": "legacy_id", "widget-type": "input", "widget-label": "legacy_id",
+     "widget-readonly": false, "widget-required": false,
+     "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.legacy_id", "widget-data-validation": {"maxLength": 64}}'),
 
   -- Location: the map across the first two columns, the location and the
   -- address in the third. The map pins where the farmer lives: OpenStreetMap

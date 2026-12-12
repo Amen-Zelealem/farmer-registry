@@ -10,6 +10,7 @@ import { GeoPointWidget } from './GeoPointWidget';
 import { LocalNameWidget } from './LocalNameWidget';
 import { PARCEL_SHAPE_VARIANT, ParcelShapeWidget } from './ParcelShapeWidget';
 import { installCalendarPopupPlacement } from './calendarPopup';
+import { installPanelSpacing } from './panelSpacing';
 import { recordWidgetConfigs } from '../intake/widgetConfigs';
 
 // The farmer photo is a "header-section" widget in the section metadata, so the
@@ -53,13 +54,7 @@ widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as 
 widgetRegistry.register({ widget: 'oan-enumerator-position', component: EnumeratorPositionWidget as never });
 widgetRegistry.register({ widget: 'oan-local-name', component: LocalNameWidget as never });
 
-// The NRLAIS parcel shape (GeoJSON) as a summary and a map; read-only. Upstream's
-// table prints a cell it is not editing with toString(), whatever its widget, so
-// an object shows "[object Object]"; only select, date and parent-lookup cells
-// are drawn through a widget when viewed (TableWidget getDisplayValue). The shape
-// column is therefore a parent-lookup with this variant, so the same widget draws
-// it when viewed and when edited (site-configuration/64_parcel_shape_widget.sql). Every other
-// parent-lookup is upstream's widget, unchanged.
+// Parcel shape column: parent-lookup variant so GeoJSON renders in view and edit.
 function ParentLookupOrVariant(props: Props) {
     if (props.config['widget-variant'] === PARCEL_SHAPE_VARIANT) {
         return createElement(ParcelShapeWidget, props as never);
@@ -78,6 +73,9 @@ widgetRegistry.register({ widget: FAYDA_ID_WIDGET, component: FaydaIdWidget });
 // The Ethiopian-calendar date popup is lifted out of clipping ancestors
 // (G2R-642); one fix covers every date entry that renders it.
 installCalendarPopupPlacement();
+
+// Space between the tables stacked in one section (panelSpacing.ts).
+installPanelSpacing();
 
 // Record every registered widget's config while it is on screen, for the
 // intake Next guard (src/oan/intake/). Last, so it wraps OAN's widgets too.

@@ -1,0 +1,109 @@
+{#- The notice Crop receives when a farmer change is approved, with the farmer's profile
+    (WebSub topic farmer-registry.farmer-profile.v1). The profile is the same
+    farmer_reference block the DCI search answer carries (farmer_dci_search_response.j2),
+    without the photo bytes and the land list, which a notice would make too large.
+    The notice that names the farmer only (farmer_registry_farmer_profile_changed_v1.j2,
+    topic farmer-registry.farmer-profile.changed.v1) is unchanged for Livestock.
+    The event id is built the same way: it changes with the latest approval of the
+    farmer or one of its phone numbers, and carries the functional id so the
+    re-publish with the FR- id is a new event. -#}
+{%- set farmer = expanded -%}
+{%- macro measurement_json(value) -%}
+{%- if value is number and value is not boolean -%}
+{%- set literal = value | string | lower -%}
+{{- literal if "nan" not in literal and "inf" not in literal else "null" -}}
+{%- else -%}
+{{- value | tojson -}}
+{%- endif -%}
+{%- endmacro -%}
+{%- set source = farmer -%}
+{%- set hierarchy = (source.get('geo_code_hierarchy_json') or {}).get('hierarchy') or [] -%}
+{%- set geo = namespace(region_id=none, zone_id=none, woreda_id=none, kebele_id=none,
+                        region_name=none, zone_name=none, woreda_name=none, kebele_name=none) -%}
+{%- for item in hierarchy -%}
+{%- if item.get('level_mnemonic') == 'region' -%}{%- set geo.region_id = item.get('level_value_id') -%}{%- set geo.region_name = item.get('level_value_mnemonic') -%}
+{%- elif item.get('level_mnemonic') == 'zone' -%}{%- set geo.zone_id = item.get('level_value_id') -%}{%- set geo.zone_name = item.get('level_value_mnemonic') -%}
+{%- elif item.get('level_mnemonic') == 'woreda' -%}{%- set geo.woreda_id = item.get('level_value_id') -%}{%- set geo.woreda_name = item.get('level_value_mnemonic') -%}
+{%- elif item.get('level_mnemonic') == 'kebele' -%}{%- set geo.kebele_id = item.get('level_value_id') -%}{%- set geo.kebele_name = item.get('level_value_mnemonic') -%}
+{%- endif -%}
+{%- endfor -%}
+{%- set identifier = (source.get('foundational_id') or '') | string | replace(' ', '') -%}
+{%- set phones = source.get('farmer_phone') or [] -%}
+{%- set latest = namespace(approved=(source.get('last_approved_at') or '') | string) -%}
+{%- for item in phones -%}
+{%- if (item.get('last_approved_at') or '') | string > latest.approved -%}{%- set latest.approved = item.get('last_approved_at') | string -%}{%- endif -%}
+{%- endfor -%}
+{%- set approved = latest.approved -%}
+{%- set primary = namespace(number=none) -%}
+{%- for item in phones -%}
+{%- if primary.number is none and item.get('is_primary') -%}{%- set primary.number = item.get('phone_number') -%}{%- endif -%}
+{%- endfor -%}
+{%- set phone = primary.number if primary.number is not none else (phones[0].get('phone_number') if phones else none) -%}
+{%- set amharic = (source.get('language_spoken') or '') | string | upper == 'AMHARIC' -%}
+{%- set has_local = source.get('first_name_local') or source.get('middle_name_local') or source.get('last_name_local') -%}
+{%- set other = has_local and not amharic -%}
+{
+  "event_id": {{ ((source.get('internal_record_id') | string) ~ ':' ~ approved ~ ':' ~ (source.get('functional_record_id') or '') | string) | tojson }},
+  "event_type": "farmer-registry.farmer-profile.v1",
+  "farmer_id": {{ source.get('functional_record_id') | tojson }},
+  "farmer_reference": {
+  "source_record_id": {{ source.get('internal_record_id') | tojson }},
+  "farmer_id": {{ source.get('functional_record_id') | tojson }},
+  "fin": {{ (identifier if identifier | length == 12 else none) | tojson }},
+  "fan": {{ (identifier if identifier | length == 16 else none) | tojson }},
+  "approved_at": {{ ((approved if approved.endswith('Z') or '+' in approved else approved ~ 'Z') if approved else none) | tojson }},
+  "record_status": {{ source.get('record_status') | tojson }},
+  "has_national_id": {{ source.get('has_national_id') | tojson }},
+  "rid": {{ source.get('rid') | tojson }},
+  "odk_farmer_id": {{ source.get('odk_farmer_id') | tojson }},
+  "pula_id": {{ source.get('pula_id') | tojson }},
+  "first_name": {{ source.get('first_name') | tojson }},
+  "middle_name": {{ source.get('middle_name') | tojson }},
+  "last_name": {{ source.get('last_name') | tojson }},
+  "language_spoken": {{ source.get('language_spoken') | tojson }},
+  "first_name_amh": {{ (source.get('first_name_local') if amharic else none) | tojson }},
+  "middle_name_amh": {{ (source.get('middle_name_local') if amharic else none) | tojson }},
+  "last_name_amh": {{ (source.get('last_name_local') if amharic else none) | tojson }},
+  "first_name_other": {{ (source.get('first_name_local') if other else none) | tojson }},
+  "middle_name_other": {{ (source.get('middle_name_local') if other else none) | tojson }},
+  "last_name_other": {{ (source.get('last_name_local') if other else none) | tojson }},
+  "gender": {{ source.get('gender') | tojson }},
+  "birth_date": {{ source.get('birth_date') | tojson }},
+  "birth_date_ec": {{ source.get('birth_date_ec') | tojson }},
+  "estimated_age": {{ source.get('estimated_age') | tojson }},
+  "marital_status": {{ source.get('marital_status') | tojson }},
+  "education_level": {{ source.get('education_level') | tojson }},
+  "disabled": {{ source.get('disabled') | tojson }},
+  "disability_type": {{ source.get('disability_type') | tojson }},
+  "disability_severity": {{ source.get('disability_severity') | tojson }},
+  "source_of_income": {{ source.get('source_of_income') | tojson }},
+  "income_sources": {{ source.get('income_sources') | tojson }},
+  "source_of_income_other": {{ source.get('source_of_income_other') | tojson }},
+  "is_psnp_user": {{ source.get('is_psnp_user') | tojson }},
+  "is_farmer": {{ source.get('is_farmer') | tojson }},
+  "farming_type": {{ source.get('farming_type') | tojson }},
+  "mobile_number": {{ phone | tojson }},
+  "phones": [
+    {%- for item in phones %}
+    {"phone_type": {{ item.get('phone_type') | tojson }}, "phone_number": {{ item.get('phone_number') | tojson }},
+     "country_code": {{ item.get('country_code') | tojson }}, "is_primary": {{ item.get('is_primary') | tojson }},
+     "phone_e164": {{ item.get('phone_e164') | tojson }}}{% if not loop.last %},{% endif %}
+    {%- endfor %}
+  ],
+  "email": {{ source.get('email') | tojson }},
+  "address_line_1": {{ source.get('address_line_1') | tojson }},
+  "address_line_2": {{ source.get('address_line_2') | tojson }},
+  "postal_code": {{ source.get('postal_code') | tojson }},
+  "country_code": {{ source.get('country_code') | tojson }},
+  "plus_code": {{ source.get('plus_code') | tojson }},
+  "latitude": {{ measurement_json(source.get('latitude')) }},
+  "longitude": {{ measurement_json(source.get('longitude')) }},
+  "altitude": {{ measurement_json(source.get('altitude')) }},
+  "geo_lowest_level_value_id": {{ source.get('geo_lowest_level_value_id') | tojson }},
+  "geo_code_hierarchy_json": {{ source.get('geo_code_hierarchy_json') | tojson }},
+  "region_id": {{ geo.region_id | tojson }}, "region_name": {{ geo.region_name | tojson }},
+  "zone_id": {{ geo.zone_id | tojson }}, "zone_name": {{ geo.zone_name | tojson }},
+  "woreda_id": {{ geo.woreda_id | tojson }}, "woreda_name": {{ geo.woreda_name | tojson }},
+  "kebele_id": {{ geo.kebele_id | tojson }}, "kebele_name": {{ geo.kebele_name | tojson }}
+}
+}

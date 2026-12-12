@@ -1,12 +1,4 @@
--- What oan-land-api-integration reads from the register (plan R3): active lands
--- with a land_id, their current NRLAIS fields, and the farmer's location. The
--- service's sweep and tracker read this view and nothing else, through a
--- read-only login (oan_land_reader) that ops create with its secret; this file
--- only grants to it when it exists, so the registry's own user needs no
--- CREATEROLE. Run at migration, after OAN's columns are added (app.py).
---
--- Kept identical to oan-land-api-integration deploy/sql/oan_land_enrichment_candidates.sql,
--- whose tests apply it to a registry double. Change both together.
+-- Read-only view of active lands for oan-land-api-integration sweeps.
 CREATE OR REPLACE VIEW oan_land_enrichment_candidates AS
 SELECT l.internal_record_id            AS land_internal_record_id,
        l.link_internal_record_id       AS farmer_internal_record_id,
@@ -30,9 +22,7 @@ SELECT l.internal_record_id            AS land_internal_record_id,
    AND l.land_id IS NOT NULL
    AND btrim(l.land_id) <> '';
 
--- The service looks rows up by land_id; without this every lookup scans the land table.
 CREATE INDEX IF NOT EXISTS ix_g2p_register_lands_btrim_land_id
     ON g2p_register_lands (btrim(land_id)) WHERE record_status = 'ACTIVE';
 
--- One line: the registry runs this file statement by statement, split at ";" + newline.
 DO $grant$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'oan_land_reader') THEN GRANT SELECT ON oan_land_enrichment_candidates TO oan_land_reader; END IF; END $grant$;

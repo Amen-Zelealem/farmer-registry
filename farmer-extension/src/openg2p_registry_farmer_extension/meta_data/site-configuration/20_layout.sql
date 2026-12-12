@@ -107,7 +107,9 @@ FROM (VALUES
   ('farmer_farmer_tab__farmer_phones', 'farmer_farmer_tab', 'farmer_phones', 14),
   ('farmer_farmer_tab__farmer_email', 'farmer_farmer_tab', 'farmer_email', 15),
   ('farmer_land_tab__farmer_land_summary', 'farmer_land_tab', 'farmer_land_summary', 5),
-  ('farmer_tab_enumerator__farmer_enumerator', 'farmer_tab_enumerator', 'farmer_enumerator', 10)
+  ('farmer_tab_enumerator__farmer_enumerator', 'farmer_tab_enumerator', 'farmer_enumerator', 10),
+  -- The data migration related fields, below the documents (35).
+  ('farmer_farmer_tab__farmer_data_migration', 'farmer_farmer_tab', 'farmer_data_migration', 40)
 ) v(tab_section_id, tab_id, section_id, section_order)
 JOIN "public"."g2p_register_sections" s ON s.section_id = v.section_id
 JOIN "public"."g2p_register_ui_tabs" t ON t.tab_id = v.tab_id
@@ -122,7 +124,9 @@ ON CONFLICT ("tab_section_id") DO UPDATE SET
 INSERT INTO "public"."g2p_intake_form_ui_tab_sections" ("tab_section_id", "tab_id", "section_id", "section_order")
 SELECT v.tab_section_id, 'a1a4d25a-1cd4-4356-abac-72482721', v.section_id, v.section_order
 FROM (VALUES ('farmer_intake__farmer_phones', 'farmer_phones', 27),
-             ('farmer_intake__farmer_email', 'farmer_email', 28)) v(tab_section_id, section_id, section_order)
+             ('farmer_intake__farmer_email', 'farmer_email', 28),
+             -- the data migration related fields, below the documents (100)
+             ('farmer_intake__farmer_data_migration', 'farmer_data_migration', 110)) v(tab_section_id, section_id, section_order)
 JOIN "public"."g2p_register_sections" s ON s.section_id = v.section_id
 ON CONFLICT ("tab_section_id") DO UPDATE SET
   "tab_id" = EXCLUDED."tab_id", "section_id" = EXCLUDED."section_id", "section_order" = EXCLUDED."section_order";

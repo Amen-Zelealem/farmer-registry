@@ -1,19 +1,24 @@
-{#- The Fayda ID among a person's DCI identifiers (one object or a list): a UIN, FAN or FIN entry,
-    else, for senders that do not type it, the first entry that is not one of this registry's own
-    IDs (FARMER_ID / FID, RID). Spaces are taken out, as the form and the other channels store it.
-    A Farmer ID is never taken for the Fayda ID. -#}
-{%- macro fayda_of(raw) -%}
+{#- The Fayda IDs among a person's DCI identifiers (one object or a list). The Fayda ID takes the FAN
+    (16 digits): a UIN or FAN entry, else, for senders that do not type it, the first entry that is not
+    one of this registry's own IDs (FARMER_ID / FID, RID). A FIN entry, or any of those of 12 digits,
+    is the person's fin. Spaces are taken out, as the form and the other channels store them. A Farmer
+    ID is never taken for either. -#}
+{%- macro fayda_ids(raw) -%}
 {%- set entries = raw if (raw is sequence and raw is not string and raw is not mapping) else ([raw] if raw is mapping else []) -%}
-{%- set found = namespace(typed='', untyped='') -%}
+{%- set found = namespace(typed='', untyped='', fin='') -%}
 {%- for entry in entries if entry is mapping -%}
 {%- set kind = (entry.get('identifier_type') or '') | string | upper -%}
 {%- set value = (entry.get('identifier_value') or '') | string | replace(' ', '') -%}
-{%- if value and kind in ['UIN', 'FAN', 'FIN'] and not found.typed -%}{%- set found.typed = value -%}
+{%- if value and (kind == 'FIN' or (value | length == 12 and kind not in ['FARMER_ID', 'FID', 'RID'])) -%}
+{%- if not found.fin -%}{%- set found.fin = value -%}{%- endif -%}
+{%- elif value and kind in ['UIN', 'FAN'] and not found.typed -%}{%- set found.typed = value -%}
 {%- elif value and kind not in ['UIN', 'FAN', 'FIN', 'FARMER_ID', 'FID', 'RID'] and not found.untyped -%}{%- set found.untyped = value -%}
 {%- endif -%}
 {%- endfor -%}
-{{- found.typed or found.untyped -}}
+{{- (found.typed or found.untyped) ~ '|' ~ found.fin -}}
 {%- endmacro -%}
+{%- macro fayda_of(raw) -%}{{ fayda_ids(raw).split('|')[0] }}{%- endmacro -%}
+{%- macro fin_of(raw) -%}{{ fayda_ids(raw).split('|')[1] }}{%- endmacro -%}
 {% set d = expanded if expanded is defined else {} %}
 {% set farmer = d.get("famer_personal_details", {}) %}
 {% set farmer_demo = farmer.get("demographic_info", {}) %}
@@ -63,6 +68,7 @@
     {
       "record_name": "{{ ([farmer_name.get('first_name', ''), farmer_name.get('middle_name', ''), farmer_name.get('last_name', '')] | select | join(' ')) }}",
       "foundational_id": "{{ fayda_of(farmer_identifier) }}",
+      "fin": "{{ fin_of(farmer_identifier) }}",
       "first_name": "{{ farmer_name.get('first_name', '') }}",
       "middle_name": "{{ farmer_name.get('middle_name', '') }}",
       "last_name": "{{ farmer_name.get('last_name', '') }}",
@@ -113,6 +119,7 @@
     {
       "record_name": "{{ ((member_name.get('first_name', member_name.get('given_name', ''))) ~ ' ' ~ (member_name.get('last_name', member_name.get('surname', '')))).strip() }}",
       "foundational_id": "{{ fayda_of(member_identifier) }}",
+      "fin": "{{ fin_of(member_identifier) }}",
       "prefix": "{{ member_name.get('prefix', '') }}",
       "first_name": "{{ member_name.get('first_name', member_name.get('given_name', '')) }}",
       "middle_name": "{{ member_name.get('middle_name', '') }}",

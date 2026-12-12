@@ -34,7 +34,7 @@ def test_prepared_sections_render_as_native_json_with_mds_codes_and_exact_roster
     template = Environment(undefined=StrictUndefined).from_string((ROOT/"src/openg2p_registry_farmer_extension/templates/odk_to_farmer_intake.j2").read_text())
     assert json.loads(template.render(expanded={"oan_intake_sections":sections})) == sections
     assert set(sections) == set(SECTIONS) and len(SECTIONS) == 15
-    assert sections['farmer_identity'][0]['foundational_id'] == '001234567890'
+    assert sections['farmer_identity'][0]['fin'] == '001234567890'  # a FIN: the Fayda ID takes the FAN only
     assert sections['farmer_phones'][0]['country_code'] == 'ET'
     assert sections['farmer_phones'][0]['phone_number'] == '911000001'
     assert sections['farmer_personal_details'][0]['language_spoken'] == 'Afaan Oromoo'
@@ -61,7 +61,7 @@ def test_the_fayda_id_and_the_rid_are_stored_without_spaces():
     data = example()
     data["national_id_section"].update({"national_fin": " 0012 3456 7890 ", "national_rid": "1234 5678 9012 3456 7890 1234 56789"})
     identity = intake_sections(data)["farmer_identity"][0]
-    assert identity["foundational_id"] == "001234567890"
+    assert identity["fin"] == "001234567890" and "foundational_id" not in identity
     assert identity["rid"] == "12345678901234567890123456789"
     data["national_id_section"]["national_rid"] = "   "
     assert "rid" not in intake_sections(data)["farmer_identity"][0]
@@ -231,3 +231,17 @@ def test_a_submission_without_an_instance_id_is_not_looked_up():
     assert enricher.instance_id({}) is None
     assert enricher.instance_id({'meta': {'instanceID': ' uuid:1 '}}) == 'uuid:1'
     assert enricher.already_received(MagicMock(), None) is None
+
+
+def test_the_fayda_id_takes_the_fan_and_a_fin_goes_to_fin():
+    """The Fayda ID takes the 16-digit FAN; a 12-digit FIN is the farmer's fin."""
+    data = example()
+    data["national_id_section"] = {"national_fan": "1234 5678 9012 3456", "national_fin": "001234567890"}
+    identity = intake_sections(data)["farmer_identity"][0]
+    assert identity["foundational_id"] == "1234567890123456" and identity["fin"] == "001234567890"
+    data["national_id_section"] = {"national_uid": "1234567890123456"}
+    identity = intake_sections(data)["farmer_identity"][0]
+    assert identity["foundational_id"] == "1234567890123456" and "fin" not in identity
+    # A wrong length stays the Fayda ID, so the form's rule reports it.
+    data["national_id_section"] = {"national_uid": "12345"}
+    assert intake_sections(data)["farmer_identity"][0]["foundational_id"] == "12345"

@@ -116,10 +116,11 @@ class G2PRegisterDomainServiceHouseholdMember(G2PRegisterDomainService):
 
     def _validate_members_against_household(self, members: list[dict], household) -> None:
         size_of_group = as_int(getattr(household, "size_of_group", None))
-        if size_of_group is not None and len(members) != size_of_group:
+        # Not every member has to be registered (household_submission_validation).
+        if size_of_group is not None and len(members) > size_of_group:
             validation_error(
                 f"Household size_of_group is {size_of_group} but {len(members)} member(s) "
-                "were entered; the members must match the size of the group"
+                "were entered; there must not be more members than the size of the group"
             )
 
         expected_male = as_int(getattr(household, "number_of_male_members", None))
@@ -128,7 +129,7 @@ class G2PRegisterDomainServiceHouseholdMember(G2PRegisterDomainService):
             return
         male = sum(1 for member in members if str(member.get("gender") or "").upper() == "MALE")
         female = sum(1 for member in members if str(member.get("gender") or "").upper() == "FEMALE")
-        if male != expected_male or female != expected_female:
+        if male > expected_male or female > expected_female:
             validation_error(
                 f"Members entered: {male} male / {female} female, but the household says "
                 f"{expected_male} male / {expected_female} female"

@@ -1,18 +1,4 @@
--- NRLAIS land fields on the Lands table (oan-land-api-integration, plan L6.w).
---
--- Read-only columns at the end of the table: the NRLAIS status and when it was
--- checked, and the parcel shape NRLAIS returned. Staff see them; nobody types
--- them. They also make the fields part of the section, which is what lets a
--- change request carry them: core accepts only fields the section's form shows
--- (G2PChangeRequestSectionPayloadService.resolve_allowed_fields). The
--- oan-land-api-integration service writes them through such change requests,
--- approved by nrlais-approver (awe_meta_data/61_nrlais_approver.sql).
---
--- The shape is GeoJSON, so it uses OAN's oan-parcel-shape widget (ui/staff-ui/overrides):
--- "Polygon" (or "Multipolygon, 2 parts") in the cell and the parcel on a map; a text widget shows [object Object].
--- Idempotent: a column already present is left alone. 17_multi_choice.sql and
--- 91_table_format_checks.sql list these four last in the column order.
-
+-- Read-only NRLAIS columns on the Lands table (status, checked-at, parcel shape).
 UPDATE "public"."g2p_register_sections" s
 SET "section_ui_schema" = jsonb_set(s."section_ui_schema"::jsonb, '{panels,0,panels,0,widgets,0,widget-data-columns}',
   (s."section_ui_schema"::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}') || COALESCE((
@@ -33,7 +19,6 @@ SET "section_ui_schema" = jsonb_set(s."section_ui_schema"::jsonb, '{panels,0,pan
 WHERE s."section_id" = 'farmer_lands'
   AND jsonb_typeof(s."section_ui_schema"::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}') = 'array';
 
--- Databases seeded while the shape column was a text widget: switch that one column.
 UPDATE "public"."g2p_register_sections" s
 SET "section_ui_schema" = jsonb_set(s."section_ui_schema"::jsonb, '{panels,0,panels,0,widgets,0,widget-data-columns}',
   (SELECT jsonb_agg(CASE WHEN e.col ->> 'column-key' = 'shape_coordinates_json' AND e.col ->> 'widget' = 'text'

@@ -28,8 +28,6 @@ class G2PFarmerIntakeFormDataService(G2PIntakeFormDataService):
             await validate_household_submission(submission.submission_id, session)
         return await super().finalize_submission_with_session(submission_id, session, *args, **kwargs)
 
-    # Core parses text for Date columns only; also parse ISO text for DateTime columns
-    # (intake_datetimes.py), e.g. the land's nrlais_checked_at.
     def _convert_date_strings_to_objects(self, data_dict: dict, model_class) -> dict:
         converted = super()._convert_date_strings_to_objects(data_dict, model_class)
         return parse_datetime_strings(converted, inspect(model_class).columns)

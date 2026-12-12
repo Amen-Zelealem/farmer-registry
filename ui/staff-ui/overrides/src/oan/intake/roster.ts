@@ -5,8 +5,9 @@ import { widgetConfig } from './widgetConfigs';
 //
 // The server checks the roster when the submission is finalized
 // (household_submission_validation.validate_household_roster): members entered,
-// as many as the household size, exactly one head, a relationship for every
-// other member, and the male/female counts. Those rules span two sections
+// no more than the household size, exactly one head, a relationship for every
+// other member, and no more than the male/female counts (not every member has to
+// be entered). Those rules span two sections
 // (Household information and Household members), so no field rule catches them
 // and the officer used to learn of them only on Submit. The same rules run here,
 // in the same order, with the same words the officer sees from the server
@@ -125,9 +126,10 @@ export function rosterProblem(values: Record<string, unknown>, t: Translate): st
     const members = memberRows(values);
     const size = count(values, COUNT_FIELDS.size);
     if (members.length === 0) {
-        return fill(t('oan_roster_none'), { expected: size ? fill(t('oan_roster_expected'), { size }) : '' });
+        // `expected` stays so a translation written with it renders.
+        return fill(t('oan_roster_none'), { expected: '' });
     }
-    if (size !== null && members.length !== size) {
+    if (size !== null && members.length > size) {
         return fill(t('oan_roster_count'), { entered: members.length, size });
     }
     // Before the head count, so a member wrongly marked as the head is named.
@@ -149,7 +151,7 @@ export function rosterProblem(values: Record<string, unknown>, t: Translate): st
     const gender = (row: Row) => String(row.gender ?? '').toUpperCase();
     const male = members.filter((row) => gender(row) === 'MALE').length;
     const female = members.filter((row) => gender(row) === 'FEMALE').length;
-    if (male !== expectedMale || female !== expectedFemale) {
+    if (male > expectedMale || female > expectedFemale) {
         return fill(t('oan_roster_genders'), { male, female, expectedMale, expectedFemale });
     }
     return null;

@@ -48,7 +48,7 @@ Following OpenG2P's review of the previous registry:
 
 - Identifiers are attributes of the farmer, not a table or a section: the Fayda
   FIN is upstream's `foundational_id`, beside `rid`, `odk_farmer_id` and
-  `pula_id` in personal identification; it is typed on the intake form and
+  `pula_id` and the Gen 1 `psut` in personal identification; it is typed on the intake form and
   verified on the record with the platform's `id-authentication` widget (see
   [Fayda verification](#fayda-verification-of-the-record)). Offline ODK identity
   evidence follows the separate unverified intake approval path. A household
@@ -84,7 +84,7 @@ registry is the source (`meta_data/50_outgestion.sql`, templates in
 |---|---|
 | Lookup | the signed, consent-checked DCI search on the partner API. Its response is the farmer extension's own template plus a `farmer_reference` block: every Farmer-tab field except the Fayda verification, the documents and the staff who created or approved the record (identity and other IDs, names in English and the farmer's own language, personal, socio-economic and health details, all phone numbers, email, address, map pin and location), and the photo as its bytes with a SHA-256 (`register_domain/services/dci_photo.py`). Its approval time is the latest approval of the farmer or of one of its phone numbers. `templates/farmer_dci_search_response.j2` is upstream's template unchanged with the block as its last object; `test/unit/test_dci_search_response.py` fails when upstream's template changes until it is copied in again. A Consent Manager policy with scope `farmer_reference` releases that block only; `meta_data/data-scopes/farmer_reference.json` lists its fields |
 | Search keys | a partner (Crop, Livestock, or a system outside OpenG2P) finds a farmer by any ID it has: `FARMER_ID` or `FID` (Farmer ID, `functional_record_id`, every farmer has one), `UIN` / `FAN` / `FIN` (Fayda ID, `foundational_id`, optional) or `RID` (Fayda registration ID, `rid`, optional), as an `idtype-value` query or an `expression` (`$or` for "any of these IDs"). The types are set in the Helm values (`REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS`, `..._DCI_ALLOWED_SEARCH_FIELDS`), not left to the platform defaults. The record's `identifier` lists send each ID the person has under the same type, so a receiver can search again with any of them; the farmer's Farmer ID is sent as `FARMER_ID` (OpenG2P's G2P-5719) and a household member's own ID as `FID`; a farmer without a Fayda ID is never sent with the Farmer ID labelled `UIN` (`test/unit/test_dci_identifiers.py`) |
-| Change notice | outgestion publishes `farmer-registry.farmer-profile.changed.v1` (event id, farmer id, FIN or FAN; no personal details) to the WebSub topic of the same name (Kafka `farmer_registry_farmer_profile_changed_v1`) on every approved farmer change; receivers fetch the details through the lookup |
+| Change notice | outgestion publishes `farmer-registry.farmer-profile.changed.v1` (event id, farmer id, FAN and FIN when the farmer has them; no personal details) to the WebSub topic of the same name (Kafka `farmer_registry_farmer_profile_changed_v1`) on every approved farmer change; receivers fetch the details through the lookup |
 | Seed | `LOAD_TEMPLATES=true` uploads both templates (`farmer_dci_search_response.j2`, `farmer_registry_farmer_profile_changed_v1.j2`); the Farmer register's `outgest_applicable` is on |
 
 Per deployment, outside this repository:
@@ -129,8 +129,8 @@ still saves its coordinates, and the location is chosen from the lists.
 
 ### Documents
 
-Six categories, each with the kind of document and up to five files; only the
-identity document is required (`12_form_sections.sql`). The staff UI stores one
+Six categories, each with the kind of document and up to five files; all are
+optional (`12_form_sections.sql`). The staff UI stores one
 file per file widget label, so a category is five upstream file widgets
 (`<category>_1` .. `_5`) shown as one list. A new file goes to the first free
 slot; a saved document keeps its slot, since it is stored under that label.

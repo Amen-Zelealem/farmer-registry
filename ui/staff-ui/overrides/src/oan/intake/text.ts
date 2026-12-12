@@ -9,10 +9,9 @@ const ENGLISH: Record<string, string> = {
     oan_intake_one_field: '1 field needs attention',
     oan_intake_fields: 'fields need attention',
     // The household roster (roster.ts), in the server's words (upstream_messages.py).
-    oan_roster_none: 'Household members: none are entered{expected}. Add every member, including the head, before submitting.',
-    oan_roster_expected: ' ({size} expected)',
+    oan_roster_none: 'Household members: none are entered. Add at least the head before submitting.',
     oan_roster_count:
-        'Household members: {entered} entered, but the household size is {size}. Add or remove members, or correct the household size, so they match.',
+        'Household members: {entered} entered, but the household size is {size}. Remove members, or correct the household size.',
     oan_roster_no_head: 'Household members: no member is marked as the head. Tick Head of household for the head.',
     oan_roster_two_heads:
         'Household members: more than one member is marked as the head. Tick Head of household for one member only.',
@@ -26,7 +25,7 @@ const ENGLISH: Record<string, string> = {
     oan_roster_relationship_self:
         'Relationship to the head: Self is only for the head. Tick Head of household for that member, or pick their relationship.',
     oan_roster_genders:
-        "Household members: {male} male and {female} female are entered, but the household says {expectedMale} male and {expectedFemale} female. Correct the members' gender or the household's counts so they match.",
+        "Household members: {male} male and {female} female are entered, more than the {expectedMale} male and {expectedFemale} female the household says. Correct the members' gender or the household's counts.",
 };
 
 type Translations = ((key: string) => string) & { has?: (key: string) => boolean };

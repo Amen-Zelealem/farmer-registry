@@ -17,7 +17,7 @@ def install():
         install_record_image_url_resolution,
     )
     from .odk import install as install_odk
-    from .nrlais import install as install_nrlais
+    from .ingestion_pipeline.nrlais_ingest import install as install_nrlais
     from .household_roster_head import install as install_household_roster_head
 
     install_registrant_auth_compat()
@@ -25,10 +25,7 @@ def install():
     install_attribute_messages()
     install_outgest_json()
     install_odk()
-    # After ODK's: NRLAIS's ingest wraps it (nrlais/ingest.py).
     install_nrlais()
     install_dci_photo()
-    # The worker builds and recounts households from the ingestion pipeline (ODK, Pula);
-    # without this the head is counted twice there, as app.py already prevents in the API.
     install_household_roster_head()
     install_record_image_url_resolution()

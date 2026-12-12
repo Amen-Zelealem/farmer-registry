@@ -46,16 +46,17 @@ def validate_household_roster(household, members: list) -> None:
     members = list(members or [])
 
     if not members:
-        expected = f" ({size_of_group} expected)" if size_of_group else ""
         validation_error(
-            "Household members must be entered before the submission can be finalized"
-            f"{expected}; add every member of the household, including the head"
+            "Household members must be entered before the submission can be finalized; "
+            "add at least the head of the household"
         )
 
-    if size_of_group is not None and len(members) != size_of_group:
+    # Not every member has to be registered: fewer rows than the household's
+    # size is fine, more rows contradicts it.
+    if size_of_group is not None and len(members) > size_of_group:
         validation_error(
             f"Household size_of_group is {size_of_group} but {len(members)} member(s) "
-            "were entered; the members must match the size of the group"
+            "were entered; there must not be more members than the size of the group"
         )
 
     heads = [member for member in members if as_bool(_get(member, "is_head"))]
@@ -77,7 +78,7 @@ def validate_household_roster(household, members: list) -> None:
         return
     male = sum(1 for member in members if _gender(member) == "MALE")
     female = sum(1 for member in members if _gender(member) == "FEMALE")
-    if male != expected_male or female != expected_female:
+    if male > expected_male or female > expected_female:
         validation_error(
             f"Members entered: {male} male / {female} female, but the household says "
             f"{expected_male} male / {expected_female} female"

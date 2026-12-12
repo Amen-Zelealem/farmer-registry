@@ -16,11 +16,7 @@ async def migrate_existing_schema(engine):
 
 
 async def create_land_candidates_view(engine):
-    """The read-only view oan-land-api-integration reads (land_candidates.sql).
-
-    Best effort: the land service is optional, so a failure here is logged and
-    never stops the registry's own migration.
-    """
+    """Best-effort create of land_candidates.sql; never fails registry migration."""
     try:
         async with engine.begin() as connection:
             for statement in land_candidates_statements():

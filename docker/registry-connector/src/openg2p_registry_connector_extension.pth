@@ -1,1 +1,0 @@
-import openg2p_registry_connector_extension.startup as _ext; _ext.register()

@@ -99,8 +99,12 @@ def test_every_column_is_read_and_the_sections_are_the_odk_intake_sections():
                 identity_document_type='fayda', marital_status='married', farming_type='crop farming')
     result = render(full)
     assert set(result) == set(SECTIONS)
+    # A 12-digit FIN is the farmer's fin: the Fayda ID takes the 16-digit FAN only.
     assert result['farmer_identity'] == [{'import_source': 'FILE_IMPORT', 'has_national_id': True,
-                                          'foundational_id': '123456789012'}]
+                                          'fin': '123456789012'}]
+    full['fayda_id'] = '1234 5678 9012 3456'
+    assert render(full)['farmer_identity'] == [{'import_source': 'FILE_IMPORT', 'has_national_id': True,
+                                                'foundational_id': '1234567890123456'}]
     personal = result['farmer_personal_details'][0]
     assert (personal['gender'], personal['birth_date'], personal['marital_status']) == ('Male', '1980-01-02', 'married')
     assert [p['phone_number'] for p in result['farmer_phones']] == ['911000000', '0922000000']
@@ -114,6 +118,15 @@ def test_every_column_is_read_and_the_sections_are_the_odk_intake_sections():
     assert result['farmer_documents'] == [{'identity_document_type': 'FAYDA'}]
     for section in ('farmer_crops_intake', 'farmer_farm_inputs_intake', 'farmer_livestock_intake'):
         assert result[section] == []
+
+
+def test_gen1_location_codes_are_kept_as_given():
+    # openg2p-data #97: Gen1 codes do not nest and some kebele ids are lower case.
+    location = render({**BASE, 'region': ' et03 ', 'zone': 'ET0311', 'woreda': '31512',
+                       'kebele': '03113151299_pula_new'})['farmer_location'][0]
+    assert location['geo_lowest_level_value_id'] == '03113151299_pula_new'
+    assert [h['level_value_id'] for h in json.loads(location['geo_code_hierarchy_json'])['hierarchy']] == [
+        'ET03', 'ET0311', '31512', '03113151299_pula_new']
 
 
 def test_a_head_starts_a_household_with_the_farmer_as_its_only_member():

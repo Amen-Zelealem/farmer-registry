@@ -187,6 +187,50 @@ def apply_household_roster_counts(household, aggregates: HouseholdRosterAggregat
     household.number_of_male_members = aggregates.number_of_male_members
 
 
+_COUNT_FIELDS = (
+    "number_of_children",
+    "number_of_elderly_members",
+    "number_of_female_members",
+    "number_of_male_members",
+)
+
+
+def reconcile_household_roster_counts(
+    household,
+    after: HouseholdRosterAggregates,
+    before: HouseholdRosterAggregates | None = None,
+) -> None:
+    """Update the household's counts from its roster, listed in full or not.
+
+    Not every member has to be registered, so a household may declare more
+    people than it lists. While its roster is complete (as many people as its
+    size) the counts are the roster's. While it is partial the declared counts
+    stand: a person added to the roster is one already counted, so a count only
+    grows when the roster exceeds it, and a person removed from the roster
+    (`before` to `after`) comes off it.
+    """
+    declared = as_int(household.size_of_group)
+    listed = (before or after).size_of_group
+    if declared is None or listed >= declared:
+        apply_household_roster_counts(household, after)
+        return
+
+    def reconciled(field: str) -> int:
+        now = getattr(after, field)
+        removed = max(0, getattr(before, field) - now) if before else 0
+        return max(now, (as_int(getattr(household, field)) or 0) - removed)
+
+    size_of_group = reconciled("size_of_group")
+    counts = {field: reconciled(field) for field in _COUNT_FIELDS}
+    size_of_group = max(
+        size_of_group,
+        counts["number_of_male_members"] + counts["number_of_female_members"],
+    )
+    apply_household_roster_counts(
+        household, HouseholdRosterAggregates(size_of_group=size_of_group, **counts)
+    )
+
+
 def _apply_changed_person(
     store: dict[str, dict],
     person_id: str | None,
@@ -247,6 +291,13 @@ async def recompute_household_roster_for_household(
         for farmer in farmers_result.scalars().all()
     }
 
+    # The roster as stored, before the change; an ingested row is already in it.
+    before = None
+    if changed_person_kind:
+        before = compute_household_roster_counts(
+            union_roster_people(list(members_by_id.values()), list(farmers_by_id.values()))
+        )
+
     if changed_person_kind == CHANGED_PERSON_KIND_FARMER:
         _apply_changed_person(
             farmers_by_id,
@@ -271,7 +322,7 @@ async def recompute_household_roster_for_household(
         overlay_household_id=household_internal_record_id,
     )
     aggregates = compute_household_roster_counts(people)
-    apply_household_roster_counts(household, aggregates)
+    reconcile_household_roster_counts(household, aggregates, before)
 
 
 async def recompute_household_for_ingested_row(session: AsyncSession, register_row) -> None:

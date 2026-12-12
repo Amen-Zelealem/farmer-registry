@@ -251,6 +251,17 @@ def test_prepare_retains_values_and_worker_awe_secrets(release):
     assert result["analytics"]["reportingViews"]["generate"] is False
 
 
+def test_prepare_keeps_the_partner_api_dci_settings_the_chart_adds(release, monkeypatch):
+    # Installed workloads lack the new DCI settings, so reconcile_dev nulls them in both maps.
+    monkeypatch.setattr(deployment, "reconcile_dev", lambda values, before, *a: values["registry"].setdefault("partnerApi", {}).update(
+        envVars={"REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS": None}, envVarsFrom={"REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS": None}))
+    values = {"global": {"registryHostname": "registry.farmer-dev.oanstaging.com"}}
+    partner = deployment.prepare(values, release[0], ECR, TAG)["registry"]["partnerApi"]
+    assert json.loads(partner["envVars"]["REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS"])["FID"] == "functional_record_id"
+    assert json.loads(partner["envVars"]["REGISTRY_PARTNER_API_DCI_ALLOWED_SEARCH_FIELDS"])
+    assert "REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS" not in partner["envVarsFrom"]
+
+
 @pytest.mark.parametrize("hostname", [
     "registry.farmer-dev.oanstaging.com",
     "farmer-registry.development.oanstaging.com",

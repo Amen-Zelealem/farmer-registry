@@ -27,8 +27,13 @@ def test_apply_definitions_is_the_crop_and_livestock_script():
 def test_environment_definitions_name_secrets_only(environment):
     values = yaml.safe_load((ROOT / f"helm/environments/{environment}/farmer-connector-definitions.yaml").read_text())
     assert values["adminAuth"]["tokenUrl"].endswith("/realms/staff/protocol/openid-connect/token")
-    (odk,) = values["definitions"]
+    odk, *more = values["definitions"]
     assert odk["name"] == "Farmer Registry - ODK Central Ingestion"
+    assert [d["source_config"]["project_id"] for d in values["definitions"]] == ([1, 7] if environment == "dev" else [1])
+    for extra in more:
+        assert extra["data_model_mnemonic"] == odk["data_model_mnemonic"]
+        assert extra["source_config"]["base_url"] == odk["source_config"]["base_url"]
+        assert set(extra) & {"webhook_secret", "auth_secret_json"} == set()
     assert set(odk) & {"webhook_secret", "auth_secret_json"} == set()
     for ref in odk["auth_secret_from"].values():
         assert set(ref) == {"secret", "key"}
@@ -41,7 +46,7 @@ def test_odk_definition_polls_on_both_environments():
     # Staging was paused until its Master Data served the ETH-OAN pack geography; the cutover is done.
     for environment in ("dev", "staging"):
         values = yaml.safe_load((ROOT / f"helm/environments/{environment}/farmer-connector-definitions.yaml").read_text())
-        assert values["definitions"][0].get("paused", False) is False
+        assert all(d.get("paused", False) is False for d in values["definitions"])
 
 
 def render(environment, *extra):
@@ -66,8 +71,10 @@ def test_chart_renders_the_hook_with_the_running_connector_image(environment):
     (container,) = pod["containers"]
     assert container["image"] == IMAGE
     env = {e["name"]: e for e in container["env"]}
-    assert set(env) == {"CD_CONFIG", "CD_0_AUTH_EMAIL", "CD_0_AUTH_PASSWORD"}
-    assert all("value" not in env[name] for name in ("CD_0_AUTH_EMAIL", "CD_0_AUTH_PASSWORD"))
+    count = len(yaml.safe_load((ROOT / f"helm/environments/{environment}/farmer-connector-definitions.yaml").read_text())["definitions"])
+    secrets = {f"CD_{i}_AUTH_{field}" for i in range(count) for field in ("EMAIL", "PASSWORD")}
+    assert set(env) == {"CD_CONFIG"} | secrets
+    assert all("value" not in env[name] for name in secrets)
     config = items["ConfigMap", "farmer-registry-connector-definitions"]["data"]
     assert config["apply_definitions.py"].strip() == (CHART / "files/apply_definitions.py").read_text().strip()
     declared = json.loads(config["definitions.json"])

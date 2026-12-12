@@ -37,7 +37,7 @@ SET "domain_translation" = (COALESCE("domain_translation"::jsonb, '{}'::jsonb) |
  "local_language": "Local language",
  "name_letters_only": "Use letters only. Spaces, apostrophes and hyphens are allowed, up to 100 characters. Remove digits and other symbols.",
  "finance_access_type": "Finance access type",
- "fayda_fin_hint": "12 or 16 digits",
+ "fayda_fin_hint": "16 digits",
  "location_hierarchy": "Location hierarchy",
  "plus_code": "Plus code",
  "plus_code_format": "Enter a valid plus code, for example 35AB+14 or 8FVC9G8F+6W.",
@@ -77,7 +77,7 @@ SET "section_ui_schema" = replace(replace(replace(replace(replace(replace(replac
 WHERE "section_id" = 'household_household_location_section_03';
 
 UPDATE "public"."g2p_register_sections"
-SET "section_ui_schema" = replace(section_ui_schema::text, '"widget-data-placeholder": "12 or 16 digits"', '"widget-data-placeholder": "fayda_fin_hint"')::jsonb
+SET "section_ui_schema" = replace(section_ui_schema::text, '"widget-data-placeholder": "16 digits"', '"widget-data-placeholder": "fayda_fin_hint"')::jsonb
 WHERE "section_id" = 'farmer_identity';
 
 UPDATE "public"."g2p_register_schemas"

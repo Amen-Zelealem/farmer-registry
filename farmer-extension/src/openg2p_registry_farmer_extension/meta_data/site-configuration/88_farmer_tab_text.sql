@@ -17,6 +17,6 @@ SET "domain_translation" = (COALESCE("domain_translation"::jsonb, '{}'::jsonb) |
  "birth_date_ec": "Birth date (Ethiopian calendar)",
   "farmer_map_pin": "Pin on map",
  "fayda_verification_status": "Verification status",
- "fayda_id_help": "A 12-digit number is a FIN and a 16-digit number is a FAN."
+ "fayda_id_help": "Enter the 16-digit FAN from the Fayda card. The 12-digit FIN is not entered here."
 }'::jsonb)::json
 WHERE "language_code" = 'en';

@@ -9,6 +9,7 @@
         "Farmer.internal_record_id",
         "Farmer.functional_record_id",
         "Farmer.foundational_id",
+        "Farmer.fin",
         "Farmer.last_approved_at",
         "Farmer.record_status",
         "Farmer.record_image_document_id",

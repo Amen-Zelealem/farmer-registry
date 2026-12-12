@@ -29,9 +29,7 @@ RUN apk add --no-cache git \
 
 FROM base AS builder
 COPY --from=source /src/ui/staff-ui/package.json /src/ui/staff-ui/package-lock.json ./
-# Upstream's lock fetches @openg2p/notification from the notifications repo's develop branch,
-# where OpenG2P deleted the tarball (commit a97bb2f). The same file, with the lock's sha512,
-# is still at the commit before it, so npm ci installs exactly what the lock names.
+# Pin notifications package to a commit that still hosts the locked tarball.
 RUN sed -i 's#OpenG2P/notifications/raw/refs/heads/develop/#OpenG2P/notifications/raw/01c678abac3d4d8ede40e00645f1ba73246f741b/#g' \
       package.json package-lock.json
 RUN npm ci --no-audit --no-fund --loglevel=error

@@ -8,10 +8,12 @@ def test_oan_reseed_enables_source_without_resetting_native_topic_checkpoint():
     source=(ROOT/'farmer-extension/src/openg2p_registry_farmer_extension/meta_data/site-configuration/50_outgestion.sql').read_text(encoding='utf-8').replace('"public".','')
     db=sqlite3.connect(':memory:')
     db.create_function('NOW',0,lambda:'2026-10-25T00:00:00')
+    created=set()
     for table,columns in re.findall(r'INSERT INTO\s+"([a-z0-9_]+)"\s*\((.*?)\)\s*VALUES',source,re.S|re.I):
         names=re.findall(r'"([a-z0-9_]+)"',columns)
-        if table=='outgoing_templates':
+        if table=='outgoing_templates' or table in created:
             continue
+        created.add(table)
         db.execute('CREATE TABLE '+table+' ('+','.join(n+' TEXT'+(' PRIMARY KEY' if i==0 else '') for i,n in enumerate(names))+')')
     db.execute('CREATE TABLE outgoing_templates(template_id TEXT PRIMARY KEY,data_model_id TEXT,register_id TEXT,template_document_id TEXT,created_at TEXT,updated_at TEXT)')
     db.execute('CREATE TABLE g2p_register_definitions(register_id TEXT PRIMARY KEY,outgest_applicable BOOLEAN)')

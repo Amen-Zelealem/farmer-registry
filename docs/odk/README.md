@@ -50,9 +50,10 @@ serves, `parent` the parent's), so a submission carries the location ids the
 web intake stores and `odk/transform.py` passes every code through unchanged.
 
 Geography belongs to each environment's Master Data, not to the pack. Since the
-commons deploy of 28 October 2026 the dev environment serves the pack's plain
-P-codes (`ET01` … `ET01010101`, 14 regions, 125 zones, 1362 woredas, 19535
-kebeles), so the committed CSVs are the pack's geography; the catalogue migrated
+commons deploy of 28 October 2026 the dev environment serves the pack's own
+codes, and since openg2p-data #97 (pinned `22bdfd8`) those are Gen1's (`ET01`, `ET0101`, `ET010101` or
+`100106`, `10101888001`; 14 regions, 131 zones, 1184 woredas, 19942 kebeles; they do not nest),
+so the committed CSVs are the pack's geography; the catalogue migrated
 on 27 October (`region-ET01` …, 1379 woredas) is gone. `--geography` takes a directory
 holding `levels.json` and `values.json` in the pack's format, read from the
 environment's `g2p_geo_levels` and `g2p_geo_level_values` (current rows);
@@ -63,13 +64,15 @@ project-manager login is provisioned for it. Yes/no answers and consent stay as 
 The cooperative and union names are not Master Data lists, but they are filtered by the
 region the farmer picked, which is now a Master Data code: the build re-keys them from the
 v3 region number (1, 3, 4, 8) to the region code (ET01, ET03, ET04, ET08) by matching the v3
-region's name to the geography's, writes `odk/media/PrimaryCoopList.csv` from the v3 list kept
+region's name to the geography's, or, for a region #97 renamed to its Gen1 name (Oromia -> Oromiya),
+by its number (4 -> ET04), writes `odk/media/PrimaryCoopList.csv` from the v3 list kept
 in `odk/legacy-geo/PrimaryCoopList.legacy.csv`, and refuses to build if any cooperative or
 union parent is not a region of the geography. A row whose region has no match is left out
 and listed in the build report (none are, against the ETH-OAN pack). The animal, number of
 animals and livestock water source questions are required for mixed farmers as well as
 livestock farmers, for the farmer and for household members. Output:
-`odk/ATI_Farmers_Profile_ODK_Form_v4.xlsx`, version `2026.12.03.1` (the ETH-OAN pack's renamed codes:
+`odk/ATI_Farmers_Profile_ODK_Form_v4.xlsx`, version `2026.12.08.1` (the Gen1 geography and lists of
+openg2p-data `22bdfd8`; `2026.12.03.1` had the pack's renamed codes:
 `read_write`, `crop`, `rainfall`, `tractor`, ...; the transform still reads a submission of the earlier
 `2026.11.17.1` form, whose codes it maps to the new ones);
 `test/unit/test_odk_mds_form.py` checks the build against a small pack and

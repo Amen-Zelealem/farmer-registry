@@ -1,13 +1,13 @@
 import logging
 from copy import deepcopy
-from typing import Dict
+from typing import Dict, NamedTuple
 from uuid import uuid4
 
 from openg2p_registry_core.interfaces import G2PPayloadEnricherInterface
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import PULA_ACTOR
+from .. import PULA_ACTOR, PULA_DATA_MODEL
 from ..documents import store_document, store_documents
 from ...land_lookup import enrich_lands, message_id_of
 from ...nidp_lookup import enrich_fayda, fayda_id_holder
@@ -15,45 +15,17 @@ from ...nidp_lookup import enrich_fayda, fayda_id_holder
 _logger = logging.getLogger('g2p-payload-enricher-service')
 
 
-# DCI Payload Enrichers
-class G2PDciFarmerCreateEnricherService(G2PPayloadEnricherInterface):
-    def enrich(self, data: Dict, session: Session) -> Dict:
-        _logger.info("Processing G2PDciFarmerCreateEnricherService")
-        if not isinstance(data, dict) or "sections" not in data:
-            return data
-        from ...register_domain.models import G2PRegisterFarmer
+class Connector(NamedTuple):
+    """A source whose connector builds the intake sections itself."""
 
-        def household_of(household_id, source):
-            heads = session.execute(select(G2PRegisterFarmer).where(
-                G2PRegisterFarmer.link_internal_record_id == household_id,
-                G2PRegisterFarmer.record_status == "ACTIVE",
-                G2PRegisterFarmer.is_household_head.is_(True))).scalars().all()
-            if len(heads) != 1 or str(heads[0].import_source or "").upper() != source:
-                raise ValueError("Household head: no single approved registered head from this source "
-                                 "has this household")
-            return heads[0].link_internal_record_id
+    actor: str
+    farmer_id: str  # field on the identity row
+    data_model: str
 
-        sections, source = prepare_sections(deepcopy(data), household_of)
-        actor = CONNECTOR_ACTORS[source]
-        enrich_lands(sections, source, message_id_of(data))
-        enrich_fayda(sections, store=lambda photo: store_document(photo, session, actor),
-                     held_by=fayda_id_holder(session))
-        return {"actor": actor, "oan_intake_sections": store_documents(sections, session, actor)}
 
-class G2PDciFarmerUpdateEnricherService(G2PPayloadEnricherInterface):
-    def enrich(self, data: Dict, session: Session) -> Dict:
-        _logger.info("Processing G2PDciFarmerUpdateEnricherService")
-        return data
-
-class G2PDciFarmerDeleteEnricherService(G2PPayloadEnricherInterface):
-    def enrich(self, data: Dict, session: Session) -> Dict:
-        _logger.info("Processing G2PDciFarmerDeleteEnricherService")
-        return data
-
-# Sources whose connector builds intake sections, and the actor their files are
-# stored under. A source not listed is refused.
-CONNECTOR_ACTORS = {"PULA": PULA_ACTOR}
-# The farmer intake form's sections (odk/transform.py SECTIONS).
+# By import_source; any other source is refused.
+CONNECTORS = {"PULA": Connector(PULA_ACTOR, "pula_id", PULA_DATA_MODEL)}
+# The Farmer Ingestion Intake form's sections.
 INTAKE_SECTIONS = frozenset({
     "farmer_household_lookup", "farmer_identity", "farmer_personal_details", "farmer_photo",
     "farmer_phones", "farmer_email", "farmer_socio_economic_health", "household_information",
@@ -66,6 +38,8 @@ FORBIDDEN_KEYS = ("internal_record_id", "link_internal_record_id", "oan_document
 MAX_ROWS = 100
 MAX_LANDS = 20
 MAX_REF = 100
+# The form's limit for pula_id.
+MAX_FARMER_ID = 64
 
 
 def _ref(value):
@@ -88,7 +62,8 @@ def _rows(name, rows):
 def prepare_sections(raw, household_of):
     """(sections, source): allow-listed sections with land ids assigned and the household resolved.
 
-    The source is the identity row's import_source, one of CONNECTOR_ACTORS.
+    The source is the identity row's import_source, one of CONNECTORS; the row
+    must carry the source's own id for the farmer.
     `household_of(household_id, source)` returns the household when it has one
     registered head from that source, and raises ValueError otherwise.
     """
@@ -104,8 +79,12 @@ def prepare_sections(raw, household_of):
 
     identity = (sections.get("farmer_identity") or [{}])[0]
     source = str(identity.get("import_source") or "").upper()
-    if source not in CONNECTOR_ACTORS:
-        raise ValueError(f"Intake message: import_source must be one of {sorted(CONNECTOR_ACTORS)}")
+    if source not in CONNECTORS:
+        raise ValueError(f"Intake message: import_source must be one of {sorted(CONNECTORS)}")
+    farmer_id = CONNECTORS[source].farmer_id
+    value = identity.get(farmer_id)
+    if not (isinstance(value, str) and value.strip() and len(value) <= MAX_FARMER_ID):
+        raise ValueError(f"Intake identity: {farmer_id} is required, as text of at most {MAX_FARMER_ID} characters")
 
     land_ids = {}
     for land in sections.get("farmer_lands", []):
@@ -129,6 +108,99 @@ def prepare_sections(raw, household_of):
     sections["farmer_household_lookup"] = lookup
     return sections, source
 
+
+def refuse_known_farmer(session: Session, connector: Connector, farmer_id: str) -> None:
+    """Refuse a new farmer whose source id the registry already has; one id at a time."""
+    session.execute(select(func.pg_advisory_xact_lock(
+        func.hashtext("farmer-source-id:" + connector.farmer_id), func.hashtext(farmer_id))))
+    found = known_farmer(session, connector, farmer_id)
+    if found:
+        raise ValueError(f"Intake identity: {connector.farmer_id} {farmer_id} is already {found}; "
+                         "send a change to that farmer as an update")
+
+
+def known_farmer(session: Session, connector: Connector, farmer_id: str) -> str | None:
+    """Where the registry has this farmer: register, open intake or pending message; else None."""
+    from openg2p_registry_core.models import (
+        G2PIntakeFormSubmission,
+        IncomingClassifiedData,
+        IncomingEnrichedTransformedData,
+    )
+    from openg2p_registry_core.models.enum import ApprovalStatusEnum, ProcessStatusEnum, RecordStatusEnum
+
+    from ...register_domain.models import G2PIntakeFormFarmer, G2PRegisterFarmer
+
+    farmer = session.execute(
+        select(G2PRegisterFarmer.functional_record_id, G2PRegisterFarmer.internal_record_id)
+        .where(getattr(G2PRegisterFarmer, connector.farmer_id) == farmer_id,
+               G2PRegisterFarmer.record_status != RecordStatusEnum.ARCHIVED.value)
+        .limit(1)).first()
+    if farmer:
+        return f"registered as farmer {farmer[0] or farmer[1]}"
+    intake = session.execute(
+        select(G2PIntakeFormSubmission.application_reference)
+        .join(G2PIntakeFormFarmer, G2PIntakeFormFarmer.submission_id == G2PIntakeFormSubmission.submission_id)
+        .where(getattr(G2PIntakeFormFarmer, connector.farmer_id) == farmer_id,
+               G2PIntakeFormSubmission.approval_status.not_in(
+                   (ApprovalStatusEnum.REJECTED.value, ApprovalStatusEnum.CANCELLED.value)),
+               G2PIntakeFormSubmission.register_ingest_process_status != ProcessStatusEnum.PROCESSED.value)
+        .limit(1)).first()
+    if intake:
+        return f"on intake {intake[0]}"
+    sent_id = IncomingEnrichedTransformedData.enriched_data_json[
+        ("oan_intake_sections", "farmer_identity", 0, connector.farmer_id)].as_string()
+    waiting = session.execute(
+        select(IncomingClassifiedData.ingest_id)
+        .join(IncomingEnrichedTransformedData,
+              IncomingEnrichedTransformedData.ingest_id == IncomingClassifiedData.ingest_id)
+        .where(IncomingClassifiedData.data_model_id == connector.data_model,
+               IncomingClassifiedData.ingestion_status.in_(
+                   (ProcessStatusEnum.PENDING.value, ProcessStatusEnum.PROCESSING.value)),
+               sent_id == farmer_id)
+        .limit(1)).first()
+    if waiting:
+        return f"in message {waiting[0]}, on its way to an intake"
+    return None
+
+
+# DCI Payload Enrichers
+class G2PDciFarmerCreateEnricherService(G2PPayloadEnricherInterface):
+    def enrich(self, data: Dict, session: Session) -> Dict:
+        _logger.info("Processing G2PDciFarmerCreateEnricherService")
+        if not isinstance(data, dict) or "sections" not in data:
+            return data
+        from ...register_domain.models import G2PRegisterFarmer
+
+        def household_of(household_id, source):
+            heads = session.execute(select(G2PRegisterFarmer).where(
+                G2PRegisterFarmer.link_internal_record_id == household_id,
+                G2PRegisterFarmer.record_status == "ACTIVE",
+                G2PRegisterFarmer.is_household_head.is_(True))).scalars().all()
+            if len(heads) != 1 or str(heads[0].import_source or "").upper() != source:
+                raise ValueError("Household head: no single approved registered head from this source "
+                                 "has this household")
+            return heads[0].link_internal_record_id
+
+        sections, source = prepare_sections(deepcopy(data), household_of)
+        connector = CONNECTORS[source]
+        # Before any lookup or upload.
+        refuse_known_farmer(session, connector, sections["farmer_identity"][0][connector.farmer_id])
+        enrich_lands(sections, source, message_id_of(data))
+        enrich_fayda(sections, store=lambda photo: store_document(photo, session, connector.actor),
+                     held_by=fayda_id_holder(session))
+        return {"actor": connector.actor,
+                "oan_intake_sections": store_documents(sections, session, connector.actor)}
+
+
+class G2PDciFarmerUpdateEnricherService(G2PPayloadEnricherInterface):
+    def enrich(self, data: Dict, session: Session) -> Dict:
+        _logger.info("Processing G2PDciFarmerUpdateEnricherService")
+        return data
+
+class G2PDciFarmerDeleteEnricherService(G2PPayloadEnricherInterface):
+    def enrich(self, data: Dict, session: Session) -> Dict:
+        _logger.info("Processing G2PDciFarmerDeleteEnricherService")
+        return data
 
 # SPDCI Payload Enrichers
 class G2PSpdciFarmerCreateEnricherService(G2PPayloadEnricherInterface):

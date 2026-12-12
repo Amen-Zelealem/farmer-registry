@@ -1,4 +1,4 @@
-"""The connector's sections before they reach the intake form."""
+"""A connector's sections (Pula's today) before they reach the intake form."""
 from pathlib import Path
 import unittest
 
@@ -12,6 +12,7 @@ TRANSFORM = Path(__file__).resolve().parents[1]/'src/openg2p_registry_farmer_ext
 def message(**overrides):
     value = {'pula_id': 'ET-1', 'sections': {
         'farmer_household_lookup': [{'is_household_head': True}],
+        'farmer_identity': [{'pula_id': 'ET-1', 'import_source': 'PULA'}],
         'farmer_lands': [{'land_ref': 'land-1', 'land_id': 'A'}, {'land_ref': 'land-2', 'land_id': 'B'}],
         'farmer_crops_intake': [{'link_land_ref': 'land-2', 'commodity': 'CROP_MAIZE'}],
         'farmer_farm_inputs_intake': [{'link_land_ref': 'land-1'}],
@@ -21,8 +22,12 @@ def message(**overrides):
     return value
 
 
-def no_household(head):
+def no_household(household, source):
     raise AssertionError('not expected')
+
+
+def prepare(raw, household_of):
+    return sections.prepare_sections(raw, household_of)[0]
 
 
 class PulaDciMessageTests(unittest.TestCase):
@@ -47,16 +52,27 @@ class PulaDciMessageTests(unittest.TestCase):
         self.assertEqual(out['actor'], 'Pula Integration')
         self.assertEqual(len(out['oan_intake_sections']['farmer_lands']), 2)
         self.assertEqual(record, message(), 'the stored message is not changed')
+        self.assertEqual(name, 'G2PDciFarmerCreateEnricherService', 'one enricher creates every farmer')
+
+    def test_a_dci_person_record_goes_on_unchanged(self):
+        from unittest.mock import MagicMock
+
+        record = {'identifier': [{'identifier_type': 'FAN', 'identifier_value': '1000000000000001'}],
+                  'name': {'given_name': 'Abebe'}}
+        session = MagicMock()
+        out = sections.G2PDciFarmerCreateEnricherService().enrich(record, session)
+        self.assertIs(out, record)
+        session.execute.assert_not_called()
 
 
 class PulaSectionsTests(unittest.TestCase):
     def test_allowed_sections_are_the_intake_forms(self):
         text = TRANSFORM.read_text(encoding='utf-8')
-        for name in sections.PULA_SECTIONS - {'farmer_email'}:
+        for name in sections.INTAKE_SECTIONS - {'farmer_email'}:
             self.assertIn(f'"{name}"', text)
 
     def test_lands_get_new_ids_and_children_are_left_to_the_farmer(self):
-        out = sections.prepare_pula(message(), no_household)
+        out = prepare(message(), no_household)
         lands = out['farmer_lands']
         self.assertNotEqual(lands[0]['internal_record_id'], lands[1]['internal_record_id'])
         # A crop, farm input or livestock row belongs to the farmer, whom the
@@ -70,7 +86,7 @@ class PulaSectionsTests(unittest.TestCase):
         value = message()
         value['sections']['farmer_household_lookup'][0]['link_internal_record_id'] = 'someone-elses'
         value['sections']['farmer_lands'][0]['internal_record_id'] = 'chosen'
-        out = sections.prepare_pula(value, no_household)
+        out = prepare(value, no_household)
         self.assertNotIn('link_internal_record_id', out['farmer_household_lookup'][0])
         self.assertNotEqual(out['farmer_lands'][0]['internal_record_id'], 'chosen')
 
@@ -78,23 +94,38 @@ class PulaSectionsTests(unittest.TestCase):
         value = message()
         value['sections']['g2p_anything'] = [{}]
         with self.assertRaisesRegex(ValueError, 'unknown sections'):
-            sections.prepare_pula(value, no_household)
+            prepare(value, no_household)
 
     def test_child_of_a_foreign_land_is_refused(self):
         value = message()
         value['sections']['farmer_crops_intake'][0]['link_land_ref'] = 'land-9'
         with self.assertRaisesRegex(ValueError, 'names no land'):
-            sections.prepare_pula(value, no_household)
+            prepare(value, no_household)
 
     def test_member_joins_the_heads_household(self):
-        out = sections.prepare_pula(message(head_pula_id='ET-HEAD'), lambda head: f'household-of-{head}')
-        self.assertEqual(out['farmer_household_lookup'][0]['link_internal_record_id'], 'household-of-ET-HEAD')
+        asked = []
+        out = prepare(message(head_household_id='HH-1'),
+                      lambda household, source: asked.append((household, source)) or household)
+        self.assertEqual(out['farmer_household_lookup'][0]['link_internal_record_id'], 'HH-1')
+        self.assertEqual(asked, [('HH-1', 'PULA')], 'the head is looked up for this source')
 
     def test_member_cannot_also_enter_a_household(self):
-        value = message(head_pula_id='ET-HEAD')
+        value = message(head_household_id='HH-1')
         value['sections']['hh_members'] = [{'is_head': True}]
         with self.assertRaisesRegex(ValueError, 'cannot enter a new one'):
-            sections.prepare_pula(value, lambda head: 'h')
+            prepare(value, lambda household, source: 'h')
+
+    def test_source_is_the_identity_rows_and_must_be_a_connector(self):
+        self.assertEqual(sections.prepare_sections(message(), no_household)[1], 'PULA')
+        for source in (None, '', 'ODK', 'NRLAIS', ['PULA']):
+            value = message()
+            value['sections']['farmer_identity'] = [{'import_source': source}]
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, 'import_source'):
+                prepare(value, no_household)
+        value = message()
+        del value['sections']['farmer_identity']
+        with self.assertRaisesRegex(ValueError, 'import_source'):
+            prepare(value, no_household)
 
     def test_malformed_rows_are_refused_not_crashed(self):
         for section, rows in (('farmer_identity', 'x'), ('farmer_identity', ['x']), ('farmer_identity', [None]),
@@ -103,46 +134,46 @@ class PulaSectionsTests(unittest.TestCase):
             value = message()
             value['sections'][section] = rows
             with self.subTest(section=section, rows=rows), self.assertRaises(ValueError):
-                sections.prepare_pula(value, no_household)
+                prepare(value, no_household)
 
     def test_malformed_payloads_are_refused(self):
         for value in (None, [], 'x', {'sections': ['farmer_identity']}):
             with self.subTest(value=value), self.assertRaises(ValueError):
-                sections.prepare_pula(value, no_household)
+                prepare(value, no_household)
 
     def test_unhashable_or_long_land_refs_are_refused(self):
         for ref in (['land-1'], {'a': 1}, 7, 'x' * 101):
             value = message()
             value['sections']['farmer_lands'][0]['land_ref'] = ref
             with self.subTest(ref=ref), self.assertRaisesRegex(ValueError, 'own land_ref'):
-                sections.prepare_pula(value, no_household)
+                prepare(value, no_household)
             value = message()
             value['sections']['farmer_crops_intake'][0]['link_land_ref'] = ref
             with self.subTest(link=ref), self.assertRaisesRegex(ValueError, 'names no land'):
-                sections.prepare_pula(value, no_household)
+                prepare(value, no_household)
 
-    def test_bad_head_pula_id_is_refused(self):
-        for head in ([1], {'id': 1}, True, 'x' * 101):
-            with self.subTest(head=head), self.assertRaisesRegex(ValueError, 'head_pula_id'):
-                sections.prepare_pula(message(head_pula_id=head), lambda head: 'h')
+    def test_bad_head_household_id_is_refused(self):
+        for head in ([1], {'id': 1}, True, 7, '', 'x' * 101):
+            with self.subTest(head=head), self.assertRaisesRegex(ValueError, 'head_household_id'):
+                prepare(message(head_household_id=head), lambda household, source: 'h')
 
     def test_rows_per_section_are_bounded(self):
         value = message()
-        value['sections']['farmer_phones'] = [{}] * (sections.PULA_MAX_ROWS + 1)
+        value['sections']['farmer_phones'] = [{}] * (sections.MAX_ROWS + 1)
         with self.assertRaisesRegex(ValueError, 'at most'):
-            sections.prepare_pula(value, no_household)
+            prepare(value, no_household)
         value = message()
-        value['sections']['farmer_lands'] = [{'land_ref': f'l{n}'} for n in range(sections.PULA_MAX_LANDS + 1)]
+        value['sections']['farmer_lands'] = [{'land_ref': f'l{n}'} for n in range(sections.MAX_LANDS + 1)]
         value['sections']['farmer_crops_intake'] = []
         value['sections']['farmer_farm_inputs_intake'] = []
         with self.assertRaisesRegex(ValueError, 'at most'):
-            sections.prepare_pula(value, no_household)
+            prepare(value, no_household)
         value['sections']['farmer_lands'].pop()
-        self.assertEqual(len(sections.prepare_pula(value, no_household)['farmer_lands']), sections.PULA_MAX_LANDS)
+        self.assertEqual(len(prepare(value, no_household)['farmer_lands']), sections.MAX_LANDS)
 
     def test_missing_sections_are_refused(self):
         with self.assertRaisesRegex(ValueError, 'sections are missing'):
-            sections.prepare_pula({'pula_id': 'ET-1'}, no_household)
+            prepare({'pula_id': 'ET-1'}, no_household)
 
 
 if __name__ == '__main__':

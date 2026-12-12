@@ -8,6 +8,7 @@ from openg2p_registry_core.interfaces import G2PPayloadEnricherInterface
 from sqlalchemy import select
 
 from ..land_lookup import enrich_lands, message_id_of
+from ..nidp_lookup import enrich_fayda, fayda_id_holder
 from .transform import intake_sections
 
 
@@ -108,4 +109,6 @@ class OdkToFarmerIntakeEnricher(G2PPayloadEnricherInterface):
             raw["matched_household_id"] = matches[0].link_internal_record_id
         raw["oan_intake_sections"] = intake_sections(raw)
         enrich_lands(raw["oan_intake_sections"], "ODK", message_id_of(data))
+        enrich_fayda(raw["oan_intake_sections"], store=lambda photo: store_file(photo, session, str(actor)),
+                     held_by=fayda_id_holder(session))
         return raw

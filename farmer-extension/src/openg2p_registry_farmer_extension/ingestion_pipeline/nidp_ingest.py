@@ -20,9 +20,9 @@ from openg2p_registry_core.services.g2p_register_change_request_service import (
 )
 from sqlalchemy import func, select, text
 
-from ..odk import NIDP_DATA_MODEL
-from ..odk.enricher import store_file
-from ..odk.worker_token import service_token
+from . import NIDP_DATA_MODEL
+from .documents import store_document
+from .worker_token import service_token
 from .nidp_message import (
     PHOTO_FIELD,
     InvalidNidpMessage,
@@ -134,7 +134,7 @@ async def apply_result(result, partner_id: str | None, session) -> str:
 
     profile = dict(result.profile)
     if result.photo and not farmer.get(PHOTO_FIELD):
-        profile[PHOTO_FIELD] = store_file(result.photo, session, NIDP_ACTOR)
+        profile[PHOTO_FIELD] = store_document(result.photo, session, NIDP_ACTOR)
     sections = [(row.section_id, row.tab_id, row.section_ui_schema) for row in (await session.execute(
         text(SECTIONS_SQL), {"register": FARMER_REGISTER_ID}))]
     changes, unplaced = route(profile, sections, FARMER_REGISTER_ID, dict(farmer))

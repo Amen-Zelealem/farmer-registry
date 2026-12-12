@@ -102,7 +102,7 @@ def _saving(monkeypatch, message):
         return created_by
 
     monkeypatch.setattr(service, "_get_section_or_error", section, raising=False)
-    monkeypatch.setattr("openg2p_registry_farmer_extension.odk.actor.ingest_actor", passthrough)
+    monkeypatch.setattr("openg2p_registry_farmer_extension.ingestion_pipeline.actor.ingest_actor", passthrough)
     monkeypatch.setattr(hi.RequiredFieldsMixin, "save_intake_form_submission_with_session", platform_save)
     return service.save_intake_form_submission_with_session("s-1", "sec", [{}], "reg", "form", "reg", "alex", None)
 

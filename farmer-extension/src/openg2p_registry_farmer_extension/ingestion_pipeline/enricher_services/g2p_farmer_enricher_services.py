@@ -1,5 +1,3 @@
-import base64
-import io
 import logging
 from copy import deepcopy
 from typing import Dict
@@ -10,56 +8,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import PULA_ACTOR
+from ..documents import store_document, store_documents
 from ...land_lookup import enrich_lands, message_id_of
 from ...nidp_lookup import enrich_fayda, fayda_id_holder
 
 _logger = logging.getLogger('g2p-payload-enricher-service')
 
-
-def store_document(value: Dict, session: Session, created_by: str) -> str:
-    """Store an inline file ({"__type": "File", "name", "type", "data": base64}) with the
-    core document handler, as core stores an upload; its registry document id.
-
-    The document row joins the enrichment's session, which owns commit and rollback.
-    """
-    from openg2p_registry_core.config import Settings
-    from openg2p_registry_core.helpers.document import get_document_handler
-    from openg2p_registry_core.helpers.file_validation import validate_file_bytes
-    from openg2p_registry_core.helpers.file_validation_profiles import (
-        get_upload_validation_profile,
-    )
-    from openg2p_registry_core.models import G2PRegistryDocument
-    from openg2p_registry_core.models.enum import DocumentBucket
-
-    try:
-        content = base64.b64decode(value.get("data") or "", validate=True)
-    except (ValueError, TypeError):
-        raise ValueError("Intake attachment: unreadable file; resend the message with its attachment") from None
-    if not content:
-        raise ValueError("Intake attachment: empty file; resend the message with its attachment")
-    filename = value.get("name") or "attachment"
-    content_type = value.get("type") or "application/octet-stream"
-    profile = get_upload_validation_profile(DocumentBucket.DOCUMENTS, Settings.get_config(strict=False))
-    if profile is not None:
-        content_type = validate_file_bytes(content, profile, filename=filename).mime_type
-    store_id = get_document_handler().upload(data=io.BytesIO(content), length=len(content),
-                                             bucket=DocumentBucket.DOCUMENTS, content_type=content_type)
-    document_id = str(uuid4())
-    session.add(G2PRegistryDocument(document_id=document_id, document_store_id=store_id,
-                                    bucket=DocumentBucket.DOCUMENTS, source_filename=filename,
-                                    created_by=created_by))
-    return document_id
-
-
-def store_documents(value, session: Session, created_by: str):
-    """`value` with every inline file replaced by its stored document id."""
-    if isinstance(value, dict):
-        if value.get("__type") == "File":
-            return store_document(value, session, created_by)
-        return {key: store_documents(item, session, created_by) for key, item in value.items()}
-    if isinstance(value, list):
-        return [store_documents(item, session, created_by) for item in value]
-    return value
 
 # DCI Payload Enrichers
 class G2PDciFarmerCreateEnricherService(G2PPayloadEnricherInterface):

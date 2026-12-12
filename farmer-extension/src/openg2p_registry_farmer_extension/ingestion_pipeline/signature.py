@@ -1,4 +1,4 @@
-"""Verify ODK envelopes against the partner's active Partner Management keys."""
+"""Verify a partner envelope against its active Partner Management key."""
 import hashlib
 import hmac
 import json
@@ -7,15 +7,15 @@ from urllib.parse import quote
 import httpx
 import jwt
 
-# A signature may live this long; the connector signs each message as it sends it.
+# A signature may live this long; the sender signs each message as it sends it.
 MAX_SIGNATURE_LIFETIME_SECONDS = 300
 
 
-class InvalidOdkSignature(Exception):
+class InvalidPartnerSignature(Exception):
     """The envelope is unsigned, tampered, expired or not bound to its partner."""
 
 
-async def verify_odk_signature(partner_id, signature, message, envelope, key_api_url):
+async def verify_partner_signature(partner_id, signature, message, envelope, key_api_url):
     """Reject unbound, expired, tampered, unsigned or inactive-partner messages.
 
     The caller has already required an active PM partner; the key API serves
@@ -50,4 +50,4 @@ async def verify_odk_signature(partner_id, signature, message, envelope, key_api
             raise ValueError("message binding failed")
     except Exception:
         # Never include key material, signatures or message data.
-        raise InvalidOdkSignature("Invalid Farmer ODK message signature") from None
+        raise InvalidPartnerSignature("Invalid Farmer partner message signature") from None

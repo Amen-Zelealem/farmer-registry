@@ -58,7 +58,7 @@ unattended = contextvars.ContextVar("oan_unattended_save", default=False)
 
 # What a rule refused while the worker saved an ingest's sections, by
 # submission id (household_intake.py), read at finalize. It lives as long as
-# the ingest task: odk/actor.py sets it when the task starts and drops it when
+# the ingest task: ingestion_pipeline/actor.py sets it when the task starts and drops it when
 # the task ends, so a crashed or retried ingest leaves nothing behind.
 refusals = contextvars.ContextVar("oan_ingest_refusals", default=None)
 

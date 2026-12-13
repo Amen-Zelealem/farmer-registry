@@ -12,6 +12,8 @@ registry:
       # public hosts (farmer-object-store.yaml: Garage, and the minio-farmer
       # alias for one release) because a per-directive value replaces the whole list.
       CSP_SRC_IMG: 'self blob: data: https://garage.development.oanstaging.com https://minio-farmer.development.oanstaging.com https://tile.openstreetmap.org'
+      CSP_SRC_FRAME: 'self blob: https://garage.development.oanstaging.com https://minio-farmer.development.oanstaging.com'
+      CSP_SRC_OBJECT: 'self'
       CSP_SRC_CONNECT: 'self https://api.open-meteo.com'
   staffApi:
     envVars:

@@ -1,0 +1,19 @@
+# Prod counterpart of ../staging/farmer-location.yaml. Farmer runs in namespace farmer; Master Data is in commons.
+# The token comes from keycloak-oan.<baseDomain> (oan-helm's environments/ati/values/domain.yaml). Applied after
+# oan-helm's ATI values.
+global:
+  masterDataApiUrl: http://commons-services-master-data-api.commons.svc.cluster.local
+  masterDataTokenUrl: https://keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+registry:
+  staffApi:
+    envVars:
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_TOKEN_URL: https://keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+  partnerApi:
+    envVars:
+      REGISTRY_PARTNER_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+      REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL: https://keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
+  celeryWorker:
+    envVars:
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_TOKEN_URL: https://keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token

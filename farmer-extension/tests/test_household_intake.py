@@ -40,22 +40,23 @@ def test_picking_a_household_and_entering_a_new_one_is_refused():
     assert "clear the household lookup" in message
 
 
-def test_no_household_at_all_is_refused_with_both_ways_to_fix_it():
-    message = _refused([{"link_internal_record_id": ""}], None, [])
-    assert "Pick the farmer's household" in message and "enter a new household" in message
+def test_a_farmer_needs_no_household():
+    hi.check_farmer_household([{"link_internal_record_id": ""}], None, [])
 
 
-def test_a_new_household_is_checked_by_the_farmer_extension_roster_rules():
-    assert "Household members must be entered" in _refused([{}], dict(HOUSEHOLD), [])
-    assert "marked as the head" in _refused([{}], dict(HOUSEHOLD), [dict(WIFE), dict(WIFE)])
+def test_a_new_household_is_not_held_to_the_roster_rules():
+    hi.check_farmer_household([{}], dict(HOUSEHOLD), [])
+    hi.check_farmer_household([{}], dict(HOUSEHOLD), [dict(WIFE), dict(WIFE)])
 
 
-def test_members_without_the_household_information_are_refused():
-    assert "Household information must be entered" in _refused([{}], None, [dict(HEAD)])
+def test_members_without_the_household_information_are_accepted():
+    hi.check_farmer_household([{}], None, [dict(HEAD)])
 
 
 def test_a_translation_replaces_the_message():
-    assert _refused([{}], None, [], {"household_none": "Abwarwa: ..."}) == "Abwarwa: ..."
+    picked = [{"link_internal_record_id": "another-household"}]
+    household = {**HOUSEHOLD, "internal_record_id": "new-household"}
+    assert _refused(picked, household, [], {"household_both": "Abwarwa: ..."}) == "Abwarwa: ..."
 
 
 ALMAZ = {"first_name": "Almaz", "middle_name": "Desta", "last_name": "Bekele", "is_household_head": True}
@@ -202,8 +203,8 @@ def test_farmer_head_with_another_member_marked_as_head_names_the_farmer():
     assert problem.startswith("Household members: Almaz Tadesse is marked as the head")
     assert "the head of the household is Abebe Kebede Tadesse" in problem
     assert "Mark only Abebe Kebede Tadesse as the head" in problem
-    # Named before the roster rules would say anything else.
-    assert _refused([dict(ABEBE)], dict(HOUSEHOLD), members) == problem
+    # Reported by the helper only: it does not block the farmer's form.
+    hi.check_farmer_household([dict(ABEBE)], dict(HOUSEHOLD), members)
 
 
 def test_farmer_head_with_two_heads_reports_the_other_one():
@@ -218,7 +219,7 @@ def test_farmer_not_head_marked_on_their_own_row_is_refused():
     [problem] = hi.member_head_problems([farmer], members)
     assert problem.startswith("Household members: Abebe Kebede Tadesse is marked as the head")
     assert "answered No to Household Head" in problem
-    assert _refused([farmer], dict(HOUSEHOLD), members) == problem
+    hi.check_farmer_household([farmer], dict(HOUSEHOLD), members)
 
 
 def test_farmer_not_head_with_another_member_as_head_is_accepted():

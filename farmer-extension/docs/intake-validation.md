@@ -20,6 +20,7 @@ message a user gets. The rule this document holds the form to:
 | Server, an ingested answer a rule refuses (every ingest_data_worker task: ODK, partner API, File Import) | ODK Central does not run the form's rules on a submission posted through its API, so the section-save rules (names, Ge'ez script, phones, Master Data codes, Fayda ID) are the check. A section the worker saves with a refused answer is not saved; the form is left as a draft instead of failing the ingest, and the Fayda ID and household checks at finalize do the same. Only validation and parent-link errors are held back; a Master Data or database failure still fails the task, which retries it. The refused section is saved in a savepoint, so nothing of it remains; its fields are left out of the later sections of the same register (the worker carries a register's answers into each of its sections), so those sections are kept, and each reason is listed once | `household_intake.py`, `required_fields.py` (`hold_back`) | the draft's remarks read `Not submitted: some answers were not accepted. <reasons> ...` (`review_reason_refused`), refused answers first, then the missing fields |
 | Server, OAN Fayda ID | the FIN/FAN is not held by another register record or by another submitted form waiting for approval (section save, change request, submit) | `register_domain/services/form_integrity.py` | `fayda_fin_registered`, `fayda_fin_pending`: names the holder and the record |
 | Server, OAN person names | the farmer's and household members' names take letters (any script, Ge'ez included), spaces, apostrophes and hyphens, at most 100 characters, the rule Crop applies; from every source (web, ODK, partner). The widgets carry the same rule as one pattern | `register_domain/name_rules.py`, `derivations.py`, `odk/transform.py`; pattern in `19_name_rules.sql` | `name_letters_only`; "First Name: use letters only (spaces, apostrophes and hyphens allowed)" |
+| Server, names in Amharic | the farmer's and household members' first, father's and grandfather's names in Amharic take Ethiopic (Ge'ez) letters only (U+1200-U+135A; the marks U+135D-U+135F only after a letter, never alone), one space between words, at most 100 characters, whatever the farmer's language is: the ODK form's constraint on the same questions (G2R-625); from every source | `register_domain/name_rules.py` (`AMHARIC_PATTERN`); pattern in `19_name_rules.sql` | `name_amharic_only`; "First name (Amharic): use Amharic (Ethiopic script) letters only, with single spaces between words." |
 | Staff UI, OAN household roster on Next | on the Household members section's Next: members entered, as many as the household size, exactly one head, a relationship for every other member, the male/female counts; the server's rules in the server's order | `ui/staff-ui/overrides/src/oan/intake/roster.ts`, called by `nextGuard.ts` | the server's words (`oan_roster_*`, same text as `upstream_messages.py`), under the members table and in one notification |
 | Server, a second Submit | a form already submitted (`draft_status` FINAL) is not finalized again, so a double click or a repeated Submit never starts a second approval request; the UI also drops a second click on the confirmation's Submit (`submitOnce.ts`) | `household_intake.py` (`already_submitted`) | "Already submitted on 17 Nov 2026; it is waiting for approval." (after a decision: "…; it was approved/rejected.") |
 | Server, registry core | file bytes against the documents profile; MDS codes (`REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES`) | upstream core | core's own text for files (see [Files](#files-and-documents)); OAN wording for codes (`attribute_messages.py`) |
@@ -59,7 +60,7 @@ Messages are the English defaults.
 | Farmer's Language | from the Master Data LANGUAGE list; needed when a name in the farmer's language is entered | UI, API | "Farmer's Language: the name is entered in the farmer's language, but no language is chosen. Choose the language it is written in" |
 | First / Father's / Grandfather's Name (Farmer's Language) | the same three names in the farmer's own language, ≤ 100 characters; Ge'ez script for Amharic and Tigrinya, any other script as typed; filled in and locked when Fayda holds them in Amharic, unlocked again when another language is chosen | UI, API | "First Name (own language): Amharic is written in Ethiopic (Ge'ez) script, and \"Almaz\" is not. Type the name in Ge'ez letters, or choose the farmer's language again" · "…: too long. Enter at most 100 characters." |
 | Has a Fayda ID, Is PSNP User, Is a Farmer | Yes or No (no "Not set") | UI, API | "Has a Fayda ID: answer Yes or No." |
-| Fayda ID | 12-digit FIN or 16-digit FAN, kept as entered (digits and leading zeroes as typed); whitespace before or after it is removed before it is checked and saved (the `oan-fayda-id` widget in the UI, `normalize_record` on the server), whitespace inside it is refused; not registered to another farmer | UI, API | "Fayda ID: Enter a 12-digit FIN or a 16-digit FAN, using digits only." · "Fayda ID: … is already registered to … Open that record instead of registering the farmer again; if the ID was mistyped, correct it." |
+| Fayda ID | 16-digit FAN (a 12-digit FIN is refused: it is the farmer's `fin`, set by the migration and the channels, not shown on any screen, and checked on the server to be 12 digits), kept as entered (digits and leading zeroes as typed); whitespace before or after it is removed before it is checked and saved (the `oan-fayda-id` widget in the UI, `normalize_record` on the server), whitespace inside it is refused; not registered to another farmer | UI, API | "Fayda ID (FAN): Enter the 16-digit FAN, digits only." · "Fayda ID: … is already registered to … Open that record instead of registering the farmer again; if the ID was mistyped, correct it." |
 | Fayda ID registration number | 29 digits | UI, API | "Fayda ID registration number: The Fayda ID registration number has 29 digits. Enter all 29, digits only, as printed on the registration slip." |
 | ODK Farmer ID, Pula ID | ≤ 64 | UI, API | "…: too long. Enter at most 64 characters." |
 
@@ -68,7 +69,7 @@ Messages are the English defaults.
 | Rule | Where | Message |
 | --- | --- | --- |
 | Gender, Farmer's language and Marital status are on their Master Data lists (`GENDER`, `LANGUAGE`, `MARITAL_STATUS`), whether or not core's own check is on. Master Data unreadable: skipped with a logged warning | API (`coded_values.py`) | "Gender: choose one of Male, Female." |
-| Has a Fayda ID answered Yes has a Fayda ID (FAN or FIN) in the same record | API | "Has a Fayda ID: answered Yes, but no Fayda ID (FAN or FIN) is entered. Enter the Fayda ID (FAN or FIN), or answer No." |
+| Has a Fayda ID answered Yes has a Fayda ID (FAN), or a FIN (`fin`), in the same record | API | "Has a Fayda ID: answered Yes, but no Fayda ID (FAN) is entered. Enter the Fayda ID (FAN), or answer No." |
 | the kebele id the location picker saved is a Master Data location | API | "Location: the place chosen is not in the Master Data list. Choose the region, zone, woreda and kebele again." |
 | Validate runs the checks Submit runs (required fields of every section, Fayda ID, household), so a draft Submit refuses is not reported valid | API (`household_intake.py`) | the same text Submit gives |
 | an unknown household id | API | "Household not found. Check the household ID." |
@@ -113,8 +114,9 @@ Messages are the English defaults.
 | --- | --- | --- |
 | First name, last name, birth date, gender required in every row | UI, API | "First Name: this is required. Fill it in on every row before saving." |
 | exactly one head | API | "Household Members: no member is marked as the head. Tick Is Head for the head of the household." · "…more than one member is marked as the head. Tick Is Head for one member only." |
-| relationship for everyone but the head; Self only for the head | UI, API | "Relationship to the Head: missing for a member who is not the head. Pick it for every other member." · "Relationship to the Head: Self is only for the head. Tick Is Head for that member, or pick their relationship." |
-| members match the household's male/female counts | API | "Household Members: 2 male and 1 female are entered, but the household says 1 male and 2 female. Correct the members' gender or the household's counts so they match." |
+| relationship for everyone but the head; Self only for the head | API | "Relationship to the Head: missing for a member who is not the head. Pick it for every other member." · "Relationship to the Head: Self is only for the head. Tick Is Head for that member, or pick their relationship." |
+| no more members than the Household Size | API | "Household members: 4 entered, but the household size is 3. Remove members, or correct the household size." |
+| no more male or female members than the household's counts | API | "Household members: 2 male and 1 female are entered, more than the 1 male and 2 female the household says. Correct the members' gender or the household's counts." |
 
 ### Location
 
@@ -143,21 +145,21 @@ Messages are the English defaults.
 
 | Field | Rule | Where | Message |
 | --- | --- | --- | --- |
-| Cooperative / union / cluster member | required, Yes or No | UI, API | "…: \"…\" is not one of the choices. Pick one from the list." |
-| Cooperative / union name | shown and required when a member | UI | upstream "required" |
+| Cooperative / union / cluster member | optional, Yes or No | UI, API | "…: \"…\" is not one of the choices. Pick one from the list." |
+| Cooperative / union name, cluster role, primary commodity | optional, shown when a member | UI | — |
 
 ## Files and documents
 
 | Rule | Value | Where | Message |
 | --- | --- | --- | --- |
 | Categories | identity, bank, land, representative, farmer, other | metadata | — |
-| Required | identity document (type + at least one file); all others optional | UI | upstream "required" |
+| Required | none | — | — |
 | Files per category | up to 5 | UI | "Up to 5 files can be attached here. Remove one to add another." |
 | Types | PDF, JPG, JPEG, PNG | UI | "scan.docx cannot be attached here. Choose a PDF, JPG, JPEG or PNG file." |
 | Size | ≤ 2 MB per file | UI | "The file is larger than 2 MB. Choose a smaller file, or scan it again at a lower resolution." |
 | Server limit | PNG/JPEG/WebP ≤ 5 MB, PDF ≤ 10 MB, content sniffed (the extension must match the bytes) | API (core) | core's text, e.g. "File content could not be identified as an allowed type." |
 | Land certificate (lands table) | one file, same types and size | UI | as above |
-| Farmer photo | 4:5 portrait, JPEG/PNG/WebP input converted to JPEG, ≤ 100 KB after resizing to 750 px | UI | see Photo |
+| Farmer photo | optional; 4:5 portrait, JPEG/PNG/WebP input converted to JPEG, ≤ 100 KB after resizing to 750 px | UI | see Photo |
 
 The UI is stricter than the server, so a user of the form never reaches the
 server's file messages; only an API client can. Those messages are core's and

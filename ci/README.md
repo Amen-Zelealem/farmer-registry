@@ -21,7 +21,7 @@ repository read-only. In order:
 1. `pytest test/unit`, with a coverage report (below).
 2. Syntax checks (`bash -n`) and shell harnesses (`test/integration/test-*-shell.sh`) for the deploy, fresh-install,
    staging and services scripts.
-3. `ci/environments.py` for dev, staging and staging-legacy.
+3. `ci/environments.py` for dev, staging, staging-legacy and prod.
 4. `scripts/check_doc_links.py`: local links in `README.md`, `farmer-extension/README.md` and `docs/`.
 
 Its Python dependencies are [`validation/requirements.txt`](validation/requirements.txt).

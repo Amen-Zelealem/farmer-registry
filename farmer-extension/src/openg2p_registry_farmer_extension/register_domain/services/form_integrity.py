@@ -370,7 +370,7 @@ def _get(row, key: str):
 
 # On a farmer's form a household is picked or entered, never both and never
 # required alongside the other: its sections are checked once the submission
-# holds a household (household_intake.py checks that one of the two exists).
+# holds a household. A farmer needs no household at all (household_intake.py).
 OPTIONAL_HOUSEHOLD_REGISTERS = ("Household", "HouseholdMember")
 
 

@@ -126,7 +126,8 @@
     searches it by (dci_id_type_columns in the Helm values), so a receiver can search the person
     again with any of them: UIN is the Fayda ID (foundational_id); FARMER_ID the farmer's Farmer ID
     (functional_record_id, the type OpenG2P's G2P-5719 gave it), FID a household member's own
-    registry ID (functional_record_id); RID the Fayda registration ID (rid). An ID the person does
+    registry ID (functional_record_id); RID the Fayda registration ID (rid). The FIN (fin) is not
+    listed: partners do not search by it (the Fayda ID takes the FAN only). An ID the person does
     not have is left out, never filled with another one, and a TEMP- ID (the platform's placeholder
     before the real ID is issued) is not an ID to keep. UIN comes first when there is one, so a
     receiver that reads only the first entry gets the value it always did. -#}

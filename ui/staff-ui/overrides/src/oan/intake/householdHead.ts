@@ -1,5 +1,5 @@
 import { getWidgetValue, setValueByPath, setValues } from '@openg2p/registry-widgets';
-import { FARMER, isTrue, MEMBERS_WIDGET, personKey, type Row } from './roster';
+import { FARMER, HOUSEHOLD, isTrue, MEMBERS_WIDGET, personKey, type Row } from './roster';
 import { onWidgetMounted, widgetConfig } from './widgetConfigs';
 
 // The farmer who answered Yes to Household Head is the head among the members,
@@ -96,6 +96,18 @@ function withoutRow(rows: Row[], index: number): Row[] {
 }
 
 /**
+ * Whether an existing household was picked. Once a submission is saved the
+ * farmer is linked to the household entered in the same form, which is not a
+ * pick (household_intake.check_farmer_household on the server).
+ */
+function pickedAnotherHousehold(values: Values, head: Row | undefined): boolean {
+    const link = farmerValue(values, 'link_internal_record_id');
+    if (blank(link)) return false;
+    const entered = getWidgetValue(values, `${HOUSEHOLD}.internal_record_id` as never, 'internal_record_id');
+    return link !== entered && link !== head?.link_internal_record_id;
+}
+
+/**
  * The members rows with the farmer's head row in place, or null when they are
  * already right. Nothing changes while the Household Head answer or the
  * farmer's names are missing.
@@ -106,7 +118,7 @@ export function rowsWithFarmerHead(values: Values, rows: Row[]): Row[] | null {
     const farmer = farmerHeadRow(values);
     if (!farmer) return null;
     const index = farmerRowIndex(rows, farmer);
-    const picked = !blank(farmerValue(values, 'link_internal_record_id'));
+    const picked = pickedAnotherHousehold(values, rows[index]);
     if (isTrue(answer) && !picked) {
         if (index < 0) return [{ ...farmer, edit_action: 'ADD' }, ...rows];
         if (same(rows[index], farmer)) return null;

@@ -1,0 +1,16 @@
+# CI environment contract, not a Helm values overlay. Contains no credentials.
+# Prod is ATI's oan-cluster (Rancher rancher.ati.gov.et), installed from oan-helm's environments/ati (branch
+# ati-release): values/domain.yaml, values/hosts/farmer.yaml and values/farmer.yaml, then the prod layers of this
+# directory. Hosts are <name>-oan.ati.gov.et. No connector runs on prod yet.
+environment: prod
+namespace: farmer
+release: farmer-registry
+kubeconfigCredential: prod-farmer-kubeconfig
+registryHostname: farmer-registry-oan.ati.gov.et
+staffIssuer: https://keycloak-oan.ati.gov.et/realms/staff
+connectorRelease: farmer-registry-connector
+registryDatabase: farmer_registry
+idGeneratorDatabase: farmer_registry_idgenerator
+apiServers:
+  - https://rancher.ati.gov.et/k8s/clusters/c-m-jxz2kvq4
+platform: 1.2.2-rc.625

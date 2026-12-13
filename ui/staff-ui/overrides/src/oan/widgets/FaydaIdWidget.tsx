@@ -6,7 +6,7 @@ import { owtFieldInputClass, useBaseWidget, useWidgetContext, type BaseWidgetCon
 export const FAYDA_ID_WIDGET = 'oan-fayda-id';
 
 /**
- * The Fayda ID (FIN, 12 digits, or FAN, 16 digits) text field. It is the
+ * The Fayda ID (the FAN, 16 digits) text field. It is the
  * widget library's text input, as that input renders it, with one difference:
  * the whitespace around what staff typed or pasted is taken off before the
  * library stores and validates the value.

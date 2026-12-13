@@ -49,9 +49,8 @@ def test_core_choice_message_uses_translation():
 
 # Upstream messages that already say what to do, so they are not reworded.
 ALREADY_EXPLAINED = (
-    "were entered; the members must match the size of the group",
-    "update the members or the size so they match",
-    "add every member of the household, including the head",
+    "there must not be more members than the size of the group",
+    "add at least the head of the household",
     "(select the land in the row)",
     # Crop, livestock and farm-input rows that do not belong to the farmer (land_link_validation.py).
     "a row does not belong to this farmer. Add the row again from the farmer's record.",
@@ -130,8 +129,8 @@ def test_every_entry_has_a_unique_key_and_a_valid_pattern():
 
 def test_the_member_count_message_keeps_its_numbers():
     assert reword("Members entered: 2 male / 1 female, but the household says 1 male / 2 female") == (
-        "Household members: 2 male and 1 female are entered, but the household says 1 male and 2 female. "
-        "Correct the members' gender or the household's counts so they match.")
+        "Household members: 2 male and 1 female are entered, more than the 1 male and 2 female the household "
+        "says. Correct the members' gender or the household's counts.")
 
 
 def test_an_unknown_household_id_says_the_household_was_not_found():
@@ -148,38 +147,38 @@ def test_an_unknown_household_message_uses_the_translation():
     text = "link_internal_record_id 'x' does not exist in register 'Household'"
     assert reword(text, {"upstream_link_not_found": "No such {register_lower}."}) == "No such household."
 
-def test_the_finalize_members_message_with_its_count_is_reworded():
-    # What finalize raised on New Dev on 16 Nov: the size and a hint after '; '.
-    text = ("Household members must be entered before the submission can be finalized (3 expected); "
-            "add every member of the household, including the head")
+def test_the_finalize_members_message_with_its_hint_is_reworded():
+    # The hint comes after '; '.
+    text = ("Household members must be entered before the submission can be finalized; "
+            "add at least the head of the household")
     assert reword(text) == (
-        "Household members: none are entered (3 expected). Add every member, including the head, before submitting.")
+        "Household members: none are entered. Add at least the head before submitting.")
     assert reword("Household members must be entered before the submission can be finalized") == (
-        "Household members: none are entered. Add every member, including the head, before submitting.")
+        "Household members: none are entered. Add at least the head before submitting.")
 
 
 def test_the_members_count_message_is_reworded():
-    text = "Household size_of_group is 3 but 1 member(s) were entered; the members must match the size of the group"
-    assert reword(text).startswith("Household members: 1 entered, but the household size is 3.")
+    text = "Household size_of_group is 3 but 4 member(s) were entered; there must not be more members than the size of the group"
+    assert reword(text).startswith("Household members: 4 entered, but the household size is 3.")
 
 
 def test_every_problem_of_a_joined_refusal_is_reworded():
     text = ("Farmer location: Kebele is empty; Household information must be entered before the submission "
-            "can be finalized; Household size_of_group is 2 but 1 member(s) were entered; the members must "
-            "match the size of the group")
+            "can be finalized; Household size_of_group is 2 but 3 member(s) were entered; there must not "
+            "be more members than the size of the group")
     assert reword(text) == (
         "Farmer location: Kebele is empty; "
         "Household: the household information is empty. Fill it in before submitting.; "
-        "Household members: 1 entered, but the household size is 2. Add or remove members, or correct the "
-        "household size, so they match.")
+        "Household members: 3 entered, but the household size is 2. Remove members, or correct the "
+        "household size.")
     assert reword("Something unknown; another") == "Something unknown; another"
 
 
 def test_the_household_s_own_member_count_check_is_said_plainly():
-    text = ("size_of_group is 3 but 2 household member(s) are recorded; "
-            "update the members or the size so they match")
-    assert reword(text) == ("Household members: 2 entered, but the household size is 3. Add or remove members, "
-                            "or correct the household size, so they match.")
+    text = ("size_of_group is 3 but 4 household member(s) are recorded; "
+            "there must not be more members than the size of the group")
+    assert reword(text) == ("Household members: 4 entered, but the household size is 3. Remove members, "
+                            "or correct the household size.")
 
 
 def test_a_row_on_a_land_that_is_not_the_farmer_s_names_no_internal_id():

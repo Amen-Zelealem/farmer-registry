@@ -7,6 +7,7 @@ from uuid import uuid4
 from openg2p_registry_core.interfaces import G2PPayloadEnricherInterface
 from sqlalchemy import select
 
+from ..land_lookup import enrich_lands, message_id_of
 from .transform import intake_sections
 
 
@@ -106,4 +107,5 @@ class OdkToFarmerIntakeEnricher(G2PPayloadEnricherInterface):
                 raise ValueError("Household head: enter the ODK Farmer ID of one approved registered head with a household")
             raw["matched_household_id"] = matches[0].link_internal_record_id
         raw["oan_intake_sections"] = intake_sections(raw)
+        enrich_lands(raw["oan_intake_sections"], "ODK", message_id_of(data))
         return raw

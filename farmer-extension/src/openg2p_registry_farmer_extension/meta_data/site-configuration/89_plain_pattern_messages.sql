@@ -35,12 +35,13 @@ $$;
 
 UPDATE "public"."g2p_register_sections"
 SET "section_ui_schema" = pg_temp.oan_plain_pattern_messages("section_ui_schema"::jsonb, '{
-  "fayda_fin_format": "Enter a 12-digit FIN or a 16-digit FAN, digits only.",
+  "fayda_fin_format": "Enter the 16-digit FAN, digits only.",
   "fayda_rid_format": "Enter the 29-digit RID, digits only.",
   "name_letters_only": "Use letters only; spaces, apostrophes and hyphens are allowed.",
+  "name_amharic_only": "Use Amharic (Ethiopic script) letters only, with single spaces between words.",
   "phone_ethiopian_mobile": "Enter a mobile number such as 0912345678 or +251912345678.",
   "email_format": "Enter an email address such as name@example.org.",
   "country_code_format": "Enter a 2-letter country code, such as ET.",
   "plus_code_format": "Enter a plus code such as 8FVC9G8F+6W."
 }'::jsonb)
-WHERE "section_ui_schema"::text ~ '"patternMessage": "(fayda_fin_format|fayda_rid_format|name_letters_only|phone_ethiopian_mobile|email_format|country_code_format|plus_code_format)"';
+WHERE "section_ui_schema"::text ~ '"patternMessage": "(fayda_fin_format|fayda_rid_format|name_letters_only|name_amharic_only|phone_ethiopian_mobile|email_format|country_code_format|plus_code_format)"';

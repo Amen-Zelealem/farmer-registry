@@ -1,5 +1,5 @@
-import { createElement } from 'react';
-import { FileInputWidget, HeaderSectionWidget, widgetRegistry } from '@openg2p/registry-widgets';
+import { type ComponentType, createElement } from 'react';
+import { FileInputWidget, HeaderSectionWidget, ParentLookupWidget, widgetRegistry } from '@openg2p/registry-widgets';
 import { AGE_FROM_BIRTH_DATE_WIDGET, AgeFromBirthDateWidget } from './AgeFromBirthDateWidget';
 import { DOCUMENT_SLOT_VARIANT, DOCUMENTS_VARIANT, DocumentsWidget } from './DocumentsWidget';
 import { EnumeratorPositionWidget } from './EnumeratorPositionWidget';
@@ -7,8 +7,12 @@ import { FAYDA_ID_WIDGET, FaydaIdWidget } from './FaydaIdWidget';
 import { FileCellWidget } from './FileCellWidget';
 import { FARMER_PHOTO_VARIANT, FarmerPhotoWidget } from './FarmerPhotoWidget';
 import { GeoPointWidget } from './GeoPointWidget';
+import { LAND_ACTIONS_VARIANT, LandActionsWidget } from './LandActionsWidget';
+import { LAND_CERTIFICATE_VARIANT, LandCertificateWidget } from './LandCertificateWidget';
 import { LocalNameWidget } from './LocalNameWidget';
+import { PARCEL_SHAPE_VARIANT, ParcelShapeWidget } from './ParcelShapeWidget';
 import { installCalendarPopupPlacement } from './calendarPopup';
+import { installPanelSpacing } from './panelSpacing';
 import { recordWidgetConfigs } from '../intake/widgetConfigs';
 
 // The farmer photo is a "header-section" widget in the section metadata, so the
@@ -51,6 +55,24 @@ widgetRegistry.register({ widget: 'oan-file-cell', component: FileCellWidget as 
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
 widgetRegistry.register({ widget: 'oan-enumerator-position', component: EnumeratorPositionWidget as never });
 widgetRegistry.register({ widget: 'oan-local-name', component: LocalNameWidget as never });
+
+// Lands table cells drawn in the table as well as in the row's dialog: the table
+// renders a cell's widget only for "select" and "parent-lookup" columns, so these
+// are parent-lookup variants. The parcel shape (View map), the certificate
+// (Preview, and the file cell in the dialog) and the Actions column (Validate).
+const PARENT_LOOKUP_VARIANTS: Record<string, ComponentType<any>> = {
+    [PARCEL_SHAPE_VARIANT]: ParcelShapeWidget,
+    [LAND_CERTIFICATE_VARIANT]: LandCertificateWidget,
+    [LAND_ACTIONS_VARIANT]: LandActionsWidget,
+};
+
+function ParentLookupOrVariant(props: Props) {
+    const variant = PARENT_LOOKUP_VARIANTS[String(props.config['widget-variant'] ?? '')];
+    return createElement(variant ?? ParentLookupWidget, props as never);
+}
+
+widgetRegistry.register({ widget: 'parent-lookup', component: ParentLookupOrVariant });
+
 // The estimated age, filled from the birth date (the library has no calculated fields).
 widgetRegistry.register({ widget: AGE_FROM_BIRTH_DATE_WIDGET, component: AgeFromBirthDateWidget as never });
 // The Fayda ID field: the library's text input, with the whitespace around a
@@ -60,6 +82,9 @@ widgetRegistry.register({ widget: FAYDA_ID_WIDGET, component: FaydaIdWidget });
 // The Ethiopian-calendar date popup is lifted out of clipping ancestors
 // (G2R-642); one fix covers every date entry that renders it.
 installCalendarPopupPlacement();
+
+// Space between the tables stacked in one section (panelSpacing.ts).
+installPanelSpacing();
 
 // Record every registered widget's config while it is on screen, for the
 // intake Next guard (src/oan/intake/). Last, so it wraps OAN's widgets too.

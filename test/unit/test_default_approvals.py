@@ -44,7 +44,7 @@ def test_each_stage_is_completed_by_the_named_officer_or_admin():
 def test_existing_databases_are_moved_in_place_and_nothing_else_is_rewritten():
     files = sorted(p.name for p in OAN_SEEDS.glob("*.sql"))
     assert files == ["10_approval_policy.sql", "20_approval_stage.sql", "30_approver_rule.sql",
-                     "50_either_officer_or_admin.sql"]
+                     "50_either_officer_or_admin.sql", "60_pula_approver.sql", "61_nrlais_approver.sql"]
     update = (OAN_SEEDS / "50_either_officer_or_admin.sql").read_text()
     stage_sql = (OAN_SEEDS / "20_approval_stage.sql").read_text()
     seeded_stage_ids = re.findall(r"\('([0-9a-f-]{36})','registry\.", stage_sql)

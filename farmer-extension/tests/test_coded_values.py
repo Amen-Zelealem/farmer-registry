@@ -125,7 +125,27 @@ def test_has_national_id_with_a_fayda_id_is_accepted():
 ])
 def test_has_national_id_without_a_fayda_id_is_refused(record):
     assert coded_values.fayda_problem(record, SAY) == (
-        "Has a Fayda ID: answered Yes, but no Fayda ID (FAN or FIN) is entered. Enter the Fayda ID (FAN or FIN), or answer No.")
+        "Has a Fayda ID: answered Yes, but no Fayda ID (FAN) is entered. Enter the Fayda ID (FAN), or answer No.")
+
+
+def test_a_fin_counts_as_the_national_id():
+    """The Fayda ID takes the FAN only; a record that came with a FIN (ODK, file import, partner) is not refused."""
+    assert coded_values.fayda_problem({"has_national_id": True, "foundational_id": "", "fin": "123456789012"}, SAY) is None
+
+
+def test_the_fin_is_12_digits_or_empty():
+    assert coded_values.fin_problem({"fin": "123456789012"}, SAY) is None
+    assert coded_values.fin_problem({"fin": ""}, SAY) is None and coded_values.fin_problem({}, SAY) is None
+    assert coded_values.fin_problem({"fin": "1234567890123456"}, SAY) == 'FIN: "1234567890123456" is not a FIN. A FIN is 12 digits.'
+
+
+@pytest.mark.parametrize("register", ["Farmer", "HouseholdMember"])
+def test_a_wrong_fin_is_refused_for_farmers_and_members(register, monkeypatch):
+    async def no_master_data(records, say, register="Farmer"):
+        return []
+    monkeypatch.setattr(coded_values, "stored_value_problems", no_master_data)
+    problems = asyncio.run(coded_values.coded_value_problems([{"fin": "12345"}], SAY, register))
+    assert problems == ['FIN: "12345" is not a FIN. A FIN is 12 digits.']
 
 
 def test_a_partial_update_that_does_not_carry_the_fayda_id_is_not_judged():
@@ -240,6 +260,20 @@ def test_a_register_s_fields_are_checked_against_their_own_lists(monkeypatch):
     assert asyncio.run(coded_values.coded_value_problems([record], SAY, "Land")) == [
         "Unit: choose one of Hectare, Acre."]
     assert asyncio.run(coded_values.coded_value_problems([{"unit": "HECTARE"}], SAY, "Land")) == []
+
+
+def test_current_land_use_is_not_checked_so_wording_from_gen_1_is_kept(monkeypatch):
+    rows = [{"attribute_id": "CURRENT_LAND_USE", "value_code": "AGRICULTURAL", "value_display": "Agricultural"},
+            {"attribute_id": "LAND_SIZE_UNIT", "value_code": "HECTARE", "value_display": "Hectare"}]
+    monkeypatch.setattr(coded_values, "_client", lambda: _Client(rows=rows))
+    # a value Gen 1 production holds that the list does not have
+    assert asyncio.run(coded_values.coded_value_problems(
+        [{"current_land_use": "Rain fed annual crops", "unit": "HECTARE"}], SAY, "Land")) == []
+    assert asyncio.run(coded_values.master_data_unchecked([{"current_land_use": "Built up area"}], "Land")) is False
+    # the Land's other coded fields are still checked
+    assert asyncio.run(coded_values.coded_value_problems(
+        [{"current_land_use": "Rain fed annual crops", "unit": "FURLONG"}], SAY, "Land")) == [
+        "Unit: choose one of Hectare."]
 
 
 def test_a_code_master_data_adds_is_accepted_without_a_code_change(monkeypatch):

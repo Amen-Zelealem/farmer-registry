@@ -11,7 +11,8 @@ CREATE OR REPLACE FUNCTION pg_temp.oan_section_ids() RETURNS text[] LANGUAGE sql
     'farmer_socio_economic_health', 'farmer_location', 'farmer_photo', 'farmer_phones', 'farmer_documents',
     'farmer_household_lookup', 'household_information', 'farmer_membership', 'farmer_lands',
     'farmer_land_summary', 'farmer_crops', 'farmer_crops_intake', 'farmer_livestock', 'farmer_livestock_intake',
-    'farmer_farm_inputs', 'farmer_farm_inputs_intake', 'farmer_enumerator', 'farmer_email']
+    'farmer_farm_inputs', 'farmer_farm_inputs_intake', 'farmer_enumerator', 'farmer_email',
+    'farmer_data_migration']
 $$;
 
 -- Names: an OAN section's id, mnemonic and UI section-id are one string; an
@@ -66,6 +67,7 @@ BEGIN
     WHERE section_id = ANY (pg_temp.oan_section_ids())
       AND tab_section_id IS DISTINCT FROM
           CASE tab_id WHEN 'a1a4d25a-1cd4-4356-abac-72482721' THEN 'farmer_intake__'
+                      WHEN 'b447ab26-cef8-4fee-b7d6-b9165c066da3' THEN 'farmer_migration_intake__'
                       WHEN '9055ab43-c85d-4833-bd00-ca657bb72651' THEN 'household_intake__' END || section_id) o;
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'OAN attachments not named <tab>__<section>: %', found;
@@ -129,14 +131,16 @@ BEGIN
 
   SELECT string_agg(form_id, ', ') INTO found
   FROM "public"."g2p_intake_form_definitions"
-  WHERE form_id NOT IN ('a1a4d25a-1cd4-4356-abac-8782382649', '9055ab43-c85d-4833-bd00-ca657bb72650');
+  WHERE form_id NOT IN ('a1a4d25a-1cd4-4356-abac-8782382649', '2435238a-43be-4547-87a1-711206444afd',
+                        '9055ab43-c85d-4833-bd00-ca657bb72650');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Unexpected intake forms: %', found;
   END IF;
 
   SELECT string_agg(tab_id, ', ') INTO found
   FROM "public"."g2p_intake_form_ui_tabs"
-  WHERE tab_id NOT IN ('a1a4d25a-1cd4-4356-abac-72482721', '9055ab43-c85d-4833-bd00-ca657bb72651');
+  WHERE tab_id NOT IN ('a1a4d25a-1cd4-4356-abac-72482721', 'b447ab26-cef8-4fee-b7d6-b9165c066da3',
+                       '9055ab43-c85d-4833-bd00-ca657bb72651');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Unexpected intake tabs: %', found;
   END IF;
@@ -234,7 +238,8 @@ BEGIN
                ('farmer_membership'), ('farmer_lands'), ('farmer_livestock'),
                ('farmer_farm_inputs'), ('farmer_household_lookup'), ('household_information'),
                ('farmer_location'), ('farmer_crops'), ('farmer_phones'),
-               ('farmer_email'), ('farmer_land_summary'), ('farmer_enumerator'), ('farmer_documents')) e(section_id)
+               ('farmer_email'), ('farmer_land_summary'), ('farmer_enumerator'), ('farmer_documents'),
+               ('farmer_data_migration')) e(section_id)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t WHERE t.section_id = e.section_id);
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'OAN sections not on any register tab: %', missing;
@@ -246,7 +251,8 @@ BEGIN
                ('farmer_membership'), ('farmer_lands'), ('farmer_livestock_intake'),
                ('farmer_farm_inputs_intake'), ('farmer_photo'),
                ('household_information'), ('farmer_location'), ('farmer_crops_intake'),
-               ('farmer_phones'), ('farmer_email'), ('farmer_documents')) e(section_id)
+               ('farmer_phones'), ('farmer_email'), ('farmer_documents'),
+               ('farmer_data_migration')) e(section_id)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" t WHERE t.section_id = e.section_id);
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'OAN sections not on the intake form: %', missing;
@@ -363,7 +369,8 @@ BEGIN
   -- Every dropdown's options come from Master Data (widget-data-source type
   -- "api", service "attributes"); a yes/no is a boolean, not a list. The one
   -- exception is the display of a code the server derives (the land
-  -- summary's ownership: owner, tenant or hybrid), which nobody chooses.
+  -- summary's ownership: owner, tenant or hybrid), which nobody chooses. A
+  -- value an integration sets, such as the Fayda ID status, is read-only text.
   IF EXISTS (
     SELECT 1 FROM "public"."g2p_register_sections", jsonb_path_query(section_ui_schema, 'strict $.**') w
     WHERE section_id = ANY (pg_temp.oan_section_ids())
@@ -468,7 +475,6 @@ BEGIN
     jsonb_path_query(s.section_ui_schema,
       'lax $.** ? (@.widget != null && (@."widget-id" == "first_name" || @."widget-id" == "middle_name" || @."widget-id" == "last_name"
         || @."widget-id" == "first_name_local" || @."widget-id" == "middle_name_local" || @."widget-id" == "last_name_local"
-        || @."widget-id" == "first_name_amharic" || @."widget-id" == "father_name_amharic" || @."widget-id" == "grandfather_name_amharic"
         || @."column-key" == "first_name" || @."column-key" == "middle_name" || @."column-key" == "last_name"
         || @."column-key" == "first_name_local" || @."column-key" == "middle_name_local" || @."column-key" == "last_name_local"))') w
   WHERE (w #>> '{widget-data-validation,pattern}') IS NULL
@@ -480,6 +486,32 @@ BEGIN
      OR '  ' ~ (w #>> '{widget-data-validation,pattern}');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Name widgets must carry the name rule (19_name_rules.sql): %', found;
+  END IF;
+END $$;
+
+-- The names in Amharic take Ethiopic letters only (19_name_rules.sql, G2R-625).
+DO $$
+DECLARE
+  found text;
+BEGIN
+  SELECT string_agg(DISTINCT s.section_id || '.' || COALESCE(w->>'column-key', w->>'widget-id'), ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema,
+      'lax $.** ? (@.widget != null && (@."widget-id" == "first_name_amharic" || @."widget-id" == "father_name_amharic"
+        || @."widget-id" == "grandfather_name_amharic" || @."column-key" == "first_name_amharic"
+        || @."column-key" == "father_name_amharic" || @."column-key" == "grandfather_name_amharic"))') w
+  WHERE (w #>> '{widget-data-validation,pattern}') IS NULL
+     OR (w #>> '{widget-data-validation,maxLength}') IS DISTINCT FROM '100'
+     OR (w #>> '{widget-data-validation,patternMessage}') IS DISTINCT FROM 'Use Amharic (Ethiopic script) letters only, with single spaces between words.'
+     OR NOT ('አበበ ከበደ' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR NOT (E'\u1308\u135D' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR 'Abebe' ~ (w #>> '{widget-data-validation,pattern}')
+     OR 'አበበ  ከበደ' ~ (w #>> '{widget-data-validation,pattern}')
+     -- A combining mark follows a letter; alone, or as a word by itself, it is no name.
+     OR E'\u135D' ~ (w #>> '{widget-data-validation,pattern}')
+     OR E'\u12A0\u1260\u1260 \u135F' ~ (w #>> '{widget-data-validation,pattern}');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Amharic name widgets must carry the Ethiopic rule (19_name_rules.sql): %', found;
   END IF;
 END $$;
 
@@ -519,7 +551,7 @@ BEGIN
 END $$;
 
 -- Every label in Personal information is a key that has English text, and the
--- Fayda ID label names both forms (the field takes a FAN or a FIN).
+-- Fayda ID label names the FAN (the field takes the FAN; the FIN is the farmer's fin).
 DO $$
 DECLARE
   found text;
@@ -538,8 +570,8 @@ BEGIN
   END IF;
 
   IF EXISTS (SELECT 1 FROM "public"."registry_languages" l
-             WHERE l."is_default" AND l."domain_translation"::jsonb ->> 'fayda_fin' IS DISTINCT FROM 'Fayda ID (FAN or FIN)') THEN
-    RAISE EXCEPTION 'The Fayda ID label must read "Fayda ID (FAN or FIN)"';
+             WHERE l."is_default" AND l."domain_translation"::jsonb ->> 'fayda_fin' IS DISTINCT FROM 'Fayda ID (FAN)') THEN
+    RAISE EXCEPTION 'The Fayda ID label must read "Fayda ID (FAN)"';
   END IF;
 END $$;
 
@@ -550,19 +582,29 @@ DO $$
 DECLARE
   found text;
 BEGIN
-  -- Fayda ID: a 12-digit FIN or a 16-digit FAN, digits only.
+  -- Fayda ID: the 16-digit FAN, digits only. A 12-digit FIN is refused: it is the farmer's fin.
   SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
   FROM public.g2p_register_sections s,
     jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-id" == "foundational_id" && @.widget != null)') w
   WHERE (w #>> '{widget-data-validation,pattern}') IS NULL
-     OR NOT ('123456789012' ~ (w #>> '{widget-data-validation,pattern}'))
      OR NOT ('1234567890123456' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR '123456789012' ~ (w #>> '{widget-data-validation,pattern}')
      OR '12345678901' ~ (w #>> '{widget-data-validation,pattern}')
      OR '1234567890123' ~ (w #>> '{widget-data-validation,pattern}')
      OR '12345678901234567' ~ (w #>> '{widget-data-validation,pattern}')
      OR '12345678901A' ~ (w #>> '{widget-data-validation,pattern}');
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'The Fayda ID must take a 12-digit FIN or a 16-digit FAN only: %', found;
+    RAISE EXCEPTION 'The Fayda ID must take a 16-digit FAN only: %', found;
+  END IF;
+
+  -- FIN and its status, description and expiry date: kept, never shown (the
+  -- FIN's 12-digit rule is on the server, coded_values.fin_problem).
+  SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@.widget != null && (@."widget-id" like_regex "^fin(_status|_description|_expiry_date)?$"
+                                                          || @."column-key" like_regex "^fin(_status|_description|_expiry_date)?$"))') w;
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'The FIN is not shown on any screen: %', found;
   END IF;
 
   -- Phone number: an Ethiopian mobile number (19_phone_rules.sql).
@@ -613,15 +655,11 @@ BEGIN
     RAISE EXCEPTION 'Required widgets that the server cannot check (their path is not of the section''s register): %', found;
   END IF;
 
-  -- The fields every farmer must have are required in the metadata.
+  -- Gen1 asks for a farmer's First Name and Father's Name (the middle name) and
+  -- nothing else, so they are required in the metadata
+  -- (89_zz_gen1_required_parity.sql).
   SELECT string_agg(id, ', ') INTO found FROM (VALUES
-      ('farmer_personal_details', 'first_name'), ('farmer_personal_details', 'last_name'),
-      ('farmer_personal_details', 'gender'), ('farmer_personal_details', 'marital_status'),
-      ('farmer_personal_details', 'education_level'),
-      ('farmer_membership', 'is_primary_cooperative_member'), ('farmer_membership', 'is_cooperative_union_member'),
-      ('farmer_membership', 'is_farmer_cluster_member'),
-      ('farmer_socio_economic_health', 'disabled'), ('farmer_location', 'farmer_geo_hierarchy'),
-      ('farmer_documents', 'identity_document_type'), ('farmer_documents', 'identity_document_1')
+      ('farmer_personal_details', 'first_name'), ('farmer_personal_details', 'middle_name')
     ) r(section_id, widget_id) JOIN LATERAL (SELECT r.section_id || '.' || r.widget_id AS id) i ON true
   WHERE NOT EXISTS (
     SELECT 1 FROM public.g2p_register_sections s,
@@ -629,6 +667,36 @@ BEGIN
     WHERE s.section_id = r.section_id AND w->>'widget-id' = r.widget_id);
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields every farmer must have are not required in the section metadata: %', found;
+  END IF;
+
+  -- Nothing else is required, and no rule makes a field required: a field is
+  -- mandatory only where Gen1 makes it so (the names above; a land row's
+  -- ownership type and area; a crop; a livestock row's type and number; a
+  -- phone row's number and type), plus the parent link and the land unit.
+  SELECT string_agg(DISTINCT s.section_id || '.' || COALESCE(w->>'widget-id', w->>'column-key'), ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-required" == true)') w
+  WHERE COALESCE(w->>'widget-id', w->>'column-key') NOT IN
+    ('first_name', 'middle_name', 'link_internal_record_id', 'land_ownership_type', 'land_size', 'unit',
+     'commodity', 'livestock_type', 'head_count', 'phone_number', 'phone_type');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Fields that Gen1 does not require are required in the section metadata: %', found;
+  END IF;
+  SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
+  FROM public.g2p_register_sections s
+  WHERE jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@.action == "require")');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Sections with a "require" rule, which Gen1 has no counterpart for: %', found;
+  END IF;
+
+  -- No field of the membership, documents or photo sections is required.
+  SELECT string_agg(DISTINCT s.section_id || '.' || (w->>'widget-id'), ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema,
+      'lax $.**.widgets[*] ? (@."widget-required" == true || @."widget-data-options".actions[*].action == "require")') w
+  WHERE s.section_id IN ('farmer_membership', 'farmer_documents', 'farmer_photo');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Fields that must be optional are required in the section metadata: %', found;
   END IF;
 END $$;
 

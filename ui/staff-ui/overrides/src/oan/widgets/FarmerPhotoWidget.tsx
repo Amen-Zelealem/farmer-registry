@@ -50,7 +50,8 @@ const readAsDataUrl = (blob: Blob): Promise<string> =>
 // counts: anything else, including a 200 without one, is a failure.
 async function uploadPhoto(file: File): Promise<string> {
     const body = new FormData();
-    body.append('documents', file);
+    // The document store refuses a name with more than one dot, as phone and screenshot names often have.
+    body.append('documents', file, file.name.replace(/\.(?=.*\.)/g, '-'));
     body.append('bucket', 'documents');
     const response = await fetch(UPLOAD_URL, {
         method: 'POST',

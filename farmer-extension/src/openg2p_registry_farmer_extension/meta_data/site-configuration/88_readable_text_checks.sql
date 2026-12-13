@@ -34,7 +34,7 @@ BEGIN
                    'action_label', 'search_placeholder', 'select_record_label')
     AND kv.value !~ '^[a-z]+(_[a-z]+)*_document_[1-5]$'
     AND v.txt <> 'DD/MM/YYYY'
-    AND NOT (s.section_id = 'farmer_identity' AND kv.key = 'widget-label'
+    AND NOT (s.section_id = 'farmer_data_migration' AND kv.key = 'widget-label'
              AND kv.value = 'psut' AND v.txt = 'PSUT')
     AND (v.txt ~ '_' OR v.txt ~ '^[A-Z][A-Z0-9 /-]{3,}$');
   IF found IS NOT NULL THEN

@@ -84,7 +84,7 @@ registry is the source (`meta_data/50_outgestion.sql`, templates in
 |---|---|
 | Lookup | the signed, consent-checked DCI search on the partner API. Its response is the farmer extension's own template plus a `farmer_reference` block: every Farmer-tab field except the Fayda verification, the documents and the staff who created or approved the record (identity and other IDs, names in English and the farmer's own language, personal, socio-economic and health details, all phone numbers, email, address, map pin and location), and the photo as its bytes with a SHA-256 (`register_domain/services/dci_photo.py`). Its approval time is the latest approval of the farmer or of one of its phone numbers. `templates/farmer_dci_search_response.j2` is upstream's template unchanged with the block as its last object; `test/unit/test_dci_search_response.py` fails when upstream's template changes until it is copied in again. A Consent Manager policy with scope `farmer_reference` releases that block only; `meta_data/data-scopes/farmer_reference.json` lists its fields |
 | Search keys | a partner (Crop, Livestock, or a system outside OpenG2P) finds a farmer by any ID it has: `FARMER_ID` or `FID` (Farmer ID, `functional_record_id`, every farmer has one), `UIN` / `FAN` / `FIN` (Fayda ID, `foundational_id`, optional) or `RID` (Fayda registration ID, `rid`, optional), as an `idtype-value` query or an `expression` (`$or` for "any of these IDs"). The types are set in the Helm values (`REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS`, `..._DCI_ALLOWED_SEARCH_FIELDS`), not left to the platform defaults. The record's `identifier` lists send each ID the person has under the same type, so a receiver can search again with any of them; the farmer's Farmer ID is sent as `FARMER_ID` (OpenG2P's G2P-5719) and a household member's own ID as `FID`; a farmer without a Fayda ID is never sent with the Farmer ID labelled `UIN` (`test/unit/test_dci_identifiers.py`) |
-| Change notice | outgestion publishes `farmer-registry.farmer-profile.changed.v1` (event id, farmer id, FIN or FAN; no personal details) to the WebSub topic of the same name (Kafka `farmer_registry_farmer_profile_changed_v1`) on every approved farmer change; receivers fetch the details through the lookup |
+| Change notice | outgestion publishes `farmer-registry.farmer-profile.changed.v1` (event id, farmer id, FAN and FIN when the farmer has them; no personal details) to the WebSub topic of the same name (Kafka `farmer_registry_farmer_profile_changed_v1`) on every approved farmer change; receivers fetch the details through the lookup |
 | Seed | `LOAD_TEMPLATES=true` uploads both templates (`farmer_dci_search_response.j2`, `farmer_registry_farmer_profile_changed_v1.j2`); the Farmer register's `outgest_applicable` is on |
 
 Per deployment, outside this repository:
@@ -129,8 +129,8 @@ still saves its coordinates, and the location is chosen from the lists.
 
 ### Documents
 
-Six categories, each with the kind of document and up to five files; only the
-identity document is required (`12_form_sections.sql`). The staff UI stores one
+Six categories, each with the kind of document and up to five files; all are
+optional (`12_form_sections.sql`). The staff UI stores one
 file per file widget label, so a category is five upstream file widgets
 (`<category>_1` .. `_5`) shown as one list. A new file goes to the first free
 slot; a saved document keeps its slot, since it is stored under that label.
@@ -299,3 +299,38 @@ The db-seed image carries configuration only. The OAN theme (palette, background
 logo) and the sample data are checked out from OAN `openg2p-data` at one pinned
 `OPENG2P_DATA_REF`; `scripts/themes/build_theme_sql.py farmer` renders the theme into
 `site-configuration/90_oan_theme.sql`. The factory `OpenG2P-theme` row stays as it is today.
+
+## NRLAIS land lookup on intake
+
+The ODK and Pula enrichers fill a new farmer's lands from NRLAIS (`land_lookup.py`):
+
+1. Ask NRLAIS directly (`nrlais_client.py`). A parcel, or "no such parcel", is used as it is.
+2. Any other result (timeout, 401, 429, 5xx, time used up) sends that land and those after it to the
+   land service, `POST /v1/lookups`.
+3. Lands still pending stay as entered; the land service updates them after approval.
+
+It never fails an intake. Set on the Celery worker:
+
+| Variable | |
+|---|---|
+| `OAN_LAND_LOOKUP_ENABLED` | `true` turns the whole lookup on |
+| `OAN_NRLAIS_BASE_URL` | `https://<host>/pub-api/v1`; without it step 1 is skipped |
+| `OAN_NRLAIS_API_KEY` | secret; without it step 1 is skipped |
+| `OAN_LAND_LOOKUP_URL`, `OAN_LAND_LOOKUP_API_KEY` | the land service; the key is a secret |
+| `OAN_LAND_LOOKUP_BUDGET_MS` | time for each of the two steps: 8000 by default, 15000 at most |
+
+### Validate in the Lands table
+
+The Lands table has an Actions column with a Validate button (`land_validate.py`,
+`POST /oan/lands/validate` on the staff API, permission `changeRequest:create`). It looks the land
+up as above, then saves the answer the way the land service's NRLAIS messages are saved
+(`NrlaisIngestService.save_change`):
+
+- a land on a form still draft or awaiting approval: on the form, whose approval covers it;
+- a land of the register: a change request in the staff user's name from source
+  `oan-land-validate`. The land service's NRLAIS approver approves it after it has looked the land
+  up in NRLAIS itself and found the same values (its `LAND_SVC_VALIDATE_SOURCE_IDS`); otherwise
+  it waits for an officer.
+
+No answer changes nothing. The staff API needs the same `OAN_LAND_LOOKUP_*` and `OAN_NRLAIS_*`
+settings as the Celery worker.

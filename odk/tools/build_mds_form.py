@@ -36,8 +36,9 @@ the Master Data display in every language until a translation is added.
 Geography belongs to each environment's Master Data, not to the pack: an
 environment migrated from an older catalogue keeps its own unit ids, while an
 environment seeded from the pack serves the pack's P-codes (New Dev does since
-the commons deploy of 28 October 2026: ET01 ... ET01010101, 1362 woredas,
-19535 kebeles). --geography takes a directory
+the commons deploy of 28 October 2026; since openg2p-data #97 these are Gen1's own
+codes: ET01, ET0101, ET010101 or 100106, 10101888001, 1184 woredas, 19942 kebeles,
+not nested). --geography takes a directory
 with that catalogue's levels.json and values.json, in the pack's format, read
 from the environment's Master Data (g2p_geo_levels, g2p_geo_level_values). It
 defaults to the pack's own geography, for an environment seeded from the pack.
@@ -229,19 +230,28 @@ def normalise(name) -> str:
 
 
 def region_bridge(old_regions: list[dict], regions: list[dict]) -> tuple[dict[str, str], dict[str, str]]:
-    """v3 region number -> Master Data region code, by name.
+    """v3 region number -> Master Data region code, by name, else by number.
+
+    The v3 region number is the region's P-code number (1 -> ET01, 14 -> ET14). openg2p-data
+    #97 renamed regions to their Gen1 names (Oromia -> Oromiya, South Ethiopian -> South
+    Ethiopia), so a name that no longer matches falls back to ET + the two-digit number when
+    the geography has that region.
 
     Returns (mapping, unmatched) where unmatched maps an old key to the reason it has no code.
     """
     by_name: dict[str, list[str]] = {}
     for unit in regions:
         by_name.setdefault(normalise(unit["display_name"]), []).append(unit["level_value_id"])
+    codes = {unit["level_value_id"] for unit in regions}
     mapping, unmatched = {}, {}
     for row in old_regions:
         key, name = str(row["name"]), row.get("label::English (en)")
         found = by_name.get(normalise(name), [])
+        by_number = f"ET{int(key):02d}" if key.isdigit() else None
         if len(found) == 1:
             mapping[key] = found[0]
+        elif not found and by_number in codes:
+            mapping[key] = by_number
         else:
             unmatched[key] = (f"region '{name}' is not in the geography" if not found
                               else f"region '{name}' matches {len(found)} regions: {', '.join(found)}")
@@ -306,7 +316,9 @@ def livestock_for_mixed(survey, columns: dict) -> list[dict]:
 # waits as a draft with the reason (required_fields.py). Enketo's regex is
 # JavaScript's, without Unicode classes, so the scripts are code-point ranges.
 TIGRINYA = transform.LANGUAGES["TIGRINYA"]  # the LANGUAGE code whose names are written in Ge'ez
-ETHIOPIC = r"\u1200-\u135A\u135D-\u135F"  # Ge'ez letters and combining marks; not its punctuation or numerals
+ETHIOPIC_LETTERS = r"\u1200-\u135A"  # Ge'ez syllables; not its punctuation or numerals
+ETHIOPIC_MARKS = r"\u135D-\u135F"  # Ge'ez combining marks: they follow a syllable, never stand alone
+ETHIOPIC = ETHIOPIC_LETTERS + ETHIOPIC_MARKS
 NAME_LETTERS = r"'\u2019-"  # apostrophe, right single quote, hyphen (name_rules.py); an escape, as pyxform turns a typed quote into an apostrophe
 ENGLISH_LETTERS = "a-zA-Z" + NAME_LETTERS
 OWN_LETTERS = "a-zA-Z" + ETHIOPIC + NAME_LETTERS  # Latin (Qubee) or Ge'ez
@@ -316,8 +328,9 @@ EN = "constraint_message::English (en)"
 EMAIL_RULE = r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+$"
 
 
-def _words(letters: str, count: int | None = None) -> str:
-    word = f"[{letters}]+"
+def _words(letters: str, count: int | None = None, marks: str = "") -> str:
+    """Words of `letters`; each starts with one of them, and `marks` may only follow."""
+    word = f"[{letters}][{letters}{marks}]*" if marks else f"[{letters}]+"
     return "^" + (" ".join([word] * count) if count else f"{word}( {word})*") + "$"
 
 
@@ -340,11 +353,11 @@ def registry_rules() -> dict[str, dict[str, str]]:
                 EN: "Enter English letters only (an apostrophe or hyphen is allowed), with single spaces "
                     "between words, up to 100 characters."}
             rules[f"{prefix}{part}_name_other"] = {
-                "constraint": (f"({tigrinya} or regex(., '{_words(ETHIOPIC)}')) and "
+                "constraint": (f"({tigrinya} or regex(., '{_words(ETHIOPIC_LETTERS, marks=ETHIOPIC_MARKS)}')) and "
                                f'regex(., "{_words(OWN_LETTERS)}") and string-length(.) <= 100'),
                 EN: name_message}
             rules[f"{prefix}{part}_name_amharic"] = {
-                "constraint": f"regex(., '{_words(ETHIOPIC)}') and string-length(.) <= 100",
+                "constraint": f"regex(., '{_words(ETHIOPIC_LETTERS, marks=ETHIOPIC_MARKS)}') and string-length(.) <= 100",
                 EN: "Enter Amharic (Ethiopic script) letters only, with single spaces between words."}
         primary, other = f"{prefix}primary_phone_number", f"{prefix}other_phone_number"
         rules[primary] = {"constraint": _phone_rule([]), EN: phone_message}
@@ -357,7 +370,7 @@ def registry_rules() -> dict[str, dict[str, str]]:
                        EN: "Enter an email address like name@example.org."}
     rules["other_member_name_other"] = {
         "constraint": (f"(not(selected(${{language}}, '{TIGRINYA}')) or "
-                       f"regex(., '{_words(ETHIOPIC, 3)}')) and " f'regex(., "{_words(OWN_LETTERS, 3)}")'),
+                       f"regex(., '{_words(ETHIOPIC_LETTERS, 3, marks=ETHIOPIC_MARKS)}')) and " f'regex(., "{_words(OWN_LETTERS, 3)}")'),
         EN: ("Enter three names separated by single spaces: first name, father's name, grandfather's name. "
              "For Tigrinya write them in Ge'ez (Ethiopic) letters.")}
     moved = "Select again: this is not in the place selected above."
@@ -532,7 +545,7 @@ def main() -> None:
     parser.add_argument("--media", type=Path, default=MEDIA)
     parser.add_argument("--coops-source", type=Path, default=COOPS_SOURCE, help="the v3 cooperative list, keyed by v3 region number")
     parser.add_argument("--coops-out", type=Path, default=COOPS_TARGET)
-    parser.add_argument("--version", default="2026.12.03.1")
+    parser.add_argument("--version", default="2026.12.11.1")
     args = parser.parse_args()
     print(json.dumps(build(args.source, args.pack, args.out, args.media, args.version, args.geography, args.coops_source, args.coops_out), indent=2, ensure_ascii=False))
 

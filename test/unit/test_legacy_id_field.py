@@ -1,4 +1,5 @@
-"""The Legacy ID is a column and an editable text box on both the Farmer and the Household register."""
+"""The Legacy ID is a column of both the Farmer and the Household register: an editable text box in the
+household information, and read only in the farmer's data migration related fields."""
 
 import re
 from pathlib import Path
@@ -20,15 +21,22 @@ def test_legacy_id_is_a_column_of_farmer_and_household():
         assert '"legacy_id": (String, str)' in _fields_block(register), register
 
 
-def test_legacy_id_widget_is_editable_text_in_the_identity_and_household_sections():
+def test_legacy_id_widget_is_editable_text_in_the_household_section():
     sql = (EXT / "meta_data/site-configuration/12_form_sections.sql").read_text(encoding="utf-8")
-    for section, register in (("farmer_identity", FARMER), ("household_information", HOUSEHOLD)):
-        row = re.search(rf"\('{section}', '[^']+', \d+, \d+,\s*'(\{{[^']*\"widget-id\": \"legacy_id\"[^']*\}})'\)", sql)
-        assert row, section
-        widget = row.group(1)
-        assert f'"widget-data-path": "{register}.legacy_id"' in widget
-        assert '"widget": "text"' in widget and '"widget-readonly": false' in widget
-        assert '"widget-required": false' in widget
+    row = re.search(r"\('household_information', '[^']+', \d+, \d+,\s*'(\{[^']*\"widget-id\": \"legacy_id\"[^']*\})'\)", sql)
+    assert row
+    widget = row.group(1)
+    assert f'"widget-data-path": "{HOUSEHOLD}.legacy_id"' in widget
+    assert '"widget": "text"' in widget and '"widget-readonly": false' in widget
+    assert '"widget-required": false' in widget
+    assert f"{FARMER}.legacy_id" not in sql  # the farmer's is in the data migration section
+
+
+def test_the_farmers_legacy_id_is_read_only_in_the_data_migration_section():
+    sql = (EXT / "meta_data/site-configuration/15_sections.sql").read_text(encoding="utf-8")
+    section = re.search(r"\('farmer_data_migration', .*?\)\s*(?:,|;|ON)", sql, re.S).group(0)
+    widget = re.search(r'\{"widget": "text", "widget-id": "legacy_id"[^}]*\}', section).group(0)
+    assert f'"widget-data-path": "{FARMER}.legacy_id"' in widget and '"widget-readonly": true' in widget
 
 
 def test_legacy_id_has_a_label():

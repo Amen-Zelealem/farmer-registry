@@ -1,4 +1,4 @@
-"""Environment dispatch and credentials must not cross the dev/staging boundary."""
+"""Environment dispatch and credentials must not cross the dev/staging/prod boundaries."""
 import copy
 import importlib.util
 from pathlib import Path
@@ -11,7 +11,7 @@ delivery = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(delivery)
 
 
-@pytest.mark.parametrize("environment,namespace", [("dev", "farmer"), ("staging", "farmer")])
+@pytest.mark.parametrize("environment,namespace", [("dev", "farmer"), ("staging", "farmer"), ("prod", "farmer")])
 def test_existing_environment_requires_matching_namespace_and_hostname(environment, namespace):
     config = delivery.configuration(environment)
     status = {"name": "farmer-registry", "namespace": namespace, "info": {"status": "deployed"}}
@@ -26,6 +26,25 @@ def test_existing_environment_requires_matching_namespace_and_hostname(environme
     with pytest.raises(ValueError):
         delivery.validate_release(environment, status, {"global": {"registryHostname": delivery.configuration(other)["registryHostname"]}})
 
+
+def test_prod_shares_no_cluster_or_credential_with_dev_or_staging():
+    prod = delivery.configuration("prod")
+    for other in ("dev", "staging"):
+        config = delivery.configuration(other)
+        assert prod["kubeconfigCredential"] != config["kubeconfigCredential"]
+        assert not set(prod["apiServers"]) & set(config["apiServers"])
+    context = {"clusters": [{"cluster": {"server": delivery.configuration("staging")["apiServers"][0]}}]}
+    with pytest.raises(ValueError):
+        delivery.validate_cluster("prod", "prod-farmer-kubeconfig", context)
+
+
+def test_prod_release_values_may_write_the_hostname_from_the_base_domain():
+    # oan-helm's environments/ati writes every host as <name>-oan.{{ .Values.global.baseDomain }}.
+    status = {"name": "farmer-registry", "namespace": "farmer", "info": {"status": "deployed"}}
+    templated = {"global": {"baseDomain": "ati.gov.et", "registryHostname": "farmer-registry-oan.{{ .Values.global.baseDomain }}"}}
+    delivery.validate_release("prod", status, templated)
+    with pytest.raises(ValueError):
+        delivery.validate_release("prod", status, {"global": {**templated["global"], "baseDomain": "qa.oanstaging.com"}})
 
 def test_staging_promotes_automatically_and_keeps_the_rehearsed_manual_actions():
     pipeline = (ROOT / "ci/pipelines/staging.groovy").read_text(encoding="utf-8")
@@ -79,3 +98,22 @@ def test_staging_contract_must_match_the_pinned_platform():
     contract = delivery.configuration("staging")
     assert (pin["environment"], pin["namespace"], pin["release"], pin["platformVersion"]) == (
         "staging", contract["namespace"], contract["release"], contract["platform"])
+
+
+def test_prod_deploys_only_from_main_by_an_approved_operator_action_on_the_controller():
+    operator = (ROOT / "ci/pipelines/operator.groovy").read_text(encoding="utf-8")
+    for action in ("prod-dry-run", "prod-deploy"):
+        assert "'" + action + "'" in operator
+    assert "env.BRANCH_NAME == 'main' ? ['prod-dry-run', 'prod-deploy']" in operator
+    assert "submitter: 'admin'" in operator
+    prod = (ROOT / "ci/pipelines/prod.groovy").read_text(encoding="utf-8")
+    # ATI allows only the controller's address: the stage runs on the built-in node's label, never on an agent.
+    assert "node('ati-prod-deploy')" in prod and "node('oan-ci-deploy" not in prod and "label 'oan-ci-deploy" not in prod
+    assert "credentialsId: 'prod-farmer-kubeconfig'" in prod
+    script = (ROOT / "ci/deploy/deploy-prod.sh").read_text(encoding="utf-8")
+    assert "export DELIVERY_ENVIRONMENT=prod HELM_NAMESPACE=farmer HELM_RELEASE=farmer-registry" in script
+    for step in ("validate_cluster", "oan_chart.py verify", "oan_chart.py values-files prod", "require-current prod",
+                 "hosts-check.sh", "--atomic"):
+        assert step in script, step
+    # The prod layers, in the order staging applies its own, after oan-helm's ATI values.
+    assert script.index("farmer-location") < script.index("farmer-dci-signing") < script.index("farmer-identity")

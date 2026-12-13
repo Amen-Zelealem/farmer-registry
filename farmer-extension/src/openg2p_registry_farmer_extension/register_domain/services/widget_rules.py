@@ -33,7 +33,7 @@ _logger = logging.getLogger("oan-widget-rules")
 
 RULE_KEYS = ("pattern", "minLength", "maxLength", "min", "max")
 
-# The farmer's Fayda ID (FIN or FAN); the staff UI trims it the same way (G2R-595).
+# The farmer's Fayda ID (the FAN); the staff UI trims it the same way (G2R-595).
 FAYDA_ID_FIELD = "foundational_id"
 
 # register id -> field -> rules
@@ -59,6 +59,7 @@ MESSAGES = {
     "rule_future_date": "{label}: the date is in the future. Choose today or an earlier date.",
     "rule_choice": "{label}: choose one of {choices}.",
     "rule_fayda_missing": "{label}: answered Yes, but no {fayda} is entered. Enter the {fayda}, or answer No.",
+    "rule_fin_format": "{label}: \"{value}\" is not a FIN. A FIN is 12 digits.",
     "rule_location": "{label}: the place chosen is not in the Master Data list. Choose the region, zone, woreda and kebele again.",
 }
 
@@ -330,7 +331,7 @@ def normalize_record(record: dict, field_rules: dict[str, dict]) -> None:
     Only a value that is a valid number of the widget's kind is converted; any
     other value is left for check_record to report.
 
-    The Fayda ID (FIN or FAN) loses only the whitespace around it, so the
+    The Fayda ID (the FAN) loses only the whitespace around it, so the
     pattern, the duplicate check and the saved value see the digits staff meant;
     whitespace inside it, and every other character, is left for check_record.
     """

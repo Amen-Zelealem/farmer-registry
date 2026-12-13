@@ -192,33 +192,26 @@ def member_head_problems(farmers: list, members: list, messages: dict | None = N
 
 
 def check_farmer_household(farmers: list, household, members: list, messages: dict | None = None) -> None:
-    """Exactly one household for the farmer; a new one with a valid roster.
+    """A household is optional for a farmer, as in Gen1; two are refused.
+
+    Gen1 saves an individual with no household, and applies no roster rule
+    (head, relationships, male and female counts) to one entered on the web. Only a
+    contradiction is refused: an existing household picked in the lookup and a new
+    one entered as well.
 
     `farmers`, `household` and `members` may be ORM rows or plain dicts.
-    Raises the platform validation error on the first breach.
+    Raises the platform validation error.
     """
     messages = messages or {}
-    new_id = _get(household, "internal_record_id") if household is not None else None
+    if household is None:
+        return
+    new_id = _get(household, "internal_record_id")
     picked = [
         link for link in (_get(farmer, "link_internal_record_id") for farmer in farmers)
         if not is_blank(link) and link != new_id
     ]
-    if household is None:
-        if not picked and not members:
-            validation_error(_say(messages, "household_none"))
-        if not picked:
-            # Members without the household information: upstream's roster
-            # check says the information is missing.
-            validate_household_roster(None, members)
-        return
     if picked:
         validation_error(_say(messages, "household_both"))
-    # Before the roster rules, so a member wrongly marked as the head is named
-    # rather than reported as "more than one head".
-    head_problems = member_head_problems(farmers, members, messages)
-    if head_problems:
-        validation_error("; ".join(head_problems))
-    validate_household_roster(household, members)
 
 
 def picks_link(schema, register_id: str) -> bool:

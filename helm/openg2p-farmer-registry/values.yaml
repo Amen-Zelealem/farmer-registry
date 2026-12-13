@@ -61,6 +61,8 @@ registry:
       VERIFY_SERVICE_URL: 'https://farmer-registry.{{ .Values.global.baseDomain }}/v1/verify'
       CSP_SRC_IMG: 'self blob: data: https://minio-farmer.{{ .Values.global.baseDomain }}
         https://tile.openstreetmap.org'
+      CSP_SRC_FRAME: 'self blob: https://minio-farmer.{{ .Values.global.baseDomain }}'
+      CSP_SRC_OBJECT: 'self'
       MASTERDATA_BACKEND_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
       PARTNER_INGEST_URL: 'https://partner-farmer.{{ .Values.global.baseDomain }}/partner/ingest_data?data_model=dcivc'
       NOTIFICATION_BACKEND_URL: ''
@@ -126,8 +128,10 @@ registry:
       REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
       # The IDs a partner (Crop Sown, Livestock, and systems outside OpenG2P) may find a farmer
       # by, as DCI idtype-value types, and the columns a DCI query may name. The Farmer ID (FID,
-      # or FARMER_ID, the type the DCI farmer record sends it under) is the key every farmer has; the Fayda ID is optional (UIN, or FAN / FIN, all the one
-      # foundational_id column) and so is the Fayda registration ID (RID). The DCI farmer record
+      # or FARMER_ID, the type the DCI farmer record sends it under) is the key every farmer has; the Fayda ID is optional (UIN or FAN, the
+      # foundational_id column, which takes the FAN only; FIN maps there too, so only an older farmer
+      # whose Fayda ID is a FIN is found by FIN: the fin column is not searched) and so is the Fayda
+      # registration ID (RID). The DCI farmer record
       # sends each ID under the same type (templates/openg2p_farmer_to_dci.json.j2), so a
       # receiver can search again with any ID it was given. Set here rather than left to the
       # platform defaults, so an image upgrade cannot change them.

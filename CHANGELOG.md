@@ -33,6 +33,7 @@ the git log and the pull requests.
 - Coverage report of `farmer-extension/src` in `ci/validation/validate.sh`, with no minimum yet (#345).
 - `ci/README.md`: where each check runs (#345).
 - `docs/deployment.md`, `docs/release.md` and this changelog.
+- Lands table: the certificate column shows Attached with a Preview of the stored image or PDF, as the parcel shape has View map. The file is streamed through the staff UI (`/api/oan/document-preview`), so it opens under the page's own origin.
 
 ### Known issues
 

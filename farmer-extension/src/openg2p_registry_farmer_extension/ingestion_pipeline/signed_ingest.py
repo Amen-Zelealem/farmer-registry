@@ -1,6 +1,9 @@
 """Partner API ingest for signed data models: signature check, and each message id once.
 
 A retry gets the first correlation id back; a reused id with other data is refused.
+
+Other data models are not verified, so a message of theirs may not carry `sections`: the farmer
+create enricher builds an intake from them, calls NRLAIS and NIDP and stores files.
 """
 import contextvars
 import logging
@@ -28,6 +31,11 @@ class SignedIngestService(G2PIngestService):
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
             if data_model.data_model_id not in SIGNED_DATA_MODELS:
+                if _has_sections(ingest_data):
+                    raise G2PRegistryException(
+                        code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
+                        message="Partner message: sections are taken only from a signed data model",
+                    )
                 return await super().ingest_data(data_model_mnemonic, ingest_data,
                                                  register_id=register_id, intake_form_id=intake_form_id)
             matched = await self._match_model_signature_pattern(data_model.data_model_id, ingest_data, session)
@@ -98,6 +106,20 @@ class SignedIngestService(G2PIngestService):
 
         return await G2PTemplateService.get_component().resolve_template_store_id(
             session, data_model.response_template_document_id)
+
+
+def _has_sections(value):
+    """Whether any object in the message has a `sections` key, wherever a data model reads its record."""
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, dict):
+            if "sections" in item:
+                return True
+            pending.extend(item.values())
+        elif isinstance(item, list):
+            pending.extend(item)
+    return False
 
 
 def _message(envelope):

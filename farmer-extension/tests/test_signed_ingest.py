@@ -94,6 +94,37 @@ class SignedIngestTests(unittest.TestCase):
         session.execute.assert_not_awaited()
 
 
+class UnsignedSectionsTests(unittest.TestCase):
+    """The standard DCI model is not verified, so its messages may not build an intake."""
+
+    DCI = 'c331ba96-ac35-4014-9d13-4ef327f6b79b'
+
+    def ingest(self, data):
+        service = signed_ingest.SignedIngestService.__new__(signed_ingest.SignedIngestService)
+        platform = AsyncMock(return_value=('correlation-new', None))
+        data_model = SimpleNamespace(data_model_id=self.DCI, response_template_document_id=None)
+        with patch.object(G2PIngestService, 'ingest_data', platform), \
+                patch.object(signed_ingest.SignedIngestService, '_get_data_model',
+                             AsyncMock(return_value=data_model)), \
+                patch.object(signed_ingest, 'get_async_session_maker', lambda: lambda: Session()):
+            return platform, asyncio.run(service.ingest_data('DCI', data))
+
+    @staticmethod
+    def message(record):
+        return {'body': {'signature': 's', 'message': {'search_response': [{'data': {'reg_records': [record]}}]}}}
+
+    def test_sections_are_refused_before_the_platform_stores_anything(self):
+        with self.assertRaises(G2PRegistryException) as refused:
+            self.ingest(self.message({'sections': {'farmer_identity': [{'import_source': 'PULA'}]}}))
+        self.assertEqual(refused.exception.code, 'REQ-VAL-000')
+        self.assertIn('sections are taken only from a signed data model', refused.exception.message)
+
+    def test_a_dci_person_record_is_ingested_as_before(self):
+        platform, result = self.ingest(self.message({'name': {'given_name': 'Abebe'}}))
+        self.assertEqual(result, ('correlation-new', None))
+        platform.assert_awaited_once()
+
+
 class SignatureCheckTests(unittest.TestCase):
     def check(self, data_model_id, verify):
         service = signed_ingest.SignedIngestService.__new__(signed_ingest.SignedIngestService)

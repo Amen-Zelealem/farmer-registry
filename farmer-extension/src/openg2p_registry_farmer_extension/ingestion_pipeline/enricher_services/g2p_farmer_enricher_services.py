@@ -167,18 +167,8 @@ def known_farmer(session: Session, connector: Connector, farmer_id: str) -> str 
 class G2PDciFarmerCreateEnricherService(G2PPayloadEnricherInterface):
     def enrich(self, data: Dict, session: Session) -> Dict:
         _logger.info("Processing G2PDciFarmerCreateEnricherService")
-        return data
-
-
-class G2PPulaFarmerCreateEnricherService(G2PPayloadEnricherInterface):
-    """Builds the intake from a connector's sections. Only for data models whose signature is checked
-    (SIGNED_DATA_MODELS): it looks farmers up, calls NRLAIS and NIDP and stores files, and the standard
-    DCI model accepts messages unverified."""
-
-    def enrich(self, data: Dict, session: Session) -> Dict:
-        _logger.info("Processing G2PPulaFarmerCreateEnricherService")
-        if not isinstance(data, dict):
-            raise ValueError("Intake message: the payload must be an object")
+        if not isinstance(data, dict) or "sections" not in data:
+            return data
         from ...register_domain.models import G2PRegisterFarmer
 
         def household_of(household_id, source):

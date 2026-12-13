@@ -60,7 +60,7 @@ class PulaDciMessageTests(unittest.TestCase):
         self.assertEqual(out['actor'], 'Pula Integration')
         self.assertEqual(len(out['oan_intake_sections']['farmer_lands']), 2)
         self.assertEqual(record, message(), 'the stored message is not changed')
-        self.assertEqual(name, 'G2PPulaFarmerCreateEnricherService')
+        self.assertEqual(name, 'G2PDciFarmerCreateEnricherService', 'one enricher creates every farmer')
 
     def test_a_dci_person_record_goes_on_unchanged(self):
         from unittest.mock import MagicMock
@@ -71,15 +71,6 @@ class PulaDciMessageTests(unittest.TestCase):
         out = sections.G2PDciFarmerCreateEnricherService().enrich(record, session)
         self.assertIs(out, record)
         session.execute.assert_not_called()
-
-    def test_the_unsigned_dci_model_never_builds_an_intake_from_sections(self):
-        from unittest.mock import MagicMock
-
-        record = message()
-        session = MagicMock()
-        self.assertIs(sections.G2PDciFarmerCreateEnricherService().enrich(record, session), record)
-        session.execute.assert_not_called()
-        session.add.assert_not_called()
 
 
 class PulaSectionsTests(unittest.TestCase):
@@ -219,7 +210,7 @@ class PulaDocumentTests(unittest.TestCase):
                  'data': base64.b64encode(b'jpeg-bytes').decode()}
         value = message()
         value['sections']['farmer_photo'] = [{'record_image_document_id': photo}]
-        out = sections.G2PPulaFarmerCreateEnricherService().enrich(value, self.session)
+        out = sections.G2PDciFarmerCreateEnricherService().enrich(value, self.session)
 
         stored = out['oan_intake_sections']['farmer_photo'][0]['record_image_document_id']
         upload = self.handler.upload.call_args.kwargs

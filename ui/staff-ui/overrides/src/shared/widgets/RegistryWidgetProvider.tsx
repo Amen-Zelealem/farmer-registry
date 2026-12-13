@@ -13,6 +13,7 @@ import '@/oan/widgets/register';
 // (src/oan/intake/). Everything else in this file is upstream's.
 import { installFarmerHead } from '@/oan/intake/householdHead';
 import { installNextGuard } from '@/oan/intake/nextGuard';
+import { SeededValues } from '@/oan/intake/seededValues';
 import { installServerNotice } from '@/oan/intake/serverNotice';
 import { installSubmitOnce } from '@/oan/intake/submitOnce';
 import { intakeText } from '@/oan/intake/text';
@@ -48,6 +49,7 @@ export function RegistryWidgetProvider({
   // OAN: the guard listens for this provider's Next buttons only.
   const rootRef = useRef<HTMLDivElement>(null);
   const store = (props as { store?: Store }).store;
+  const values = (props as { schemaData?: unknown }).schemaData;
   const translate = useMemo(() => intakeText(translations as never), [translations]);
   const translateRef = useRef(translate);
   translateRef.current = translate;
@@ -73,7 +75,10 @@ export function RegistryWidgetProvider({
       dataSourceRequestHandler={excluding}
     >
       <div ref={rootRef} style={{ display: 'contents' }}>
-        {children}
+        {/* OAN: the record's values are in the store before the form mounts. */}
+        <SeededValues store={store as never} values={values}>
+          {children}
+        </SeededValues>
       </div>
     </WidgetProvider>
   );

@@ -4,10 +4,14 @@ An ODK envelope must be signed by its partner's active Partner Management key
 (signature.py). The connector retries a submission until the registry answers,
 so each partner's ODK message id is accepted once: a retry gets the first
 ingest's correlation id back, and a reused id with different data is refused.
+
+Each additional farmer on a submission is ingested as a message of their own
+(members.py), after the signed one is verified.
 Other data models are ingested exactly as the platform does.
 """
 import contextvars
 import logging
+from copy import deepcopy
 
 from fastapi import HTTPException
 from openg2p_fastapi_common.context import component_registry, get_async_session_maker
@@ -18,6 +22,7 @@ from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
 from sqlalchemy import func, select
 
 from . import SIGNED_DATA_MODELS
+from .members import additional_farmers
 from .signature import InvalidOdkSignature, verify_odk_signature
 
 _logger = logging.getLogger("g2p-partner-service")
@@ -42,30 +47,42 @@ class OdkSignedIngestService(G2PIngestService):
                     code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
                     message="ODK message: header.message_id is required; the connector sets it per submission",
                 )
-            lock = (func.hashtext("farmer-odk:" + partner.partner_id), func.hashtext(message_id))
-            # A session lock, held across the platform's own transaction below.
-            await session.execute(select(func.pg_advisory_lock(*lock)))
+            token = _matched.set(matched)
             try:
-                first = await self._first_ingest(session, partner.partner_id, data_model.data_model_id, message_id)
-                if first is not None:
-                    stored = await session.get(IncomingRawDataPayload, first.ingest_id)
-                    if _message(stored.raw_data_json) != _message(ingest_data):
-                        raise G2PRegistryException(
-                            code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
-                            message=(f"ODK message {message_id} was already received with different data. "
-                                     "The connector must send a new message id for a changed submission"),
-                        )
-                    _logger.info("ODK message %s from %s already ingested; returning its correlation id",
-                                 message_id, partner.partner_id)
-                    return first.ingest_correlation_id, await self._response_store_id(session, data_model)
-                token = _matched.set(matched)
-                try:
-                    return await super().ingest_data(data_model_mnemonic, ingest_data,
-                                                     register_id=register_id, intake_form_id=intake_form_id)
-                finally:
-                    _matched.reset(token)
+                result = await self._ingest_once(session, partner.partner_id, data_model, message_id,
+                                                 ingest_data, register_id, intake_form_id)
+                # After the signed message, and again on a retry, so a farmer
+                # left out by a failure is still ingested.
+                for envelope in member_envelopes(ingest_data):
+                    await self._ingest_once(session, partner.partner_id, data_model,
+                                            envelope["body"]["header"]["message_id"], envelope,
+                                            register_id, intake_form_id)
+                return result
             finally:
-                await session.execute(select(func.pg_advisory_unlock(*lock)))
+                _matched.reset(token)
+
+    async def _ingest_once(self, session, partner_id, data_model, message_id, ingest_data,
+                           register_id, intake_form_id):
+        lock = (func.hashtext("farmer-odk:" + partner_id), func.hashtext(message_id))
+        # A session lock, held across the platform's own transaction below.
+        await session.execute(select(func.pg_advisory_lock(*lock)))
+        try:
+            first = await self._first_ingest(session, partner_id, data_model.data_model_id, message_id)
+            if first is not None:
+                stored = await session.get(IncomingRawDataPayload, first.ingest_id)
+                if _message(stored.raw_data_json) != _message(ingest_data):
+                    raise G2PRegistryException(
+                        code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
+                        message=(f"ODK message {message_id} was already received with different data. "
+                                 "The connector must send a new message id for a changed submission"),
+                    )
+                _logger.info("ODK message %s from %s already ingested; returning its correlation id",
+                             message_id, partner_id)
+                return first.ingest_correlation_id, await self._response_store_id(session, data_model)
+            return await super().ingest_data(data_model.data_model_mnemonic, ingest_data,
+                                             register_id=register_id, intake_form_id=intake_form_id)
+        finally:
+            await session.execute(select(func.pg_advisory_unlock(*lock)))
 
     async def _match_model_signature_pattern(self, data_model_id, ingest_data, session):
         cached = _matched.get()
@@ -102,6 +119,21 @@ class OdkSignedIngestService(G2PIngestService):
 
         return await G2PTemplateService.get_component().resolve_template_store_id(
             session, data_model.response_template_document_id)
+
+
+def member_envelopes(envelope) -> list[dict]:
+    """One message per additional farmer of the submission in `envelope`."""
+    message = _message(envelope)
+    payload = message.get("payload") if isinstance(message, dict) else None
+    if not isinstance(payload, dict):
+        return []
+    made = []
+    for number, farmer in enumerate(additional_farmers(payload), 1):
+        copy = deepcopy(envelope)
+        copy["body"]["header"]["message_id"] += f"-farmer-{number}"
+        copy["body"]["message"] = {**message, "payload": farmer}
+        made.append(copy)
+    return made
 
 
 def _message(envelope):

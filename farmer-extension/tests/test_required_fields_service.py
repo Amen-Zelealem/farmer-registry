@@ -405,7 +405,7 @@ def test_a_refused_section_saved_by_the_worker_is_held_back_not_raised(monkeypat
     save, submission, session = _refusing_save(monkeypatch)
     assert save("system") is submission
     assert rf.held_back("s-1") == [REFUSED]
-    assert session.ended == ["rolled back"]  # the section is taken back whole
+    assert set(session.ended) == {"rolled back"}  # no answer of the refused row is kept
 
 
 def test_a_refused_section_saved_by_a_person_is_still_refused(monkeypatch, ingest):
@@ -673,3 +673,36 @@ def test_submit_waits_when_the_first_read_fails_and_the_next_would_succeed(monke
         _run(hi.check_farmer_submission("s-1", _Rows([farmer], [], []), submission=SimpleNamespace(), required=[]))
     assert "Reference choices are unavailable" in error.value.message
     assert Recovering.calls == 1
+
+
+def test_the_answers_beside_a_refused_one_are_still_saved(monkeypatch, ingest):
+    """A bad RID took the valid Fayda ID of the same section with it."""
+    service = object.__new__(hi.HouseholdCheckedIntakeFormDataService)
+    saved = []
+
+    async def passthrough(session, created_by):
+        return created_by
+
+    async def section(section_id, session):
+        return SimpleNamespace(section_mnemonic=section_id, section_ui_schema={"panels": [{"widgets": [
+            {"widget": "text", "widget-id": "rid", "widget-data-path": f"{FARMER}.rid"}]}]})
+
+    async def platform_save(self, submission_id, section_id, payload, *args, **kwargs):
+        if any(record.get("rid") == "word" for record in payload):
+            hi.validation_error(REFUSED)
+        saved.append(payload)
+
+    async def no_messages():
+        return {}
+
+    monkeypatch.setattr("openg2p_registry_farmer_extension.odk.actor.ingest_actor", passthrough)
+    monkeypatch.setattr(service, "_get_section_or_error", section, raising=False)
+    monkeypatch.setattr(service, "_messages", no_messages, raising=False)
+    monkeypatch.setattr(hi.G2PFarmerIntakeFormDataService, "save_intake_form_submission_with_session",
+                        platform_save, raising=False)
+    _run(service.save_intake_form_submission_with_session(
+        "s-1", "identity", [{"rid": "word", "foundational_id": "2026121300070334"}], FARMER, "form",
+        FARMER, "system", _Savepoints()))
+    assert saved[-1] == [{"foundational_id": "2026121300070334"}]
+    assert rf.held_back("s-1") == [REFUSED]
+    assert rf.refused_fields("s-1", FARMER) == {"rid"}

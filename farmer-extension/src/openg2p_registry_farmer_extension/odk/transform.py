@@ -299,19 +299,31 @@ def intake_sections(d):
                     code(member.get("member_gender") or mp.get("hh_member_gender"), GENDER)),
                 "odk_member_id":member.get("member_reference_id") or (member.get("hh_member_reference_id_section") or {}).get("hh_memeber_farmer_reference_id"),
                 "certificate_storage_id":member.get("hh_member_land_certificate") or next((land.get("hh_member_land_certificate") for land in rows((member.get("hh_member_land_info") or {}).get("hh_member_land_info_repeat")) if land.get("hh_member_land_certificate")), None)}))
+        # A registered farmer the head named by their ODK Farmer ID (enricher.py).
+        registered = d.get("registered_member")
+        relationship = current("RELATIONSHIP_TO_HEAD",
+            code(questions.get("relationship_to_head"), RELATIONSHIP),
+            code((registered or {}).get("gender"), GENDER))
+        if is_head and registered and relationship:
+            members.append(clean({**registered, "is_head":False, "relationship_to_the_head":relationship}))
         if members:
             heads = [m for m in members if m.get("is_head")]
             head_name = full_name if is_head else " ".join(str(heads[0].get(k) or "") for k in ("first_name","middle_name","last_name")).strip() if heads else questions.get("household_head_name")
-            # ODK's own family counts: the size and the men and women must equal
-            # the members entered (the server checks), so they are counted from
-            # the rows; the children are taken as answered when they fit.
+            # The family counts are kept as answered. The server refuses a count
+            # smaller than the members listed, so those are counted instead.
+            size = max(whole_number(socio.get("size_of_family")) or 0, len(members))
+            listed = {gender: sum(m.get("gender")==gender for m in members) for gender in (MALE, FEMALE)}
+            answered = {MALE: whole_number(socio.get("number_of_males_in_family")),
+                        FEMALE: whole_number(socio.get("number_of_females_in_family"))}
+            if any(answered[g] is None or answered[g] < listed[g] for g in listed):
+                answered = listed
             children = whole_number(socio.get("number_of_children_in_family"))
-            if children is not None and not 0 <= children <= len(members):
+            if children is not None and not 0 <= children <= size:
                 children = None
-            output[SECTIONS[6]] = [clean({"household_head":head_name,"size_of_group":len(members),
+            output[SECTIONS[6]] = [clean({"household_head":head_name,"size_of_group":size,
                 "number_of_children":children,
-                "number_of_male_members":sum(m.get("gender")==MALE for m in members),
-                "number_of_female_members":sum(m.get("gender")==FEMALE for m in members),
+                "number_of_male_members":answered[MALE],
+                "number_of_female_members":answered[FEMALE],
                 "other_land_owner":any((m.get("hh_member_land_info") or {}).get("hh_member_land_info_repeat") for m in raw_members),
                 "other_farmer_in_household":boolean(((d.get("other_farmers_in_hh") or {}).get("other_farmers_in_hh_section") or d.get("other_farmers_in_hh") or {}).get("additional_farmers")),
                 "father_included":boolean(questions.get("father_included")),"mother_included":boolean(questions.get("mother_included"))})]

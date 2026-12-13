@@ -11,7 +11,7 @@ import yaml
 
 
 # One pin file per environment. Dev keeps oan-chart.json; the others are oan-chart-<environment>.json.
-ENVIRONMENTS = ('dev', 'staging')
+ENVIRONMENTS = ('dev', 'staging', 'prod')
 
 
 def profile(environment=None):
@@ -48,7 +48,7 @@ def verify(path, pin=None):
 
 
 def require_deployable(environment):
-    """Only dev and staging deploy the OAN chart, and only with the pin made for that environment."""
+    """Only dev, staging and prod deploy the OAN chart, and only with the pin made for that environment."""
     if environment not in ENVIRONMENTS:
         raise ValueError('Deployment blocked: the pinned OAN chart is for another environment')
     pin = profile(environment)
@@ -106,6 +106,28 @@ def values_url(environment):
     return base + commit + '/' + path, digest
 
 
+def values_files(environment):
+    """The environment's oan-helm values files in the order Helm applies them, each with its checksum.
+
+    Prod (oan-helm environments/ati) has several: the domain, the release's web addresses, then its own values. The
+    files are read at the pinned oan-helm commit, so a change in oan-helm reaches prod only through a new pin.
+    """
+    pin = profile(environment)
+    values = pin.get('values') or {}
+    commit, files = values.get('commit', ''), values.get('files') or []
+    base = 'https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/'
+    if not re.fullmatch(r'[0-9a-f]{40}', commit) or not files:
+        raise ValueError('Environment values are not pinned (commit and files required)')
+    result = []
+    for entry in files:
+        path, digest = entry.get('path', ''), entry.get('sha256', '')
+        if not (re.fullmatch(r'environments/[a-z]+/values/[a-z-]+(/[a-z-]+)?\.yaml', path)
+                and re.fullmatch(r'[0-9a-f]{64}', digest)):
+            raise ValueError('Environment values are not pinned (path and sha256 required)')
+        result.append((base + commit + '/' + path, digest))
+    return result
+
+
 def defaults(path, pin=None):
     pin = profile() if pin is None else pin
     verify(path, pin)
@@ -126,6 +148,9 @@ if __name__ == '__main__':
             print(pin['repository'] + pin['name'] + '-' + pin['version'] + '.tgz')
         elif sys.argv[1] == 'values-url':
             print('%s %s' % values_url(sys.argv[2]))
+        elif sys.argv[1] == 'values-files':
+            for url, digest in values_files(sys.argv[2]):
+                print('%s %s' % (url, digest))
         elif sys.argv[1] == 'require-current':
             try:
                 print('PASS: ' + require_current(sys.argv[2], sys.argv[3]))

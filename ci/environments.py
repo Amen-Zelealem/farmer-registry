@@ -79,7 +79,10 @@ def validate_release(environment, status, values):
     expected = configuration(environment)
     if (status.get("name"), status.get("namespace"), status.get("info", {}).get("status")) != ("farmer-registry", expected["namespace"], "deployed"):
         raise ValueError("Existing deployed release in the selected environment required")
-    if values.get("global", {}).get("registryHostname") != expected["registryHostname"]:
+    hostname = values.get("global", {}).get("registryHostname") or ""
+    # Prod's values (oan-helm environments/ati) write hosts from the base domain, as the chart renders them.
+    hostname = hostname.replace("{{ .Values.global.baseDomain }}", values.get("global", {}).get("baseDomain") or "")
+    if hostname != expected["registryHostname"]:
         raise ValueError("Release hostname does not match the selected environment")
 
 

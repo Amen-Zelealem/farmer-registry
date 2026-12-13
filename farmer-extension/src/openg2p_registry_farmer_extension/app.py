@@ -92,6 +92,9 @@ class Initializer(BaseInitializer):
         from .household_roster_head import install as install_household_roster_head
 
         install_household_roster_head()
+        from .land_validate import install as install_land_validate
+
+        install_land_validate()
 
     def migrate_database(self, args):
         async def migrate_registers():

@@ -1,19 +1,15 @@
 """Tests for land_lookup.enrich_lands against a stub land service."""
 import asyncio
 import copy
-import importlib.util
 import json
 import logging
 import unittest
 from pathlib import Path
 
 import httpx
+from openg2p_registry_farmer_extension import land_lookup
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location(
-    'land_lookup', ROOT / 'src/openg2p_registry_farmer_extension/land_lookup.py')
-land_lookup = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(land_lookup)
 
 L1 = '0f8b3c1e-5a2d-4e7f-9b6c-1d2e3f4a5b6c'
 L2 = '7a1d9e4b-2c3f-4a5b-8e6d-9f0a1b2c3d4e'

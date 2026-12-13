@@ -10,7 +10,7 @@ vi.mock('../overrides/src/oan/intake/widgetConfigs', () => ({
 }));
 
 import { installFarmerHead, rowsWithFarmerHead } from '../overrides/src/oan/intake/householdHead';
-import { rosterProblem } from '../overrides/src/oan/intake/roster';
+import { installNextGuard } from '../overrides/src/oan/intake/nextGuard';
 import { withExcludedValues } from '../overrides/src/oan/widgets/excludedValues';
 
 const FARMER = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';
@@ -81,20 +81,28 @@ describe('the farmer as household head', () => {
         expect(rowsWithFarmerHead(form({ is_household_head: true, first_name: '' }), [spouse])).toBeNull();
     });
 
-    it('counts the farmer in the household size, as ODK does', () => {
-        const household = { size_of_group: 2, number_of_male_members: 1, number_of_female_members: 1 };
-        const values = form({ is_household_head: true }, [spouse], household);
-        const rows = rowsWithFarmerHead(values, [spouse])!;
-        expect(rosterProblem(form({ is_household_head: true }, rows, household), t)).toBeNull();
+    // A saved or submitted record: the farmer is linked to the household entered in the same form.
+    it('keeps the head row when the link is the household of this form', () => {
+        const head = { ...rowsWithFarmerHead(form({ is_household_head: true }), [])![0], internal_record_id: 'm1', edit_action: undefined };
+        const values = form({ is_household_head: true, link_internal_record_id: 'h1' }, [head], { internal_record_id: 'h1' });
+        expect(rowsWithFarmerHead(values, [head])).toBeNull();
     });
 
-    it('accepts fewer members than the household size, and refuses more', () => {
-        const rows = rowsWithFarmerHead(form({ is_household_head: true }), [spouse])!;
-        const problem = (household: Record<string, unknown>) =>
-            rosterProblem(form({ is_household_head: true }, rows, household), t);
-        expect(problem({ size_of_group: 5, number_of_male_members: 2, number_of_female_members: 3 })).toBeNull();
-        expect(problem({ size_of_group: 1 })).toBe('oan_roster_count');
-        expect(problem({ size_of_group: 5, number_of_male_members: 0, number_of_female_members: 3 })).toBe('oan_roster_genders');
+    it('keeps the head row when its own link is the farmer link', () => {
+        const head = {
+            ...rowsWithFarmerHead(form({ is_household_head: true }), [])![0],
+            internal_record_id: 'm1', link_internal_record_id: 'h1', edit_action: undefined,
+        };
+        expect(rowsWithFarmerHead(form({ is_household_head: true, link_internal_record_id: 'h1' }), [head])).toBeNull();
+    });
+
+    it('takes the head row out when another household is picked', () => {
+        const head = {
+            ...rowsWithFarmerHead(form({ is_household_head: true }), [])![0],
+            internal_record_id: 'm1', link_internal_record_id: 'h1', edit_action: undefined,
+        };
+        const values = form({ is_household_head: true, link_internal_record_id: 'h2' }, [head], { internal_record_id: 'h1' });
+        expect(rowsWithFarmerHead(values, [head])![0]).toMatchObject({ edit_action: 'DELETE' });
     });
 
     function screen(intake: boolean) {
@@ -125,11 +133,22 @@ describe('the farmer as household head', () => {
     });
 });
 
-describe('a member other than the head', () => {
-    it('may not be Self', () => {
-        const head = rowsWithFarmerHead(form({ is_household_head: true }), [])![0];
-        const self = { ...spouse, relationship_to_the_head: 'SELF' };
-        expect(rosterProblem(form({ is_household_head: true }, [head, self]), t)).toBe('oan_roster_relationship_self');
+// Gen1 has no rule on who is listed in a household: what the server refuses, it says itself.
+describe('Next on the members section', () => {
+    it('goes on with no member listed', () => {
+        const root = document.createElement('div');
+        root.innerHTML = '<div class="intake-form-accordion-content"><div data-widget-id="members_table"></div>'
+            + '<button class="intake-form-save-btn">Next</button></div>';
+        document.body.appendChild(root);
+        const store = createWidgetStore();
+        store.dispatch(setValues(form({ is_household_head: true })));
+        const remove = installNextGuard(root, store as never, t);
+        const next = vi.fn();
+        root.querySelector('button')!.addEventListener('click', next);
+        root.querySelector('button')!.click();
+        expect(next).toHaveBeenCalledTimes(1);
+        remove();
+        root.remove();
     });
 });
 

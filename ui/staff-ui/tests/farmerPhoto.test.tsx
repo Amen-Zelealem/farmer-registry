@@ -140,6 +140,17 @@ describe('Farmer intake photo', () => {
         expect(sent.uploads).toEqual([]);
     });
 
+    // The document store refuses a name with more than one dot ("multiple extensions").
+    it('is uploaded under a name with a single dot', async () => {
+        const { view } = mount();
+        const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
+        const name = 'WhatsApp Image 2026-12-13 at 10.25.33.jpeg';
+        fireEvent.change(input, { target: { files: [new File(['synthetic'], name, { type: 'image/jpeg' })] } });
+        await waitFor(() => expect(upload).toHaveBeenCalled());
+        const sent = (upload.mock.calls[0][1].body as FormData).get('documents') as File;
+        expect(sent.name.split('.')).toHaveLength(2);
+    });
+
     it('is not shown or saved before storage confirms it, and Next waits', async () => {
         let confirm!: (response: Response) => void;
         upload.mockImplementation(() => new Promise<Response>((resolve) => (confirm = resolve)));

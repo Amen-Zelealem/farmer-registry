@@ -1,12 +1,17 @@
-"""Optional NRLAIS land enrichment for ODK/Pula intakes via POST /v1/lookups.
+"""Optional NRLAIS land enrichment for ODK/Pula intakes.
 
-Off unless OAN_LAND_LOOKUP_ENABLED is true. Never raises or retries; pending
-lands stay as entered and the land service writes them later.
+1. Ask NRLAIS directly (nrlais_client.py), when OAN_NRLAIS_BASE_URL and
+   OAN_NRLAIS_API_KEY are set.
+2. Send the lands it gave no answer for to the land service, POST /v1/lookups.
 
-The call is blocking (at most MAX_BUDGET_MS + 2 s). It runs in the payload
-enrichers, which the Celery worker's ingest_data_transformation_worker calls
-synchronously with a sync Session, outside any event loop. If it is ever
-called on a running event loop it does not call out, so it cannot stall one.
+Off unless OAN_LAND_LOOKUP_ENABLED is true. Never raises; lands still pending
+stay as entered and the land service writes them later.
+
+Both calls block: each takes up to the budget (at most MAX_BUDGET_MS), and the
+second 2 s more. They run in the payload enrichers, which the Celery worker's
+ingest_data_transformation_worker calls synchronously with a sync Session,
+outside any event loop. If this is ever called on a running event loop it does
+not call out, so it cannot stall one.
 """
 import asyncio
 import json
@@ -16,6 +21,8 @@ from collections.abc import Mapping
 from typing import Any
 
 import httpx
+
+from . import nrlais_client
 
 _logger = logging.getLogger("oan-land-lookup")
 
@@ -115,10 +122,46 @@ def _on_event_loop() -> bool:
     return True
 
 
+def _enrich_from_nrlais(sections: dict, body: dict, env: Mapping[str, str],
+                        transport: httpx.BaseTransport | None) -> list[dict]:
+    """Merge NRLAIS's own answers. Returns the lands it gave no answer for."""
+    url = str(env.get("OAN_NRLAIS_BASE_URL") or "")
+    key = str(env.get("OAN_NRLAIS_API_KEY") or "")
+    if not url or not key:
+        return body["lands"]
+    answer, failed = nrlais_client.look_up(body["lands"], url, key, body["budget_ms"], transport)
+    changed = apply_response(sections, answer)
+    _logger.info("direct NRLAIS lookup for message %s: %d of %d lands answered", body["ingest_message_id"],
+                 changed, len(body["lands"]))
+    if failed:
+        nrlais_client.wait_turn()  # the land service calls the same NRLAIS next
+    return failed
+
+
+def _enrich_from_land_service(sections: dict, body: dict, env: Mapping[str, str],
+                              transport: httpx.BaseTransport | None) -> None:
+    message_id = body["ingest_message_id"]
+    url = str(env.get("OAN_LAND_LOOKUP_URL") or "").rstrip("/")
+    key = str(env.get("OAN_LAND_LOOKUP_API_KEY") or "")
+    if not url or not key:
+        _logger.error("land lookup is enabled but OAN_LAND_LOOKUP_URL or OAN_LAND_LOOKUP_API_KEY is unset")
+        return
+    with httpx.Client(timeout=(body["budget_ms"] + 2000) / 1000, transport=transport) as client:
+        response = client.post(url + "/v1/lookups", json=body, headers={"X-API-Key": key})
+    if response.status_code != 200:
+        level = logging.ERROR if response.status_code in (400, 401) else logging.WARNING
+        _logger.log(level, "land lookup for message %s: HTTP %s %s", message_id,
+                    response.status_code, response.text[:300])
+        return
+    changed = apply_response(sections, response.json())
+    _logger.info("land lookup for message %s: %d of %d lands enriched", message_id, changed,
+                 len(body["lands"]))
+
+
 def enrich_lands(sections: dict, source: str, message_id: str | None = None, *,
                  env: Mapping[str, str] | None = None,
                  transport: httpx.BaseTransport | None = None) -> dict:
-    """Merge NRLAIS lookup results into intake sections. Never raises."""
+    """Merge NRLAIS land data into intake sections. Never raises."""
     env = os.environ if env is None else env
     if not _enabled(env):
         return sections
@@ -126,25 +169,12 @@ def enrich_lands(sections: dict, source: str, message_id: str | None = None, *,
         _logger.error("land lookup for message %s skipped: called on a running event loop", message_id)
         return sections
     try:
-        budget = _budget(env)
-        body = build_request(sections, source, message_id, budget)
+        body = build_request(sections, source, message_id, _budget(env))
         if body is None:
             return sections
-        url = str(env.get("OAN_LAND_LOOKUP_URL") or "").rstrip("/")
-        key = str(env.get("OAN_LAND_LOOKUP_API_KEY") or "")
-        if not url or not key:
-            _logger.error("land lookup is enabled but OAN_LAND_LOOKUP_URL or OAN_LAND_LOOKUP_API_KEY is unset")
-            return sections
-        with httpx.Client(timeout=(budget + 2000) / 1000, transport=transport) as client:
-            response = client.post(url + "/v1/lookups", json=body, headers={"X-API-Key": key})
-        if response.status_code != 200:
-            level = logging.ERROR if response.status_code in (400, 401) else logging.WARNING
-            _logger.log(level, "land lookup for message %s: HTTP %s %s", message_id,
-                        response.status_code, response.text[:300])
-            return sections
-        changed = apply_response(sections, response.json())
-        _logger.info("land lookup for message %s: %d of %d lands enriched", message_id, changed,
-                     len(body["lands"]))
+        body["lands"] = _enrich_from_nrlais(sections, body, env, transport)
+        if body["lands"]:
+            _enrich_from_land_service(sections, body, env, transport)
     except Exception:  # noqa: BLE001 - never fail an intake over land data
         _logger.warning("land lookup skipped for message %s", message_id, exc_info=True)
     return sections

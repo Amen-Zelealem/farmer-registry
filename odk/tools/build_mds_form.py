@@ -316,7 +316,9 @@ def livestock_for_mixed(survey, columns: dict) -> list[dict]:
 # waits as a draft with the reason (required_fields.py). Enketo's regex is
 # JavaScript's, without Unicode classes, so the scripts are code-point ranges.
 TIGRINYA = transform.LANGUAGES["TIGRINYA"]  # the LANGUAGE code whose names are written in Ge'ez
-ETHIOPIC = r"\u1200-\u135A\u135D-\u135F"  # Ge'ez letters and combining marks; not its punctuation or numerals
+ETHIOPIC_LETTERS = r"\u1200-\u135A"  # Ge'ez syllables; not its punctuation or numerals
+ETHIOPIC_MARKS = r"\u135D-\u135F"  # Ge'ez combining marks: they follow a syllable, never stand alone
+ETHIOPIC = ETHIOPIC_LETTERS + ETHIOPIC_MARKS
 NAME_LETTERS = r"'\u2019-"  # apostrophe, right single quote, hyphen (name_rules.py); an escape, as pyxform turns a typed quote into an apostrophe
 ENGLISH_LETTERS = "a-zA-Z" + NAME_LETTERS
 OWN_LETTERS = "a-zA-Z" + ETHIOPIC + NAME_LETTERS  # Latin (Qubee) or Ge'ez
@@ -326,8 +328,9 @@ EN = "constraint_message::English (en)"
 EMAIL_RULE = r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+$"
 
 
-def _words(letters: str, count: int | None = None) -> str:
-    word = f"[{letters}]+"
+def _words(letters: str, count: int | None = None, marks: str = "") -> str:
+    """Words of `letters`; each starts with one of them, and `marks` may only follow."""
+    word = f"[{letters}][{letters}{marks}]*" if marks else f"[{letters}]+"
     return "^" + (" ".join([word] * count) if count else f"{word}( {word})*") + "$"
 
 
@@ -350,11 +353,11 @@ def registry_rules() -> dict[str, dict[str, str]]:
                 EN: "Enter English letters only (an apostrophe or hyphen is allowed), with single spaces "
                     "between words, up to 100 characters."}
             rules[f"{prefix}{part}_name_other"] = {
-                "constraint": (f"({tigrinya} or regex(., '{_words(ETHIOPIC)}')) and "
+                "constraint": (f"({tigrinya} or regex(., '{_words(ETHIOPIC_LETTERS, marks=ETHIOPIC_MARKS)}')) and "
                                f'regex(., "{_words(OWN_LETTERS)}") and string-length(.) <= 100'),
                 EN: name_message}
             rules[f"{prefix}{part}_name_amharic"] = {
-                "constraint": f"regex(., '{_words(ETHIOPIC)}') and string-length(.) <= 100",
+                "constraint": f"regex(., '{_words(ETHIOPIC_LETTERS, marks=ETHIOPIC_MARKS)}') and string-length(.) <= 100",
                 EN: "Enter Amharic (Ethiopic script) letters only, with single spaces between words."}
         primary, other = f"{prefix}primary_phone_number", f"{prefix}other_phone_number"
         rules[primary] = {"constraint": _phone_rule([]), EN: phone_message}
@@ -367,7 +370,7 @@ def registry_rules() -> dict[str, dict[str, str]]:
                        EN: "Enter an email address like name@example.org."}
     rules["other_member_name_other"] = {
         "constraint": (f"(not(selected(${{language}}, '{TIGRINYA}')) or "
-                       f"regex(., '{_words(ETHIOPIC, 3)}')) and " f'regex(., "{_words(OWN_LETTERS, 3)}")'),
+                       f"regex(., '{_words(ETHIOPIC_LETTERS, 3, marks=ETHIOPIC_MARKS)}')) and " f'regex(., "{_words(OWN_LETTERS, 3)}")'),
         EN: ("Enter three names separated by single spaces: first name, father's name, grandfather's name. "
              "For Tigrinya write them in Ge'ez (Ethiopic) letters.")}
     moved = "Select again: this is not in the place selected above."
@@ -542,7 +545,7 @@ def main() -> None:
     parser.add_argument("--media", type=Path, default=MEDIA)
     parser.add_argument("--coops-source", type=Path, default=COOPS_SOURCE, help="the v3 cooperative list, keyed by v3 region number")
     parser.add_argument("--coops-out", type=Path, default=COOPS_TARGET)
-    parser.add_argument("--version", default="2026.12.08.1")
+    parser.add_argument("--version", default="2026.12.11.1")
     args = parser.parse_args()
     print(json.dumps(build(args.source, args.pack, args.out, args.media, args.version, args.geography, args.coops_source, args.coops_out), indent=2, ensure_ascii=False))
 

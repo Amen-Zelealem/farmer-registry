@@ -24,9 +24,11 @@ def test_each_stage_is_completed_by_the_named_officer_or_admin():
         assert [s["stage_order"] for s in policy["stages"]] == [1, 2]
         for stage, user in zip(policy["stages"], ("alex.carter", "nina.patel")):
             assert stage["mode"] == "any-n" and stage["mode_value"] == 1 and stage["on_empty"] == "block"
-            assert stage["rules"] == [
+            assert stage["rules"][:2] == [
                 {"rule_type": "user", "rule_value": {"user_id": user}, "kind": "approver", "required": False},
                 {"rule_type": "user", "rule_value": {"user_id": "admin"}, "kind": "approver", "required": False}]
+            # The staff portal role rules (test_staff_role_approvers.py) follow the named officer and admin.
+            assert all(rule["rule_type"] == "role" for rule in stage["rules"][2:])
     stage_sql = (OAN_SEEDS / "20_approval_stage.sql").read_text()
     rule_sql = (OAN_SEEDS / "30_approver_rule.sql").read_text()
     assert "'all'" not in stage_sql and stage_sql.count("'any-n',1,") == 1
@@ -45,7 +47,7 @@ def test_existing_databases_are_moved_in_place_and_nothing_else_is_rewritten():
     files = sorted(p.name for p in OAN_SEEDS.glob("*.sql"))
     assert files == ["10_approval_policy.sql", "20_approval_stage.sql", "30_approver_rule.sql",
                      "50_either_officer_or_admin.sql", "60_pula_approver.sql", "61_nrlais_approver.sql",
-                     "62_nidp_approver.sql"]
+                     "62_nidp_approver.sql", "70_staff_role_approvers.sql"]
     update = (OAN_SEEDS / "50_either_officer_or_admin.sql").read_text()
     stage_sql = (OAN_SEEDS / "20_approval_stage.sql").read_text()
     seeded_stage_ids = re.findall(r"\('([0-9a-f-]{36})','registry\.", stage_sql)

@@ -37,6 +37,15 @@ def test_prod_shares_no_cluster_or_credential_with_dev_or_staging():
     with pytest.raises(ValueError):
         delivery.validate_cluster("prod", "prod-farmer-kubeconfig", context)
 
+
+def test_prod_release_values_may_write_the_hostname_from_the_base_domain():
+    # oan-helm's environments/ati writes every host as <name>-oan.{{ .Values.global.baseDomain }}.
+    status = {"name": "farmer-registry", "namespace": "farmer", "info": {"status": "deployed"}}
+    templated = {"global": {"baseDomain": "ati.gov.et", "registryHostname": "farmer-registry-oan.{{ .Values.global.baseDomain }}"}}
+    delivery.validate_release("prod", status, templated)
+    with pytest.raises(ValueError):
+        delivery.validate_release("prod", status, {"global": {**templated["global"], "baseDomain": "qa.oanstaging.com"}})
+
 def test_staging_promotes_automatically_and_keeps_the_rehearsed_manual_actions():
     pipeline = (ROOT / "ci/pipelines/staging.groovy").read_text(encoding="utf-8")
     # The one build option is LOAD_SAMPLE_DATA, default off; any other parameter is refused.
@@ -89,3 +98,22 @@ def test_staging_contract_must_match_the_pinned_platform():
     contract = delivery.configuration("staging")
     assert (pin["environment"], pin["namespace"], pin["release"], pin["platformVersion"]) == (
         "staging", contract["namespace"], contract["release"], contract["platform"])
+
+
+def test_prod_deploys_only_from_main_by_an_approved_operator_action_on_the_controller():
+    operator = (ROOT / "ci/pipelines/operator.groovy").read_text(encoding="utf-8")
+    for action in ("prod-dry-run", "prod-deploy"):
+        assert "'" + action + "'" in operator
+    assert "env.BRANCH_NAME == 'main' ? ['prod-dry-run', 'prod-deploy']" in operator
+    assert "submitter: 'admin'" in operator
+    prod = (ROOT / "ci/pipelines/prod.groovy").read_text(encoding="utf-8")
+    # ATI allows only the controller's address: the stage runs on the built-in node's label, never on an agent.
+    assert "node('ati-prod-deploy')" in prod and "node('oan-ci-deploy" not in prod and "label 'oan-ci-deploy" not in prod
+    assert "credentialsId: 'prod-farmer-kubeconfig'" in prod
+    script = (ROOT / "ci/deploy/deploy-prod.sh").read_text(encoding="utf-8")
+    assert "export DELIVERY_ENVIRONMENT=prod HELM_NAMESPACE=farmer HELM_RELEASE=farmer-registry" in script
+    for step in ("validate_cluster", "oan_chart.py verify", "oan_chart.py values-files prod", "require-current prod",
+                 "hosts-check.sh", "--atomic"):
+        assert step in script, step
+    # The prod layers, in the order staging applies its own, after oan-helm's ATI values.
+    assert script.index("farmer-location") < script.index("farmer-dci-signing") < script.index("farmer-identity")

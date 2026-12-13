@@ -106,7 +106,8 @@ def test_staging_pin_is_the_dev_chart_made_for_staging():
 def test_staging_is_accepted_and_every_other_environment_rejected():
     oan_chart.require_deployable('dev')
     oan_chart.require_deployable('staging')
-    for other in ('staging-legacy', 'production', 'prod', '', 'Staging'):
+    oan_chart.require_deployable('prod')
+    for other in ('staging-legacy', 'production', '', 'Staging', 'Prod'):
         with pytest.raises(ValueError, match='Deployment blocked'):
             oan_chart.require_deployable(other)
     with pytest.raises(ValueError):
@@ -145,6 +146,45 @@ def test_staging_values_are_pinned_by_commit_and_checksum(monkeypatch):
     with pytest.raises(ValueError, match='not pinned'):
         oan_chart.values_url('staging')
 
+
+
+def test_prod_pin_is_a_published_chart_from_the_channel_its_version_names():
+    prod = oan_chart.profile('prod')
+    assert (prod['environment'], prod['namespace'], prod['release']) == ('prod', 'farmer', 'farmer-registry')
+    assert prod['name'] == oan_chart.profile('dev')['name']
+    assert prod['platformVersion'] in oan_compat.REVIEWED_PLATFORMS
+    # The channel folder follows the version: N.N.N-develop.N from develop/, -staging.N or -rc.N from staging/,
+    # N.N.N from release/. The archive is read at a fixed oan-helm commit.
+    commit, channel = prod['repository'].rstrip('/').split('/')[-3], prod['repository'].rstrip('/').split('/')[-1]
+    assert re.fullmatch(r'[0-9a-f]{40}', commit)
+    expected = ('develop' if '-develop.' in prod['version'] else
+                'staging' if re.search(r'-(staging|rc)\.', prod['version']) else 'release')
+    assert channel == expected
+    assert re.fullmatch(r'[0-9a-f]{64}', prod['sha256'])
+
+
+def test_prod_values_files_are_the_ati_overlay_in_helm_order(monkeypatch):
+    files = oan_chart.values_files('prod')
+    commit = oan_chart.profile('prod')['values']['commit']
+    base = 'https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/' + commit + '/'
+    assert [url for url, _ in files] == [base + 'environments/ati/values/domain.yaml',
+                                         base + 'environments/ati/values/hosts/farmer.yaml',
+                                         base + 'environments/ati/values/farmer.yaml']
+    assert all(re.fullmatch(r'[0-9a-f]{64}', digest) for _, digest in files)
+    original = oan_chart.profile('prod')
+    for values in ({'commit': '', 'files': original['values']['files']}, {'commit': 'a' * 40, 'files': []},
+                   {'commit': 'a' * 40, 'files': [{'path': '../../etc/passwd', 'sha256': 'b' * 64}]},
+                   {'commit': 'a' * 40, 'files': [{'path': 'environments/ati/values/farmer.yaml', 'sha256': ''}]}):
+        monkeypatch.setattr(oan_chart, 'profile', lambda environment=None, values=values: {**original, 'values': values})
+        with pytest.raises(ValueError, match='not pinned'):
+            oan_chart.values_files('prod')
+
+
+def test_values_files_command_prints_one_url_and_checksum_per_line():
+    import subprocess
+    script = Path(oan_chart.__file__)
+    out = subprocess.run([sys.executable, str(script), 'values-files', 'prod'], capture_output=True, text=True, check=True)
+    assert [line.split() for line in out.stdout.splitlines()] == [[url, digest] for url, digest in oan_chart.values_files('prod')]
 
 def _running(tmp_path, version, chart='openg2p-farmer-registry'):
     path = tmp_path / 'running-chart.json'

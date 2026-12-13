@@ -187,12 +187,12 @@ async def save_probe(Engine, task):
             held = fields["held_back"](submission_id)
             fields["refusals"].set(None)
             if scenario == "invalid_parent":
-                # The worker does not fail: the refused crop section is taken
-                # back whole (savepoint) and its reason waits for the draft's
-                # remarks at finalize (required_fields.hold_back).
+                # The worker does not fail: the refused crop row is left out,
+                # the other one is kept (salvage) and the reason waits for the
+                # draft's remarks at finalize (required_fields.hold_back).
                 assert len(held) == 1 and "farmer" in held[0].lower() and "land" not in held[0].lower(), "Refusal did not identify the child row outside its farmer: %r" % held
                 crops = list((await session.execute(select(G2PIntakeFormCrop).where(G2PIntakeFormCrop.submission_id == submission_id))).scalars())
-                expect(len(crops), 0, "refused crop section left no rows")
+                expect([crop.commodity for crop in crops], ["wheat"], "only the refused crop row is left out")
                 lands = list((await session.execute(select(G2PIntakeFormLand).where(G2PIntakeFormLand.submission_id == submission_id))).scalars())
                 expect(len(lands), 2, "sections before the refused one kept")
                 await session.rollback()

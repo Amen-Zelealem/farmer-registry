@@ -29,6 +29,7 @@ from sqlalchemy import select
 
 from .direct_approval import DirectApprovalClosed
 from .required_fields import RequiredFieldsMixin, held_back, hold_back, refused_fields, unattended
+from .salvage import salvage
 from .upstream_messages import MDS_UNAVAILABLE, reword
 
 FARMER_REGISTER_MNEMONIC = "Farmer"
@@ -245,6 +246,10 @@ async def clear_link(register_id: str, submission_id, session) -> None:
     await session.flush()
 
 
+class _Undo(Exception):
+    """Takes a trial save back (salvage.py)."""
+
+
 class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFieldsMixin, G2PFarmerIntakeFormDataService):
     """The farmer extension's intake service, with the farmer household check
     and the required fields of every registry's form (required_fields.py, ahead
@@ -367,6 +372,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
         # against no household rather than the removed one.
         unlink = removes_link(payload) and picks_link(getattr(section, "section_ui_schema", None),
                                                       section_register_id)
+        platform_save = super().save_intake_form_submission_with_session
         token = current_intake.set((session, submission_id))
         gate = unattended.set(worker_save)
         try:
@@ -399,11 +405,36 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
                 # remarks at finalize.
                 from .form_integrity import section_fields
 
-                own = section_fields(getattr(section, "section_ui_schema", None), section_register_id)
                 if not (worker_save and submission_id and plain.code in _REFUSALS
-                        and hold_back(submission_id, plain.message or str(plain), section_register_id, own)):
+                        and hold_back(submission_id, plain.message or str(plain))):
                     raise
-                return await self._get_submission_or_error(submission_id, session)
+
+                async def save(rows):
+                    if unlink:
+                        await clear_link(section_register_id, submission_id, session)
+                    return await platform_save(
+                        submission_id, section_id, deepcopy(rows), section_register_id, form_id,
+                        register_id, created_by, session, documents=documents)
+
+                async def attempt(rows):
+                    try:
+                        async with session.begin_nested():
+                            await save(rows)
+                            raise _Undo  # a trial leaves nothing behind
+                    except _Undo:
+                        return True
+                    except G2PRegistryException as refusal:
+                        if refusal.code not in _REFUSALS:
+                            raise
+                        return False
+
+                own = section_fields(getattr(section, "section_ui_schema", None), section_register_id)
+                kept, dropped = await salvage(payload, attempt)
+                hold_back(submission_id, plain.message or str(plain), section_register_id, dropped & own)
+                if not kept:
+                    return await self._get_submission_or_error(submission_id, session)
+                async with session.begin_nested():
+                    return await save(kept)
         finally:
             current_intake.reset(token)
             unattended.reset(gate)

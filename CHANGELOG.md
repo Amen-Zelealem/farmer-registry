@@ -8,6 +8,10 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Gen1 ODK: each additional farmer on a submission now also becomes a farmer record of their own, with their ID, phones, land, crops, livestock, inputs and cooperative answers. They stay listed as a member of the head's household; their record is not linked to it.
+- Gen1 ODK: family size and male, female and children counts are kept as answered when they cover the members listed. A registered farmer the head names by ODK Farmer ID is listed as a member.
+- A refused answer in an ingested form is left blank; the other answers of its section are saved. Before, the whole section was dropped.
+- A saved draft no longer opens with every filled section marked "Modified", which blocked Submit until each was saved again.
 - The head's row in Household members is no longer marked for deletion on a saved or submitted farmer form. The household entered in the same form was read as an existing household picked in the lookup.
 - Next on Household members no longer checks the household in the browser. A form with no member listed can go on, and the head is not compared with the farmer. The server's own checks on the rows are unchanged.
 

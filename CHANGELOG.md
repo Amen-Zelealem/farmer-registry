@@ -6,6 +6,11 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Fixed
+
+- The head's row in Household members is no longer marked for deletion on a saved or submitted farmer form. The household entered in the same form was read as an existing household picked in the lookup.
+- Next on Household members no longer checks the household in the browser. A form with no member listed can go on, and the head is not compared with the farmer. The server's own checks on the rows are unchanged.
+
 ### Changed
 
 - Required fields follow Gen1 (OAN_Registries). A farmer needs only First Name and Father's Name (the middle name); a land row needs ownership type and area, a crop row the crop, a livestock row the type and number, a phone row the number and type. Every other required flag and "require" rule is cleared (`89_zz_gen1_required_parity.sql`, with `90_checks.sql` checking it).
@@ -28,6 +33,7 @@ the git log and the pull requests.
 - Coverage report of `farmer-extension/src` in `ci/validation/validate.sh`, with no minimum yet (#345).
 - `ci/README.md`: where each check runs (#345).
 - `docs/deployment.md`, `docs/release.md` and this changelog.
+- Lands table: the certificate column shows Attached with a Preview of the stored image or PDF, as the parcel shape has View map. The file is streamed through the staff UI (`/api/oan/document-preview`), so it opens under the page's own origin.
 
 ### Known issues
 

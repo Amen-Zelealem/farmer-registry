@@ -10,9 +10,15 @@ The Crop register refuses any other name, so Farmer must not accept one that
 would break enrichment. Registers cannot import each other's code, so the rule
 is kept here, character for character as Crop applies it.
 
+The names in Amharic are written in Ethiopic (Ge'ez) script whatever the
+farmer's language is, so they take only Ethiopic letters, one space between
+words: the ODK form's constraint on the same questions (AMHARIC_PATTERN), and
+the staff UI's pattern for them (19_name_rules.sql). G2R-625.
+
 This module has no database or framework imports, so it can be tested alone.
 """
 
+import re
 import unicodedata
 
 MAX_LENGTH = 100
@@ -30,17 +36,26 @@ NAME_LABELS = {
     "grandfather_name_amharic": "Grandfather's name (Amharic)",
 }
 
+# The names in Amharic, and the ODK form's rule for them: Ethiopic syllables
+# (U+1200-U+135A), single spaces. Each word starts with a syllable; the
+# combining marks (U+135D-U+135F) may only follow one, never stand alone.
+AMHARIC_FIELDS = frozenset({"first_name_amharic", "father_name_amharic", "grandfather_name_amharic"})
+AMHARIC_PATTERN = re.compile(r"^[\u1200-\u135a][\u1200-\u135a\u135d-\u135f]*( [\u1200-\u135a][\u1200-\u135a\u135d-\u135f]*)*$")
+
 MESSAGE = "{label}: use letters only (spaces, apostrophes and hyphens allowed)."
+MESSAGE_AMHARIC = "{label}: use Amharic (Ethiopic script) letters only, with single spaces between words."
 MESSAGE_TOO_LONG = "{label}: too long. Enter at most {max} characters."
 
 
-def name_issue(value) -> str | None:
-    """"letters" or "length" when the name breaks the rule, else None."""
+def name_issue(value, amharic: bool = False) -> str | None:
+    """"letters", "amharic" or "length" when the name breaks the rule, else None."""
     if not isinstance(value, str):
         return "letters"
     cleaned = unicodedata.normalize("NFC", value.strip())
     if len(cleaned) > MAX_LENGTH:
         return "length"
+    if amharic:
+        return None if AMHARIC_PATTERN.match(cleaned) else "amharic"
     if (
         not cleaned
         or not any(char.isalpha() for char in cleaned)
@@ -64,9 +79,11 @@ def name_problems(record: dict, labels: dict[str, str] = NAME_LABELS) -> list[st
         value = record.get(field)
         if value is None or (isinstance(value, str) and not value.strip()):
             continue
-        issue = name_issue(value)
+        issue = name_issue(value, amharic=field in AMHARIC_FIELDS)
         if issue == "length":
             problems.append(MESSAGE_TOO_LONG.format(label=label, max=MAX_LENGTH))
+        elif issue == "amharic":
+            problems.append(MESSAGE_AMHARIC.format(label=label))
         elif issue:
             problems.append(MESSAGE.format(label=label))
     return problems

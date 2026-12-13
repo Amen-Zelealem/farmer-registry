@@ -71,7 +71,8 @@ union parent is not a region of the geography. A row whose region has no match i
 and listed in the build report (none are, against the ETH-OAN pack). The animal, number of
 animals and livestock water source questions are required for mixed farmers as well as
 livestock farmers, for the farmer and for household members. Output:
-`odk/ATI_Farmers_Profile_ODK_Form_v4.xlsx`, version `2026.12.08.1` (the Gen1 geography and lists of
+`odk/ATI_Farmers_Profile_ODK_Form_v4.xlsx`, version `2026.12.11.1` (a Ge'ez combining mark only after a
+letter in the Ge'ez names, G2R-625; `2026.12.08.1` had the Gen1 geography and lists of
 openg2p-data `22bdfd8`; `2026.12.03.1` had the pack's renamed codes:
 `read_write`, `crop`, `rainfall`, `tractor`, ...; the transform still reads a submission of the earlier
 `2026.11.17.1` form, whose codes it maps to the new ones);

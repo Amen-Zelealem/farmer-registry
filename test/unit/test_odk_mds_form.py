@@ -202,7 +202,7 @@ def test_the_committed_v4_form_has_no_stale_rule():
     lists = {n: s for n, s in choice_names(book).items() if n in build_mds_form.MDS_LISTS}
     assert build_mds_form.check_literals(book["survey"], survey_columns(book), lists) == []
     settings = {c.value: book["settings"].cell(2, c.column).value for c in book["settings"][1] if c.value}
-    assert settings["form_id"] == "farmer_profile" and settings["version"] == "2026.12.08.1"
+    assert settings["form_id"] == "farmer_profile" and settings["version"] == "2026.12.11.1"
 
 
 COOPS = [
@@ -358,7 +358,7 @@ GEEZ_PUNCTUATION, GEEZ_NUMERAL = "ገብ፡", "ገ፩"
 @pytest.mark.parametrize(("value", "tigrinya", "ok"), [
     (GEEZ, True, True), ("E2E", True, False), ("Bu'aa", False, True), ("Tsegay", True, False),
     ("Abebe1", False, False), ("Ab  be", False, False), (GEEZ_PUNCTUATION, False, False),
-    (GEEZ_NUMERAL, True, False), ("a" * 101, False, False)])
+    (GEEZ_NUMERAL, True, False), ("a" * 101, False, False), ("ገ\u135d", True, True), ("\u135d", True, False)])
 def test_an_own_language_name_is_checked_as_the_registry_checks_it(prefix, value, tigrinya, ok):
     assert _passes(prefix + "first_name_other", value, tigrinya) is ok
 
@@ -374,7 +374,9 @@ def test_an_english_name_is_checked_as_the_registry_checks_it(prefix, value, ok)
 
 @pytest.mark.parametrize("prefix", ["", "hh_member_"])
 @pytest.mark.parametrize(("value", "ok"), [
-    (GEEZ, True), ("ገብረ", True), ("Abebe", False), (GEEZ_PUNCTUATION, False), (GEEZ_NUMERAL, False)])
+    (GEEZ, True), ("ገብረ", True), ("Abebe", False), (GEEZ_PUNCTUATION, False), (GEEZ_NUMERAL, False),
+    # A combining mark follows a letter; alone, first, or as a word by itself it is refused.
+    ("ገ\u135d", True), ("\u135d", False), ("\u135eገብረ", False), ("ገብረ \u135f", False)])
 def test_an_amharic_name_is_in_geez_letters(prefix, value, ok):
     assert _passes(prefix + "grandfather_name_amharic", value) is ok
 

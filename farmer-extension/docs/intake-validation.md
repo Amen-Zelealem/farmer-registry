@@ -113,10 +113,9 @@ Messages are the English defaults.
 | --- | --- | --- |
 | First name, last name, birth date, gender required in every row | UI, API | "First Name: this is required. Fill it in on every row before saving." |
 | exactly one head | API | "Household Members: no member is marked as the head. Tick Is Head for the head of the household." · "…more than one member is marked as the head. Tick Is Head for one member only." |
-| relationship for everyone but the head; Self only for the head | UI, API | "Relationship to the Head: missing for a member who is not the head. Pick it for every other member." · "Relationship to the Head: Self is only for the head. Tick Is Head for that member, or pick their relationship." |
-| at least the head is listed; the other members are optional | UI, API | "Household members: none are entered. Add at least the head before submitting." |
-| no more members than the Household Size | UI, API | "Household members: 4 entered, but the household size is 3. Remove members, or correct the household size." |
-| no more male or female members than the household's counts | UI, API | "Household members: 2 male and 1 female are entered, more than the 1 male and 2 female the household says. Correct the members' gender or the household's counts." |
+| relationship for everyone but the head; Self only for the head | API | "Relationship to the Head: missing for a member who is not the head. Pick it for every other member." · "Relationship to the Head: Self is only for the head. Tick Is Head for that member, or pick their relationship." |
+| no more members than the Household Size | API | "Household members: 4 entered, but the household size is 3. Remove members, or correct the household size." |
+| no more male or female members than the household's counts | API | "Household members: 2 male and 1 female are entered, more than the 1 male and 2 female the household says. Correct the members' gender or the household's counts." |
 
 ### Location
 

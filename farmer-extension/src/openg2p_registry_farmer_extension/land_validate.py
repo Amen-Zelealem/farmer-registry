@@ -8,10 +8,9 @@ served by the staff API as POST /oan/lands/validate.
    approval covers it; for a land of the register, as a change request in the staff user's name.
    No answer changes nothing.
 
-The change request comes from VALIDATE_SOURCE. The land service's NRLAIS approver, which
-61_nrlais_approver.sql asks to decide every land change, approves it only once it has looked
-the land up in NRLAIS itself and found the same values: staff choose the land, never the values,
-and a request claiming this source with other values waits for an officer.
+Staff choose the land, never the values. The change request is made through NRLAIS's own
+save_change, so AWE approves it at once, as it does NRLAIS's messages, and keeps it in its
+history (awe_change_source.py, 61_partner_auto_approve.sql). Its source is VALIDATE_SOURCE.
 """
 import asyncio
 import logging
@@ -26,7 +25,8 @@ from openg2p_registry_core.helpers.auth_token import bearer_from_request, reques
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
-from .land_lookup import LAND_KEYS, LANDS, _enabled, enrich_lands
+# Land and look_up live in land_lookup.py, so the worker's land_recheck.py can use them too.
+from .land_lookup import Land, _enabled, look_up  # noqa: F401 - Land is part of this module's API
 
 _logger = logging.getLogger("oan-land-validate")
 
@@ -36,7 +36,7 @@ VALIDATE_SOURCE = "oan-land-validate"
 # Outcomes, as the button shows them.
 NO_ANSWER = "no_answer"          # NRLAIS and the land service gave no answer; nothing changed
 SAVED_ON_FORM = "saved_on_form"  # the form's land holds the new values
-SENT = "sent_for_approval"       # a change request for the NRLAIS approver to check and approve
+SENT = "sent_for_approval"       # a change request, which AWE approves at once
 
 
 class ValidateError(Exception):
@@ -54,15 +54,6 @@ class Result:
         return asdict(self)
 
 
-@dataclass(frozen=True)
-class Land:
-    internal_record_id: str
-    farmer_internal_record_id: str
-    land_id: str
-    farmer_id: str | None
-    geo_hierarchy: object
-
-
 async def find_land(session, land_record_id: str) -> Land:
     """The land, as the land service lists it: active in the register, or complete on a form
     awaiting approval (land_candidates.sql)."""
@@ -76,26 +67,6 @@ async def find_land(session, land_record_id: str) -> Land:
     if not row[1]:
         raise ValidateError("This land has no farmer to change.")
     return Land(str(row[0]), str(row[1]), str(row[2]), row[3], row[4])
-
-
-def look_up(land: Land, env=None) -> dict | None:
-    """The land's NRLAIS values, or None when neither NRLAIS nor the land service answered.
-    Blocks: run it off the event loop."""
-    sections = {
-        "farmer_identity": [{"odk_farmer_id": land.farmer_id}],
-        "farmer_location": [{"geo_code_hierarchy_json": land.geo_hierarchy}],
-        LANDS: [{"internal_record_id": land.internal_record_id, "land_id": land.land_id}],
-    }
-    # The land service takes the sources it knows; this is a staff request about any land.
-    enrich_lands(sections, "ODK", f"validate:{land.internal_record_id}", env=env)
-    row = sections[LANDS][0]
-    if not row.get("nrlais_status"):
-        return None
-    fields = {key: row[key] for key in LAND_KEYS if key in row}
-    if "land_size" in fields:
-        size = float(fields["land_size"])  # the Partner API change takes a number
-        fields["land_size"] = int(size) if size.is_integer() else size
-    return fields
 
 
 async def validate(land_record_id: str, *, staff_name: str, bearer_token: str | None,
@@ -143,8 +114,8 @@ async def validate(land_record_id: str, *, staff_name: str, bearer_token: str | 
     _logger.info("Validate %s by %s: %s, %s", land_record_id, staff_name, status, saved)
     if saved.startswith(INTAKE_FORM_PREFIX):
         return Result(SAVED_ON_FORM, status, "Saved on the form.")
-    return Result(SENT, status, "Sent for approval. The NRLAIS approver checks it against NRLAIS and "
-                  "approves it within a few minutes", saved)
+    return Result(SENT, status, "Sent for approval. It is approved automatically within a minute",
+                  saved)
 
 
 # --- POST /oan/lands/validate ------------------------------------------------

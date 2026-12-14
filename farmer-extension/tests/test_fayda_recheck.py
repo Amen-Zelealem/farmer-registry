@@ -195,3 +195,32 @@ def test_run_checks_the_answers_fan_holder():
 def test_off_unless_enabled():
     db = FakeDb([('pending', {'internal_record_id': 'P1', 'fin': FIN})])
     assert run(db, lambda value: entry(), env={}) == 0 and db.written == []
+
+
+def test_pending_takes_unchecked_intakes_with_an_id():
+    # A staff-entered intake reaches approval without the arrival check: no Fayda status at all.
+    assert r.PENDING_DUE in r.PENDING_SQL
+    assert "f.fayda_response IS NULL" in r.PENDING_DUE and "f.foundational_id" in r.PENDING_DUE
+    assert "IS NULL" not in r.REGISTERED_SQL
+
+
+class RecordingSession:
+    def __init__(self):
+        self.sql = []
+
+    async def execute(self, statement, params=None):
+        self.sql.append(str(statement))
+        return type('Result', (), {'rowcount': 1})()
+
+
+def test_write_guard_takes_an_unchecked_pending_row_but_not_a_registered_one():
+    db = r._Db()
+    db._columns = {table: {'fayda_validated', 'fayda_response'} for table in r.TABLES.values()}
+    session = RecordingSession()
+    values = {'fayda_validated': True, 'fayda_response': 'PROCESSED'}
+    asyncio.run(db.write(session, 'pending', {'internal_record_id': 'P1', 'fin': FIN, 'oan_submission_id': 'S1'},
+                         values))
+    asyncio.run(db.write(session, 'registered', {'internal_record_id': 'F1', 'fin': FIN}, values))
+    pending, registered = session.sql
+    assert "fayda_response IS NULL" in pending and "submission_id::text = :submission" in pending
+    assert "fayda_response IS NULL" not in registered and "fayda_response = 'ID_CHANGED'" in registered

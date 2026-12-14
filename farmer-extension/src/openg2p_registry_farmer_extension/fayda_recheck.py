@@ -1,8 +1,15 @@
-"""Ask NIDP again for farmers whose Fayda ID changed (fayda_response ID_CHANGED).
+"""Ask NIDP for farmers whose Fayda ID changed (fayda_response ID_CHANGED), and for submitted
+intakes whose Fayda ID was never checked.
 
 67_fayda_id_changed.sql resets the Fayda status whenever a FAN, FIN or RID changes, by any
 path. This task, scheduled by beat on the worker every 30 seconds like fr_id_republish.py,
-takes those farmers and asks NIDP directly, as the arrival check does (nidp_lookup.py):
+takes those farmers and asks NIDP directly, as the arrival check does (nidp_lookup.py).
+
+It also takes intakes submitted for approval that have a FAN, FIN or RID but no Fayda status
+(fayda_response empty). The arrival check runs in the Partner API enrichers only, so an intake
+entered in the staff UI reaches approval unchecked; the trigger does not fire when a row is
+first saved with its ID. These intakes are checked as an ID_CHANGED intake is:
+
 
 * pending intake: the answer is written on the intake row, details and photo included;
 * approved farmer: the status fields are written. When the verified details differ from the
@@ -11,7 +18,8 @@ takes those farmers and asks NIDP directly, as the arrival check does (nidp_look
   the Partner API (nidp_ingest.py) on its next run.
 
 Anything not verified (rejected, no answer, duplicate FAN, ...) is left for the dedup service,
-as on arrival. Every outcome replaces ID_CHANGED, so a farmer is taken once per change.
+as on arrival. Every outcome replaces ID_CHANGED or the empty status, so a farmer is taken once
+per change.
 Off unless OAN_NIDP_LOOKUP_ENABLED is true; then the dedup service takes these farmers too.
 
 The deciding (plan) has no platform imports, so it can be tested on its own.
@@ -32,6 +40,10 @@ SCHEDULE_KEY = "farmer_fayda_recheck_beat_producer"
 SCHEDULE_SECONDS = 30
 BATCH_SIZE = 20
 ID_CHANGED = "ID_CHANGED"
+# A pending intake's row is due when its ID changed, or when it has an ID that was never checked.
+PENDING_DUE = """(f.fayda_response = 'ID_CHANGED' OR (f.fayda_response IS NULL AND COALESCE(
+        NULLIF(REPLACE(f.foundational_id, ' ', ''), ''), NULLIF(REPLACE(f.fin, ' ', ''), ''),
+        NULLIF(REPLACE(f.rid, ' ', ''), '')) IS NOT NULL))"""
 FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 PHOTO_FIELD = "record_image_document_id"
 ACTOR = "Fayda recheck"
@@ -40,7 +52,7 @@ PENDING_SQL = """
     SELECT f.*, s.submission_id::text AS oan_submission_id
       FROM g2p_intake_form_farmers f
       JOIN g2p_intake_form_submissions s ON s.submission_id::text = f.submission_id::text
-     WHERE f.fayda_response = 'ID_CHANGED' AND s.draft_status = 'FINAL' AND s.approval_status = 'PENDING'
+     WHERE """ + PENDING_DUE + """ AND s.draft_status = 'FINAL' AND s.approval_status = 'PENDING'
      LIMIT :limit
 """
 REGISTERED_SQL = """
@@ -189,6 +201,8 @@ class _Db:
         values = as_columns(values, await self.columns(session, table))
         column, value = checked_id(row)
         guard = "fayda_response = 'ID_CHANGED'"
+        if kind == "pending":
+            guard = "(fayda_response = 'ID_CHANGED' OR fayda_response IS NULL)"
         params = {"record": str(row["internal_record_id"]), "checked": value}
         if column:
             guard += f" AND REPLACE(COALESCE({column}, ''), ' ', '') = :checked"
@@ -290,7 +304,7 @@ def _register_worker_task(worker_app) -> None:
         finally:
             loop.close()
         if done:
-            _logger.info("Fayda recheck: %d farmer(s) with a changed ID checked", done)
+            _logger.info("Fayda recheck: %d farmer(s) with a changed or unchecked ID checked", done)
         return done
 
 

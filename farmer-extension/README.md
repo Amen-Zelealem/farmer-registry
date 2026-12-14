@@ -301,6 +301,23 @@ Submit waits until the codes can be checked. A few codes the rules depend on sta
 (`Head`, `owner`/`tenant`/`hybrid`, `livestock_farming`/`mixed_farming`, `other`): renaming one of
 those in Master Data needs a code change and a data migration.
 
+## Partner updates approved by AWE
+
+An update to a registered farmer from NRLAIS or the NIDP dedup service is a change request that
+AWE approves itself, so it is kept in AWE's history with no officer task. `awe_change_source.py`
+adds `change_source` to the request's context from what the registry set on the change request,
+and `awe_meta_data/61_partner_auto_approve.sql` skips every stage of the farmer change-request
+policy for:
+
+| `change_source` | Set for | Sections |
+|---|---|---|
+| `NRLAIS` | the land service's messages, and **Validate** on a land | `farmer_lands` |
+| `NIDP` | the dedup service's Fayda results | `farmer_personal_details`, `farmer_identity`, `farmer_header`, `farmer_photo` |
+
+AWE approves the request (`all_stages_skipped`) and calls the registry back, which approves the
+change request. Any other change, staff changes included, goes to the officers. A farmer still on
+a draft or pending form is updated on the form, whose own approval covers it.
+
 ## Seed data lives in openg2p-data
 
 The db-seed image carries configuration only. The OAN theme (palette, background images,
@@ -336,9 +353,25 @@ up as above, then saves the answer the way the land service's NRLAIS messages ar
 
 - a land on a form still draft or awaiting approval: on the form, whose approval covers it;
 - a land of the register: a change request in the staff user's name from source
-  `oan-land-validate`. The land service's NRLAIS approver approves it after it has looked the land
-  up in NRLAIS itself and found the same values (its `LAND_SVC_VALIDATE_SOURCE_IDS`); otherwise
-  it waits for an officer.
+  `oan-land-validate`. AWE approves it at once and keeps it in its history, as it does the land
+  service's NRLAIS messages (`awe_change_source.py`, `awe_meta_data/61_partner_auto_approve.sql`).
 
 No answer changes nothing. The staff API needs the same `OAN_LAND_LOOKUP_*` and `OAN_NRLAIS_*`
 settings as the Celery worker.
+
+### Intakes entered in the staff UI
+
+The staff API runs no enricher, so an intake entered and submitted in the staff UI reaches approval
+without the NRLAIS and Fayda lookups. Two tasks scheduled by beat on the Celery worker pick these
+intakes up (`worker.py`):
+
+- `land_recheck.py`, every minute: lands of forms submitted and awaiting approval, with a Land ID,
+  size and unit and no `nrlais_status` (`oan_land_enrichment_candidates`, record status `FINAL`).
+  Each is looked up as Validate does, and a found or not-found answer is saved on the form
+  (`NrlaisIngestService._save_on_form`). No answer, or Master Data down, is asked again after
+  5 minutes, then twice as long each time, up to 6 hours. A land approved meanwhile is left to the
+  land service. Off unless `OAN_LAND_LOOKUP_ENABLED`.
+- `fayda_recheck.py`, every 30 seconds: farmers whose Fayda ID changed (`ID_CHANGED`), and intakes
+  submitted and awaiting approval with a FAN, FIN or RID and no `fayda_response`. NIDP is asked as on
+  arrival (`nidp_lookup.py`); anything not verified is left to the dedup service. Off unless
+  `OAN_NIDP_LOOKUP_ENABLED`.

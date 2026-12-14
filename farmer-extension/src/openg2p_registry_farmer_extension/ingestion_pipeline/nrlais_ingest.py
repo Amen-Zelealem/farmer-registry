@@ -1,7 +1,8 @@
 """Partner API ingest for NRLAIS_LAND_UPDATE, one signed DCI message at a time.
 
-Lands in the register: the message becomes one change request. Lands on a form still draft or
-awaiting approval: the values are saved on the form, whose own approval covers them.
+Lands in the register: the message becomes one change request, which AWE approves at once and
+keeps in its history (awe_change_source.py, 61_partner_auto_approve.sql). Lands on a form still
+draft or awaiting approval: the values are saved on the form, whose own approval covers them.
 """
 import json
 import logging
@@ -28,10 +29,12 @@ from openg2p_registry_core.services.g2p_register_change_request_service import (
 )
 from sqlalchemy import func, select, text
 
+from ..awe_change_source import marked
 from ..register_domain.derived import hectares
 from ..register_domain.services.intake_datetimes import datetime_value
 from . import NRLAIS_DATA_MODEL
 from .signed_ingest import SignedIngestService
+from .form_values import InvalidFormValue, check_coded_values
 from .worker_token import service_token
 
 NRLAIS_ACTOR = "NRLAIS Land Service"
@@ -255,6 +258,11 @@ class NrlaisIngestService(SignedIngestService):
         forms = {str(land.submission_id) for land in pending}
         if len(forms) == 1 and sorted(land.internal_record_id for land in pending) == sorted(change.record_ids):
             values = {row["internal_record_id"]: row for row in change.rows}
+            # Approval does not check coded values again: check them as the form's save would.
+            try:
+                await check_coded_values("Land", list(values.values()), "NRLAIS message")
+            except InvalidFormValue as error:
+                raise _invalid(str(error)) from None
             for land in pending:
                 set_land_values(land, values[land.internal_record_id], G2PIntakeFormLand.__table__.columns)
             return forms.pop()
@@ -292,9 +300,10 @@ class NrlaisIngestService(SignedIngestService):
             section_register_id=section.section_register_id,
             internal_record_id=change.farmer_internal_record_id,
             change_payload=[ChangePayload(**row) for row in change.rows])
-        created = await G2PRegisterChangeRequestService.get_component().create_change_request(
-            payload, source_partner_id=source_partner_id, created_by=created_by, bearer_token=bearer_token,
-            requester_sub=requester_sub, skip_awe_when_token_missing=True)
+        with marked("NRLAIS"):  # AWE approves it at once (awe_change_source.py)
+            created = await G2PRegisterChangeRequestService.get_component().create_change_request(
+                payload, source_partner_id=source_partner_id, created_by=created_by, bearer_token=bearer_token,
+                requester_sub=requester_sub, skip_awe_when_token_missing=True)
         return str(created.change_request_id)
 
 

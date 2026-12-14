@@ -16,12 +16,14 @@ import oan_compat
 import deployment
 
 
-def archive(path, version=None):
+def archive(path, version=None, annotations=None):
     pin = oan_chart.profile()
     version = version or pin['platformVersion']
     chart = {'name': pin['name'], 'version': pin['version'], 'appVersion': pin['platformVersion'],
              'dependencies': [{'alias': 'registry', 'name': 'openg2p-registry',
                                'version': pin['platformVersion'], 'repository': 'https://openg2p.github.io/openg2p-helm'}]}
+    if annotations is not None:
+        chart['annotations'] = annotations
     with tarfile.open(path, 'w:gz') as target:
         for name, value in [('Chart.yaml', chart), ('charts/openg2p-registry/Chart.yaml',
                              {'name': 'openg2p-registry', 'version': version})]:
@@ -45,6 +47,23 @@ def test_archive_missing_corrupt_checksum_and_incompatible_child(tmp_path, monke
     pin = archive(path, 'wrong')
     with pytest.raises(ValueError, match='dependency'):
         oan_chart.verify(path)
+
+
+def test_archive_must_record_the_source_the_pin_names(tmp_path, monkeypatch):
+    path = tmp_path / 'package.tgz'
+    source = {'oan.org/source-commit': 'a' * 40, 'oan.org/promoted-from': '1.0.2-develop.52'}
+    built = archive(path, annotations=source)
+    pin = {**built, 'sourceCommit': 'a' * 40, 'promotedFrom': '1.0.2-develop.52'}
+    monkeypatch.setattr(oan_chart, 'profile', lambda: pin)
+    assert oan_chart.verify(path) == pin
+    # A pin without the fields (dev builds) does not need the annotations.
+    assert oan_chart.verify(path, built) == built
+    for field, wrong in (('sourceCommit', 'b' * 40), ('promotedFrom', '1.0.2-develop.41')):
+        with pytest.raises(ValueError, match='does not match the pin'):
+            oan_chart.verify(path, {**pin, field: wrong})
+    bare = archive(path)
+    with pytest.raises(ValueError, match='source-commit'):
+        oan_chart.verify(path, {**bare, 'sourceCommit': 'a' * 40})
 
 
 def workload():
@@ -161,6 +180,19 @@ def test_prod_pin_is_a_published_chart_from_the_channel_its_version_names():
                 'staging' if re.search(r'-(staging|rc)\.', prod['version']) else 'release')
     assert channel == expected
     assert re.fullmatch(r'[0-9a-f]{64}', prod['sha256'])
+
+
+def test_prod_runs_only_a_chart_staging_promoted_and_tested():
+    # Prod deploys the images staging (UAT) already ran: a staging rc or a release, never a develop build, and the
+    # pin names the farmer-registry commit and the develop build the rc was promoted from (checked by verify()).
+    prod = oan_chart.profile('prod')
+    assert '-develop.' not in prod['version'] and not prod['repository'].rstrip('/').endswith('/develop'), (
+        'prod must not pin a develop build; pin the staging rc that promoted it')
+    assert re.fullmatch(r'\d+\.\d+\.\d+(-(staging|rc)\.\d+)?', prod['version'])
+    assert re.fullmatch(r'[0-9a-f]{40}', prod.get('sourceCommit', '')), 'prod pin must name its source commit'
+    if '-' in prod['version']:
+        assert re.fullmatch(r'\d+\.\d+\.\d+-develop\.\d+', prod.get('promotedFrom', '')), (
+            'a staging rc pin must name the develop build it was promoted from')
 
 
 def test_prod_values_files_are_the_ati_overlay_in_helm_order(monkeypatch):

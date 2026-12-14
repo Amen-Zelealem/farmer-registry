@@ -18,7 +18,7 @@ $$;
 -- Names: an OAN section's id, mnemonic and UI section-id are one string; an
 -- OAN attachment is <tab_id>__<section_id> on a register tab and
 -- farmer_intake__ / household_intake__<section_id> on an intake form
--- (20_layout.sql); and no OAN row keeps the retired "oan_" prefix
+-- (register-metadata/g2p_register_ui_tab_sections.sql); and no OAN row keeps the retired "oan_" prefix
 -- (22_retired_rows.sql removes the known ones).
 DO $$
 DECLARE
@@ -89,7 +89,7 @@ BEGIN
                     JOIN "public"."g2p_registry_documents" d ON d.document_id = t.template_document_id
                     WHERE t.template_id = 'odk_to_farmer_intake_template' AND t.data_model_id = 'odk_to_farmer_intake'
                       AND d.document_store_id = 'odk_to_farmer_intake.j2') THEN
-    RAISE EXCEPTION 'ODK ingestion rows odk_to_farmer_intake* are missing or inconsistent (60_odk_ingestion.sql)';
+    RAISE EXCEPTION 'ODK ingestion rows odk_to_farmer_intake* are missing or inconsistent (ODK_TO_FARMER_INTAKE, meta_data/data-models/)';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM "public"."outgoing_templates" t
                  JOIN "public"."g2p_registry_documents" d ON d.document_id = t.template_document_id
@@ -104,7 +104,7 @@ BEGIN
                     WHERE topic_id = 'farmer_registry_farmer_profile_changed_v1_topic'
                       AND data_model_id = 'dfa42fcf-d9f2-5d75-9c11-41ace99c105e'
                       AND websub_topic = 'farmer-registry.farmer-profile.changed.v1') THEN
-    RAISE EXCEPTION 'Outgestion rows (OUT-TMPL-1, farmer_registry_farmer_profile_changed_v1_*) are missing or inconsistent (50_outgestion.sql)';
+    RAISE EXCEPTION 'Outgestion rows (OUT-TMPL-1, farmer_registry_farmer_profile_changed_v1_*) are missing or inconsistent (meta_data/registry-outbound-messages-templates/)';
   END IF;
 END $$;
 
@@ -147,7 +147,7 @@ BEGIN
 
   -- The farmer intake form asks each thing once: the OAN sections, and the
   -- upstream ones OAN does not replace. An upstream row next to its OAN copy
-  -- means 20_layout.sql's detach did not run.
+  -- means register-metadata/g2p_register_ui_tab_sections.sql's detach did not run.
   SELECT string_agg(tab_section_id || '->' || section_id, ', ') INTO found
   FROM "public"."g2p_intake_form_ui_tab_sections"
   WHERE tab_id = 'a1a4d25a-1cd4-4356-abac-72482721'
@@ -223,7 +223,7 @@ BEGIN
   END IF;
 
   -- A form-layout widget naming an upstream widget-id that upstream no longer
-  -- has comes out without a "widget" type (12_form_sections.sql).
+  -- has comes out without a "widget" type (register-metadata/g2p_register_sections.sql).
   SELECT string_agg(DISTINCT s.section_id || '.' || (w->>'widget-id'), ', ') INTO missing
   FROM "public"."g2p_register_sections" s,
        jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
@@ -291,7 +291,7 @@ BEGIN
     RAISE EXCEPTION 'Upstream sections still attached next to their OAN replacement: %', missing;
   END IF;
 
-  -- The household is asked on the farmer's intake form (20_layout.sql).
+  -- The household is asked on the farmer's intake form (register-metadata/g2p_register_ui_tab_sections.sql).
   SELECT string_agg(section_id, ', ') INTO missing
   FROM (VALUES ('household_information'), ('household_household_household_member_section_02')) e(section_id)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" t
@@ -300,7 +300,7 @@ BEGIN
     RAISE EXCEPTION 'Household sections not on the farmer intake form: %', missing;
   END IF;
 
-  -- A new household can be entered, so the household lookup is optional (10_sections.sql).
+  -- A new household can be entered, so the household lookup is optional (register-metadata/g2p_register_sections.sql).
   IF EXISTS (SELECT 1 FROM "public"."g2p_register_sections" s,
                    jsonb_array_elements(s."section_ui_schema" #> '{panels,0,panels,0,widgets}') w
               WHERE s."section_id" = 'farmer_household_lookup'
@@ -462,8 +462,8 @@ BEGIN
   END IF;
 END $$;
 
--- Every name widget carries the name rule (19_name_rules.sql): the letters
--- pattern, the 100-character limit and its message (in plain words, 89_plain_pattern_messages.sql). The pattern is also run
+-- Every name widget carries the name rule (register-metadata/g2p_register_sections.sql): the letters
+-- pattern, the 100-character limit and its message (in plain words, register-metadata/g2p_register_sections.sql). The pattern is also run
 -- here, so a pattern the database cannot read, or one that lets digits in,
 -- fails the seed.
 DO $$
@@ -485,11 +485,11 @@ BEGIN
      OR 'E2E Test' ~ (w #>> '{widget-data-validation,pattern}')
      OR '  ' ~ (w #>> '{widget-data-validation,pattern}');
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'Name widgets must carry the name rule (19_name_rules.sql): %', found;
+    RAISE EXCEPTION 'Name widgets must carry the name rule (register-metadata/g2p_register_sections.sql): %', found;
   END IF;
 END $$;
 
--- The names in Amharic take Ethiopic letters only (19_name_rules.sql, G2R-625).
+-- The names in Amharic take Ethiopic letters only (register-metadata/g2p_register_sections.sql, G2R-625).
 DO $$
 DECLARE
   found text;
@@ -511,12 +511,12 @@ BEGIN
      OR E'\u135D' ~ (w #>> '{widget-data-validation,pattern}')
      OR E'\u12A0\u1260\u1260 \u135F' ~ (w #>> '{widget-data-validation,pattern}');
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'Amharic name widgets must carry the Ethiopic rule (19_name_rules.sql): %', found;
+    RAISE EXCEPTION 'Amharic name widgets must carry the Ethiopic rule (register-metadata/g2p_register_sections.sql): %', found;
   END IF;
 END $$;
 
 -- Personal information is one section: the Name section and the second
--- language question are retired (12_form_sections.sql, 22_retired_rows.sql),
+-- language question are retired (register-metadata/g2p_register_sections.sql, 22_retired_rows.sql),
 -- and no widget id is used twice inside the merged section.
 DO $$
 DECLARE
@@ -607,7 +607,7 @@ BEGIN
     RAISE EXCEPTION 'The FIN is not shown on any screen: %', found;
   END IF;
 
-  -- Phone number: an Ethiopian mobile number (19_phone_rules.sql).
+  -- Phone number: an Ethiopian mobile number (register-metadata/g2p_register_sections.sql).
   SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
   FROM public.g2p_register_sections s,
     jsonb_path_query(s.section_ui_schema,
@@ -624,7 +624,7 @@ BEGIN
      OR '0812345678' ~ (w #>> '{widget-data-validation,pattern}')
      OR '09123456789' ~ (w #>> '{widget-data-validation,pattern}'));
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'The phone number must take an Ethiopian mobile number only (19_phone_rules.sql): %', found;
+    RAISE EXCEPTION 'The phone number must take an Ethiopian mobile number only (register-metadata/g2p_register_sections.sql): %', found;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.g2p_register_sections s,
       jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."column-key" == "phone_number")') w
@@ -657,7 +657,7 @@ BEGIN
 
   -- Gen1 asks for a farmer's First Name and Father's Name (the middle name) and
   -- nothing else, so they are required in the metadata
-  -- (89_zz_gen1_required_parity.sql).
+  -- (register-metadata/g2p_register_sections.sql).
   SELECT string_agg(id, ', ') INTO found FROM (VALUES
       ('farmer_personal_details', 'first_name'), ('farmer_personal_details', 'middle_name')
     ) r(section_id, widget_id) JOIN LATERAL (SELECT r.section_id || '.' || r.widget_id AS id) i ON true
@@ -701,7 +701,7 @@ BEGIN
 END $$;
 
 -- Format messages are shown as stored (the widget library does not translate
--- them), so none may be a translation key (89_plain_pattern_messages.sql).
+-- them), so none may be a translation key (register-metadata/g2p_register_sections.sql).
 DO $$
 DECLARE
   found text;

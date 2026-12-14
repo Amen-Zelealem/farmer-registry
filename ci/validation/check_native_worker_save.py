@@ -126,7 +126,6 @@ async def save_probe(Engine, task):
     import importlib
     from datetime import datetime
     from sqlalchemy import select, text, func
-    from openg2p_registry_core.errors import G2PRegistryException
     from openg2p_registry_core.models import G2PRegistryDocument, G2PIntakeFormSectionDocuments, G2PIntakeFormSubmission
     from openg2p_registry_extensions.register_domain.models import (
         G2PIntakeFormFarmer, G2PIntakeFormLand, G2PIntakeFormCrop, G2PIntakeFormFarmInputs,

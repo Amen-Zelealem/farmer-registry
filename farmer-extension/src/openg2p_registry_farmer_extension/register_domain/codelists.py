@@ -4,7 +4,7 @@ The ETH-OAN pack renamed these lists' codes to the Gen1 codes (openg2p-data
 scripts/packs/sources/gen1_alignment/crosswalk.csv, rows with both an old and a new
 code). Everything the registry writes or compares uses the new codes; RENAMED is
 what still reads the old ones: the stored-data migration
-(meta_data/site-configuration/94_codelist_codes.sql) and inputs that may still
+(data_migrations/87_zz_codelist_codes.sql) and inputs that may still
 carry them (ODK submissions, files, DCI). A test checks the migration against
 this table.
 """

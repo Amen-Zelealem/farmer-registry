@@ -1,5 +1,5 @@
 -- Data saved under the OAN sections' earlier ids follows them to their current
--- ids (10_sections.sql). Metadata is replaced by 22_retired_rows.sql; the rows
+-- ids (register-metadata/g2p_register_sections.sql). Metadata is replaced by 22_retired_rows.sql; the rows
 -- that point at a section by id (a record's documents, an intake's documents,
 -- history, completion scores, change requests, verifications) are data and are
 -- moved, never deleted. Every statement is a plain update keyed on the old id,

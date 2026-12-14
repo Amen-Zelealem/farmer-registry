@@ -2,7 +2,7 @@
 
 The connector polls ODK Central and posts each submission to the Partner API as
 a signed envelope (data model mnemonic ODK_TO_FARMER_INTAKE, row id
-odk_to_farmer_intake, meta_data/60_odk_ingestion.sql).
+odk_to_farmer_intake, meta_data/data-models/data_models.sql).
 Everything here plugs into the platform through its component registry and
 Celery's signals; no platform file is changed.
 

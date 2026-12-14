@@ -1,6 +1,6 @@
 """The Master Data codes the registry stores follow the ETH-OAN pack (register_domain/codelists.py).
 
-- the stored-data migration (meta_data/site-configuration/87_zz_codelist_codes.sql) moves exactly
+- the stored-data migration (data_migrations/87_zz_codelist_codes.sql) moves exactly
   the codes and columns codelists.py names;
 - the server keeps no copy of a Master Data list: every coded field is checked against the Master
   Data list its form widget offers (services/coded_values.py), so the two cannot drift apart.
@@ -9,7 +9,6 @@ The modules have no framework imports, so these run without the registry install
 """
 
 import importlib.util
-import json
 import re
 from pathlib import Path
 
@@ -17,7 +16,7 @@ import pytest
 
 _EXT = Path(__file__).parents[1] / "src/openg2p_registry_farmer_extension"
 _REPO = Path(__file__).parents[2]
-_SQL = _EXT / "meta_data/site-configuration/87_zz_codelist_codes.sql"
+_SQL = _EXT / "data_migrations/87_zz_codelist_codes.sql"
 
 
 def _load(name, path):

@@ -340,7 +340,7 @@ def _phone_rule(earlier: list[str]) -> str:
 
 def registry_rules() -> dict[str, dict[str, str]]:
     """Question name -> the columns it is given (name_rules.py, derived.py,
-    19_phone_rules.sql, farmer_phone.py, the geography's parents)."""
+    register-metadata/g2p_register_sections.sql, farmer_phone.py, the geography's parents)."""
     rules: dict[str, dict[str, str]] = {}
     name_message = "Enter letters only, up to 100 characters. For Tigrinya write the name in Ge'ez (Ethiopic) letters."
     phone_message = ("Enter a mobile number: 251, then 9 or 7, then 8 more digits, for example 251911223344. "

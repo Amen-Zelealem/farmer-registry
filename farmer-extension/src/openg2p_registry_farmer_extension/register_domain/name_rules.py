@@ -3,7 +3,7 @@
 A name is 1 to 100 characters: letters (any script, Ge'ez included), combining
 marks, spaces, apostrophes and hyphens, with at least one letter. The staff UI
 applies the same rule from the name widgets' `widget-data-validation`
-(meta_data/site-configuration/19_name_rules.sql); this module covers what has no browser:
+(register-metadata/g2p_register_sections.sql); this module covers what has no browser:
 ODK submissions, partner messages and API change requests.
 
 The Crop register refuses any other name, so Farmer must not accept one that
@@ -13,7 +13,7 @@ is kept here, character for character as Crop applies it.
 The names in Amharic are written in Ethiopic (Ge'ez) script whatever the
 farmer's language is, so they take only Ethiopic letters, one space between
 words: the ODK form's constraint on the same questions (AMHARIC_PATTERN), and
-the staff UI's pattern for them (19_name_rules.sql). G2R-625.
+the staff UI's pattern for them (register-metadata/g2p_register_sections.sql). G2R-625.
 
 This module has no database or framework imports, so it can be tested alone.
 """

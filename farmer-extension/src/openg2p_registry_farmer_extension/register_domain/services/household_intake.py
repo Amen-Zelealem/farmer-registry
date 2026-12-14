@@ -21,9 +21,6 @@ from openg2p_registry_farmer_extension.register_domain.services.domain_validatio
     is_blank,
     validation_error,
 )
-from openg2p_registry_farmer_extension.register_domain.services.household_submission_validation import (
-    validate_household_roster,
-)
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from sqlalchemy import select
 

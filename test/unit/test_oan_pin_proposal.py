@@ -3,7 +3,6 @@
 No network, no cluster. ci/deploy/bump_pin.py and ci/deploy/package_chart.py are standard library only because
 they run on the Jenkins deploy node's stock Python; this file runs in the validation container.
 """
-import contextlib
 import hashlib
 import importlib.util
 import io

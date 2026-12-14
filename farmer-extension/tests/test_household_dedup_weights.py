@@ -9,27 +9,22 @@ threshold on its own. address_line_1 is the household's identity field.
     uv run --no-project --with pytest pytest farmer-extension/tests/test_household_dedup_weights.py
 """
 
-import json
-import re
 from pathlib import Path
+import sys
+import re
 
-_META = Path(__file__).parents[1] / "src/openg2p_registry_farmer_extension/meta_data/register-metadata"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import definitions  # noqa: E402
+
 HOUSEHOLD = "9055ab43-c85d-4833-bd00-ca657bb72644"
 
 
 def _household_schema():
-    for line in (_META / "g2p_register_schemas.sql").read_text(encoding="utf-8").splitlines():
-        if line.startswith(f"('{HOUSEHOLD}'"):
-            return json.loads(re.match(r"\('[^']+','(.*?\])','\[", line).group(1))
-    raise AssertionError("Household row not found")
+    return definitions.register(HOUSEHOLD, "g2p_register_schemas")["deduplicate_schema"]
 
 
 def _threshold():
-    for line in (_META / "g2p_register_definitions.sql").read_text(encoding="utf-8").splitlines():
-        if line.startswith(f"('{HOUSEHOLD}'"):
-            # ...,'has_image','dedup_is_enabled','dedup_threshold_score',...
-            return float(re.search(r"'FALSE','TRUE',(\d+),", line).group(1))
-    raise AssertionError("Household definition not found")
+    return float(definitions.register(HOUSEHOLD)["dedup_threshold_score"])
 
 
 def _trigrams(text):

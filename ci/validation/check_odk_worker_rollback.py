@@ -1,6 +1,5 @@
 import os,sys,importlib,asyncio,json
 from datetime import datetime
-from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 assert os.environ.get("OAN_ODK_ROLLBACK_CHECK") == "local", "Run only as an explicitly selected local rollback check"
@@ -10,7 +9,6 @@ Settings.get_config()
 from openg2p_registry_extensions.app import Initializer
 Initializer()
 from openg2p_fastapi_common.context import get_async_session_maker
-from openg2p_registry_celery_worker.tasks import ingest_data_worker as module
 worker=importlib.import_module("openg2p_registry_celery_worker.tasks.ingest_data_worker")
 from openg2p_registry_core.models import G2PRegistryDocument,G2PIntakeFormSectionDocuments
 from openg2p_registry_extensions.register_domain.models import G2PIntakeFormFarmer,G2PIntakeFormLand,G2PIntakeFormCrop

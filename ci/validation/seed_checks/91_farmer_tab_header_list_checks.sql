@@ -14,16 +14,16 @@ BEGIN
                    AND section_ui_schema->>'section-id' = 'farmer_header'
                    AND section_ui_schema #>> '{panels,0,panels,0,widgets,0,widget}' = 'header-section'
                    AND section_ui_schema #>> '{panels,0,panels,0,widgets,0,widget-labels,functionalId}' = 'farmer_header_farmer_id') THEN
-    RAISE EXCEPTION 'OAN farmer header section is missing or has no captions (11_header_section.sql)';
+    RAISE EXCEPTION 'OAN farmer header section is missing or has no captions (register-metadata/g2p_register_sections.sql)';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections"
                  WHERE tab_section_id = 'farmer_farmer_tab__farmer_header' AND tab_id = 'farmer_farmer_tab'
                    AND section_id = 'farmer_header') THEN
-    RAISE EXCEPTION 'OAN farmer header is not attached to the Farmer tab (20_layout.sql)';
+    RAISE EXCEPTION 'OAN farmer header is not attached to the Farmer tab (register-metadata/g2p_register_ui_tab_sections.sql)';
   END IF;
   IF EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections"
              WHERE section_id = '01425f4e-720e-4a4e-a0db-73f371ae2a07') THEN
-    RAISE EXCEPTION 'Upstream farmer header is still attached next to the OAN header (20_layout.sql)';
+    RAISE EXCEPTION 'Upstream farmer header is still attached next to the OAN header (register-metadata/g2p_register_ui_tab_sections.sql)';
   END IF;
   -- The header keeps the photo and name paths of upstream's.
   IF NOT EXISTS (SELECT 1 FROM "public"."g2p_register_sections" h
@@ -51,7 +51,7 @@ BEGIN
      IS DISTINCT FROM ARRAY['functional_record_id', 'first_name', 'last_name', 'primary_phone_number', 'total_land_area',
                             'total_plots', 'middle_name', 'gender', 'birth_date', 'region_name', 'zone_name',
                             'woreda_name', 'kebele_name', 'marital_status', 'education_level'] THEN
-    RAISE EXCEPTION 'Farmer list columns are not Farmer ID, first name, grandfather''s name, mobile, land, plots, then the rest (05_registers.sql)';
+    RAISE EXCEPTION 'Farmer list columns are not Farmer ID, first name, grandfather''s name, mobile, land, plots, then the rest (register-metadata/g2p_register_definitions.sql)';
   END IF;
   -- Filters: the list's filters and the list API's filter_by whitelist (core allows 10).
   IF (SELECT array_agg(e->>'field_name' ORDER BY (e->>'order')::int)
@@ -59,17 +59,17 @@ BEGIN
       WHERE d.register_id = f)
      IS DISTINCT FROM ARRAY['first_name', 'last_name', 'gender', 'birth_date', 'region_name', 'zone_name',
                             'woreda_name', 'kebele_name', 'registration_date', 'record_status'] THEN
-    RAISE EXCEPTION 'Farmer list filters are not names, gender, birth date, place, registration date and status (05_registers.sql)';
+    RAISE EXCEPTION 'Farmer list filters are not names, gender, birth date, place, registration date and status (register-metadata/g2p_register_definitions.sql)';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM "public"."g2p_register_schemas" d, json_array_elements(d.filter_schema) e
                  WHERE d.register_id = f AND e->>'field_name' = 'record_status' AND e->>'display_label' = 'Status') THEN
-    RAISE EXCEPTION 'Farmer status filter is not labelled Status (05_registers.sql)';
+    RAISE EXCEPTION 'Farmer status filter is not labelled Status (register-metadata/g2p_register_definitions.sql)';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM "public"."g2p_register_schemas" d, json_array_elements(d.search_result_schema) e
                  WHERE d.register_id = f AND e->>'field_name' = 'middle_name' AND e->>'display_label' = 'Father''s name')
      OR NOT EXISTS (SELECT 1 FROM "public"."g2p_register_schemas" d, json_array_elements(d.search_result_schema) e
                  WHERE d.register_id = f AND e->>'field_name' = 'functional_record_id' AND e->>'display_label' = 'Farmer ID') THEN
-    RAISE EXCEPTION 'Farmer list column labels were changed (05_registers.sql)';
+    RAISE EXCEPTION 'Farmer list column labels were changed (register-metadata/g2p_register_definitions.sql)';
   END IF;
 
   -- Read-only and required settings, by section and widget-id.
@@ -90,7 +90,7 @@ BEGIN
      OR (c.want = 'editable' AND COALESCE((q.x->>'widget-readonly')::boolean, false) IS TRUE)
      OR (c.want = 'optional' AND COALESCE((q.x->>'widget-required')::boolean, false) IS TRUE);
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'Farmer tab widgets with the wrong read-only or required setting (12_form_sections.sql): %', found;
+    RAISE EXCEPTION 'Farmer tab widgets with the wrong read-only or required setting (register-metadata/g2p_register_sections.sql): %', found;
   END IF;
 
   -- Fields shown only under a condition carry a show action.

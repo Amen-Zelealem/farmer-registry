@@ -89,7 +89,7 @@ BEGIN
   END IF;
 
   -- The land's soil fertility, current land use and means of acquisition are open
-  -- text, so Gen 1's wording is kept (17_multi_choice.sql).
+  -- text, so Gen 1's wording is kept (g2p_register_sections.sql).
   SELECT string_agg(k, ', ' ORDER BY k) INTO found
   FROM unnest(ARRAY['soil_fertility', 'current_land_use', 'means_of_acquisition']) k
   WHERE NOT EXISTS (

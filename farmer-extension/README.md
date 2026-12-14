@@ -19,8 +19,8 @@ at the same module objects to avoid declaring tables twice.
 | `register_domain/derived.py` | the values derived rather than typed (land totals in hectares, location names, Ethiopian calendar dates, phone numbers, the farmer's search text), with no framework imports |
 | `register_domain/ethiopian_calendar.py` | Gregorian and Ethiopian calendar conversion |
 | `register_domain/services/` | the farmer domain services, each extended with the derived values (`derivations.py`) and the section widgets' value rules (`widget_rules.py`); the FarmerPhone service |
-| `app.py` | the platform initializer and Farmer Registry database migrations |
-| `meta_data/`, `awe_meta_data/`, `templates/` | OpenG2P's Farmer seed content, with the OAN layer in `site-configuration/` (applied after the Farmer tree) and OAN's templates (`farmer_dci_search_response.j2` is upstream's DCI template plus OAN's `farmer_reference` block) |
+| `app.py` | the platform initializer and Farmer Registry database migrations, including `data_migrations/*.sql` |
+| `meta_data/`, `awe_meta_data/`, `templates/` | the Farmer seed content, in OpenG2P's folders, and OAN's templates (`farmer_dci_search_response.j2` is upstream's DCI template plus OAN's `farmer_reference` block) |
 | `reporting/` | reporting views and geographic-level sync |
 | `tests/` | `uv run --no-project --with pytest pytest farmer-extension/tests` |
 
@@ -77,7 +77,7 @@ allows it. They are shown on the read-only Enumerator tab.
 ## Farmer data for Crop and Livestock
 
 Crop and Livestock keep a reference to each farmer they use. The Farmer
-registry is the source (`meta_data/50_outgestion.sql`, templates in
+registry is the source (`meta_data/registry-outbound-messages-templates/`, templates in
 `templates/`):
 
 | What | How |
@@ -130,7 +130,7 @@ still saves its coordinates, and the location is chosen from the lists.
 ### Documents
 
 Six categories, each with the kind of document and up to five files; all are
-optional (`12_form_sections.sql`). The staff UI stores one
+optional (`register-metadata/g2p_register_sections.sql`). The staff UI stores one
 file per file widget label, so a category is five upstream file widgets
 (`<category>_1` .. `_5`) shown as one list. A new file goes to the first free
 slot; a saved document keeps its slot, since it is stored under that label.
@@ -141,7 +141,7 @@ The farmer's Fayda ID (FIN, 12 digits, or FAN, 16 digits) is typed on the
 intake form (`foundational_id`, shown when the farmer has a national ID);
 approval is the control, as for every other value. The record is then verified
 with the platform's own `id-authentication` widget, in the *Fayda verification*
-section of the farmer tab (`18_identity_verification.sql`): it starts core's
+section of the farmer tab (`register-metadata/g2p_register_sections.sql`): it starts core's
 registrant authentication for the record (`authenticate_registrant`, provider
 `esignet`), opens the eSignet sign-in, and core completes it on
 `/registrant-auth/callback`: it checks that the person who signed in has the
@@ -151,11 +151,11 @@ register whose model carries its `G2PRegisterAuthentication` mixin, so OAN's
 Farmer model does (`register_domain/models`): `last_authentication_status`,
 `last_authenticated_at`, `authentication_expiry_at`, which the widget shows and
 the name, gender, birth date and FIN widgets lock on `SUCCESS`
-(`12_form_sections.sql`). Nothing of this is OAN code: the widget, the
+(`register-metadata/g2p_register_sections.sql`). Nothing of this is OAN code: the widget, the
 endpoints and the checks are the platform's.
 
 **Deployment.** The Farmer register has `requires_registrant_authentication`
-(`05_registers.sql`). The eSignet provider row (adapter `esignet`,
+(`register-metadata/g2p_register_definitions.sql`). The eSignet provider row (adapter `esignet`,
 `oauth_callback_url` = the staff API's `/registrant-auth/callback`, client id,
 PEM private key, `provider_config` with issuer, audiences and the claims) and
 the matching eSignet client are deployment data, provisioned by the chart's
@@ -173,24 +173,32 @@ until a platform image does (a no-op then).
 
 ## Metadata layer
 
-Each file runs after the whole farmer seed, in name order:
+The definitions are rows, written once, as they are shown:
 
-| File | Does |
+| File (`meta_data/`) | Holds |
 |---|---|
-| `05_registers.sql` | the FarmerPhone register, the location names in the farmer list, and Fayda verification for the Farmer register |
-| `10_sections.sql` | the table sections: each upstream one with OAN columns added, so upstream changes carry over on the next seed; the household link and the intake photo section |
-| `12_form_sections.sql` | the form sections as one row of three columns: which widget goes where, upstream's by `widget-id` and OAN's written out (identity, name, personal details, socio-economic and health, membership, household, location, documents) |
-| `15_sections.sql` | sections with no upstream counterpart: phones, land totals, enumerator |
-| `16_value_bounds.sql`, `17_multi_choice.sql` | value bounds and multi-answer questions on the OAN widgets |
-| `18_identity_verification.sql` | the Fayda verification section of the farmer's record |
-| `20_layout.sql` | attaches the OAN sections where the upstream ones were, then detaches those by explicit id |
-| `22_retired_rows.sql` | deletes, by explicit id, rows that earlier seeds wrote and no current seed writes |
-| `30_translations.sql` | adds labels to each language's domain translations; OAN's text wins on a shared key |
-| `40_deduplication.sql` | the farmer duplicate check, with the father's name (middle name) added |
-| `50_outgestion.sql` | the Farmer DCI search response and the farmer reference change notice (see above) |
-| `55_default_approvals.sql` | the default approval policies of the farmer and household forms and change requests |
-| `60_odk_ingestion.sql` | ODK connector submissions as Farmer intakes |
-| `90_checks.sql` | raises an error in the seed log if anything above did not apply, or if a row still carries a retired id |
+| `register-metadata/g2p_register_sections.sql` | every section: its widgets, columns, rules and layout |
+| `register-metadata/g2p_register_ui_tabs.sql`, `g2p_register_ui_tab_sections.sql` | the tabs of a record and what each shows |
+| `register-metadata/g2p_intake_form_*.sql` | the intake forms, their tabs and sections |
+| `register-metadata/g2p_register_definitions.sql`, `g2p_register_schemas.sql` | the registers, their list filters, result columns and duplicate check |
+| `registry-configurations/registry_languages.sql` | screen text |
+
+To change a form, edit the row. Every seed run upserts it, so the edit reaches existing databases.
+The normal and the migration intake forms list their sections separately; a section added to one
+is added to the other (`test/unit/test_seed_layout.py`).
+
+The other folders are OpenG2P's too: `data-models/`, `registry-inbound-message-rules/`,
+`registry-outbound-messages-templates/` (partner integrations) and `awe-integration/` (approval policy
+bindings). The seed runs every file in path order.
+
+Two things are not rows and live outside `meta_data/`:
+
+| Where | Holds |
+|---|---|
+| `data_migrations/*.sql` | changes to what earlier releases stored. The staff API runs them, in name order, when it starts (`app.py`, `run_data_migrations`); each is safe to run again |
+| `ci/validation/seed_checks/*.sql` | checks on the seeded result: CI runs all of them after its seed replay, and a deploy runs `90_checks.sql` against the upgraded database |
+
+To remove a row, delete it from its file and add its id to `data_migrations/22_retired_rows.sql`.
 
 OAN's ids name what a row holds or does, without an `oan_` prefix:
 
@@ -266,20 +274,20 @@ as its head, with no other farmer of it marked head, both at submit and when a
 farmer change request is approved. The message names the change request to
 raise first.
 
-## Data migrations in the metadata layer
+## Data migrations
 
-`site-configuration/17_multi_choice.sql` (block 1) and `site-configuration/21_renamed_section_data.sql` rewrite
+`data_migrations/17_multi_choice.sql` and `data_migrations/21_renamed_section_data.sql` rewrite
 rows in the register, history and intake tables that earlier seeds wrote. They are data
 migrations, not configuration: retire them once every environment has applied them.
 
-`site-configuration/27_compact_ids.sql` is one too: it takes whitespace out of stored Fayda IDs
+`data_migrations/27_compact_ids.sql` is one too: it takes whitespace out of stored Fayda IDs
 (`foundational_id`) and Fayda registration IDs (`rid`) on the farmer and household-member register and
 intake rows, because partners find a farmer by an exact match on them, and every channel now stores them
-without whitespace. It then reports (a NOTICE in the seed log, never an error) the Fayda IDs and RIDs more
+without whitespace. It then reports (a NOTICE, never an error) the Fayda IDs and RIDs more
 than one non-archived farmer holds: new saves refuse a shared ID, existing ones are for the registry team
 to resolve.
 
-`site-configuration/87_zz_codelist_codes.sql` is one too: the ETH-OAN pack renamed the codes of the
+`data_migrations/87_zz_codelist_codes.sql` is one too: the ETH-OAN pack renamed the codes of the
 lists in `register_domain/codelists.py` (`CAN_READ_AND_WRITE` is `read_write`, `SOI_CROP_PRODUCTION` is
 `crop`, `MALE` is `Male`, ...), and it moves stored rows, change request payloads and the codes' display
 text to the new codes. The ODK transform, the file import and the form metadata use the new codes; the
@@ -298,7 +306,7 @@ those in Master Data needs a code change and a data migration.
 The db-seed image carries configuration only. The OAN theme (palette, background images,
 logo) and the sample data are checked out from OAN `openg2p-data` at one pinned
 `OPENG2P_DATA_REF`; `scripts/themes/build_theme_sql.py farmer` renders the theme into
-`site-configuration/90_oan_theme.sql`. The factory `OpenG2P-theme` row stays as it is today.
+`registry-configurations/zz_oan_theme.sql`. The factory `OpenG2P-theme` row stays as it is today.
 
 ## NRLAIS land lookup on intake
 

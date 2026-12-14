@@ -58,7 +58,7 @@ def test_existing_databases_are_moved_in_place_and_nothing_else_is_rewritten():
     assert "DELETE FROM" not in update and "approver_rule" not in update and "approval_policy" not in update
     others = "\n".join((OAN_SEEDS / n).read_text() for n in files if n != "50_either_officer_or_admin.sql")
     assert "DELETE FROM" not in others and "UPDATE public." not in others
-    bindings = (ROOT / "farmer-extension/src/openg2p_registry_farmer_extension/meta_data/site-configuration/55_default_approvals.sql").read_text()
+    bindings = (ROOT / "farmer-extension/src/openg2p_registry_farmer_extension/meta_data/awe-integration/g2p_registry_awe_policy_configurations.sql").read_text()
     assert "context_field_names=NULL" in bindings
     # The seed carries the Farmer callback registration and OAN's policy only;
     carried = sorted(p.name for p in OAN_SEEDS.glob("*.sql.tpl"))

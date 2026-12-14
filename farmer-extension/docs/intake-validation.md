@@ -11,7 +11,7 @@ message a user gets. The rule this document holds the form to:
 
 | Layer | What it checks | Source | Message |
 | --- | --- | --- | --- |
-| Staff UI (upstream widgets) | `widget-required`, `widget-data-validation` (pattern, min/max length, min/max), date constraints, show/hide/require conditions, required table cells on row save | section metadata (`12_form_sections.sql`, `10_sections.sql`) | under the field, from the translation keys in the metadata |
+| Staff UI (upstream widgets) | `widget-required`, `widget-data-validation` (pattern, min/max length, min/max), date constraints, show/hide/require conditions, required table cells on row save | section metadata (`register-metadata/g2p_register_sections.sql`, `register-metadata/g2p_register_sections.sql`) | under the field, from the translation keys in the metadata |
 | Staff UI (OAN widgets) | file type and size, photo type and size, slots per document category, map pin inside Ethiopia | `ui/staff-ui/overrides/src/oan/widgets/` | under the widget, `documents_*`, `farmer_photo_*`, `geo_point_*` |
 | Server, OAN widget rules | the same metadata rules again, plus the value's **kind** (yes/no, whole number, number, date, static choice) and **required table columns** | `register_domain/services/widget_rules.py` | `rule_*` keys, REQ-VAL-001 |
 | Server, farmer extension | domain rules (dates not in the future, age vs birth date, household roster, duplicates) | upstream `farmer-extension` (never changed) | reworded by `register_domain/services/upstream_messages.py`, `upstream_*` keys, REQ-VAL-001 |
@@ -19,8 +19,8 @@ message a user gets. The rule this document holds the form to:
 | Server, OAN required fields on submit (whole form) | every section's required fields over every register the form holds (farmer, membership, household information, document categories) and "at least one row" of a required list section, including sections never opened; a household's sections only once the farmer's form holds a new household (the household check says one of the two is needed). The ingestion worker does not fail: the form is left as a draft with the reason in its remarks for staff to complete | `required_fields.py`, `form_integrity.py`, `household_intake.py` (the household and Fayda ID checks join the same message) | one list, `<Section>: <Field> is required. Open <Section>, fill it in and save, then submit again.` (`form_missing`, `form_document_missing`, `form_list_missing`); the draft's remarks read `Not submitted: required information is missing. ...` (`review_reason`) |
 | Server, an ingested answer a rule refuses (every ingest_data_worker task: ODK, partner API, File Import) | ODK Central does not run the form's rules on a submission posted through its API, so the section-save rules (names, Ge'ez script, phones, Master Data codes, Fayda ID) are the check. A section the worker saves with a refused answer is saved without it (the rows, then a refused row's answers, are retried one at a time in savepoints that are taken back, `salvage.py`); the form is left as a draft instead of failing the ingest, and the Fayda ID and household checks at finalize do the same. Only validation and parent-link errors are held back; a Master Data or database failure still fails the task, which retries it. Only what was accepted is saved; the refused answers are left out of the later sections of the same register (the worker carries a register's answers into each of its sections), so those sections are kept, and each reason is listed once | `household_intake.py`, `required_fields.py` (`hold_back`) | the draft's remarks read `Not submitted: some answers were not accepted. <reasons> ...` (`review_reason_refused`), refused answers first, then the missing fields |
 | Server, OAN Fayda ID | the FIN/FAN is not held by another register record or by another submitted form waiting for approval (section save, change request, submit) | `register_domain/services/form_integrity.py` | `fayda_fin_registered`, `fayda_fin_pending`: names the holder and the record |
-| Server, OAN person names | the farmer's and household members' names take letters (any script, Ge'ez included), spaces, apostrophes and hyphens, at most 100 characters, the rule Crop applies; from every source (web, ODK, partner). The widgets carry the same rule as one pattern | `register_domain/name_rules.py`, `derivations.py`, `odk/transform.py`; pattern in `19_name_rules.sql` | `name_letters_only`; "First Name: use letters only (spaces, apostrophes and hyphens allowed)" |
-| Server, names in Amharic | the farmer's and household members' first, father's and grandfather's names in Amharic take Ethiopic (Ge'ez) letters only (U+1200-U+135A; the marks U+135D-U+135F only after a letter, never alone), one space between words, at most 100 characters, whatever the farmer's language is: the ODK form's constraint on the same questions (G2R-625); from every source | `register_domain/name_rules.py` (`AMHARIC_PATTERN`); pattern in `19_name_rules.sql` | `name_amharic_only`; "First name (Amharic): use Amharic (Ethiopic script) letters only, with single spaces between words." |
+| Server, OAN person names | the farmer's and household members' names take letters (any script, Ge'ez included), spaces, apostrophes and hyphens, at most 100 characters, the rule Crop applies; from every source (web, ODK, partner). The widgets carry the same rule as one pattern | `register_domain/name_rules.py`, `derivations.py`, `odk/transform.py`; pattern in `register-metadata/g2p_register_sections.sql` | `name_letters_only`; "First Name: use letters only (spaces, apostrophes and hyphens allowed)" |
+| Server, names in Amharic | the farmer's and household members' first, father's and grandfather's names in Amharic take Ethiopic (Ge'ez) letters only (U+1200-U+135A; the marks U+135D-U+135F only after a letter, never alone), one space between words, at most 100 characters, whatever the farmer's language is: the ODK form's constraint on the same questions (G2R-625); from every source | `register_domain/name_rules.py` (`AMHARIC_PATTERN`); pattern in `register-metadata/g2p_register_sections.sql` | `name_amharic_only`; "First name (Amharic): use Amharic (Ethiopic script) letters only, with single spaces between words." |
 | Staff UI, OAN household roster on Next | on the Household members section's Next: members entered, as many as the household size, exactly one head, a relationship for every other member, the male/female counts; the server's rules in the server's order | `ui/staff-ui/overrides/src/oan/intake/roster.ts`, called by `nextGuard.ts` | the server's words (`oan_roster_*`, same text as `upstream_messages.py`), under the members table and in one notification |
 | Server, a second Submit | a form already submitted (`draft_status` FINAL) is not finalized again, so a double click or a repeated Submit never starts a second approval request; the UI also drops a second click on the confirmation's Submit (`submitOnce.ts`) | `household_intake.py` (`already_submitted`) | "Already submitted on 17 Nov 2026; it is waiting for approval." (after a decision: "…; it was approved/rejected.") |
 | Server, registry core | file bytes against the documents profile; MDS codes (`REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES`) | upstream core | core's own text for files (see [Files](#files-and-documents)); OAN wording for codes (`attribute_messages.py`) |
@@ -88,7 +88,7 @@ Messages are the English defaults.
 | --- | --- | --- |
 | number required on every row | API | "Phone number: a row has no number. Enter the number, or remove the row." |
 | country is the 2-letter country code (`ET`) or a dialing code (`+251`, `251`); the legacy `ETH` is read as `ET`; anything else is refused | API | "Country code: Ethiopia is not a country code. Enter the 2-letter country code, for example ET, or the dialing code, for example +251." |
-| a valid Ethiopian mobile number: optional `+251`, `251` or `0`, then nine digits starting with 9 or 7 (`19_phone_rules.sql`; `90_checks.sql` runs the pattern) | UI, API | "Phone Number: Enter an Ethiopian mobile number, for example 0912345678 or +251912345678" · "Phone number: 0912… is not a phone number. Enter it as 0912345678 or +251912345678." |
+| a valid Ethiopian mobile number: optional `+251`, `251` or `0`, then nine digits starting with 9 or 7 (`register-metadata/g2p_register_sections.sql`; `90_checks.sql` runs the pattern) | UI, API | "Phone Number: Enter an Ethiopian mobile number, for example 0912345678 or +251912345678" · "Phone number: 0912… is not a phone number. Enter it as 0912345678 or +251912345678." |
 | no duplicates; one primary | API | "Phone number: the same number is listed twice. Keep one row for it and remove the other." · "Primary: more than one number is marked primary. Tick Primary for one number only." |
 
 ### Socio-economic and Health
@@ -165,7 +165,7 @@ The UI is stricter than the server, so a user of the form never reaches the
 server's file messages; only an API client can. Those messages are core's and
 are not reworded: the upload endpoint is core's and has no OAN hook. The
 values live in two places, the metadata (`doc_settings` in
-`12_form_sections.sql`) and the staff API's `DOCUMENT_UPLOAD_*` settings, and
+`register-metadata/g2p_register_sections.sql`) and the staff API's `DOCUMENT_UPLOAD_*` settings, and
 must be changed together.
 
 ## Functional analysis
@@ -239,7 +239,7 @@ server is unchanged by the reload.
 
 Closed: the farmer's household at submit and "picked and new" (`household_intake.py`);
 Master Data codes (core's validator with OAN wording); acquisition-year and collected-date
-bounds (`16_value_bounds.sql`); required fields of unopened sections and duplicate Fayda IDs
+bounds (`register-metadata/g2p_register_sections.sql`); required fields of unopened sections and duplicate Fayda IDs
 (`form_integrity.py`). Fayda verification is optional at submit by design: every change to a
 register goes through approval.
 
@@ -249,7 +249,7 @@ register goes through approval.
    on a table column, a static `widget-data-source`). The UI and the server both
    pick it up; nothing else to change.
 2. Give it a message key (`patternMessage`, `minMessage`, `maxMessage`) and add
-   the text to `30_translations.sql` in the form "what is wrong. What to do".
+   the text to `registry-configurations/registry_languages.sql` in the form "what is wrong. What to do".
    OAN's text wins over a key already in the registry, so a rewording reaches
    existing registries on the next seed.
 3. A rule that needs code (several fields, other records) goes in a domain

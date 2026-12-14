@@ -1,4 +1,4 @@
--- Fails when one of the 89_wording_fixes.sql texts reads the old way, when a
+-- Fails when one of the registry-configurations/registry_languages.sql texts reads the old way, when a
 -- crop, livestock or farm-input land lookup carries literal English again, or
 -- when a Farmer message lacks its closing full stop. Advisory at run time like
 -- 88; the metadata replay runs it with ON_ERROR_STOP=1.

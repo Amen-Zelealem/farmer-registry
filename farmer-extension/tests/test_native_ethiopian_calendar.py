@@ -5,11 +5,15 @@ registry-widgets 1.1.9-dev.17, platform 1.2 branch); no OAN widget replaces
 the date input. The metadata sets it on every editable date.
 """
 
+import sys
 import json
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import definitions  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
-SQL = Path(__file__).resolve().parents[1] / "src/openg2p_registry_farmer_extension/meta_data/site-configuration/15_sections.sql"
+META = Path(__file__).resolve().parents[1] / "src/openg2p_registry_farmer_extension/meta_data"
 
 
 def test_staff_ui_is_built_on_a_platform_with_the_calendar():
@@ -26,7 +30,10 @@ def test_no_overlay_replaces_the_date_widget():
 
 
 def test_metadata_sets_the_native_calendar_and_checks_it():
-    text = SQL.read_text(encoding="utf-8")
-    assert "'{\"calendar\": \"ethiopic\"}'::jsonb" in text
-    checks = (SQL.parent / "90_checks.sql").read_text(encoding="utf-8")
+    calendars = [(w.get("widget-data-format") or {}).get("calendar")
+                 for row in definitions.rows("g2p_register_sections")
+                 for w in definitions.widgets(row["section_ui_schema"])
+                 if w.get("widget") == "date" and not w.get("widget-readonly")]
+    assert "ethiopic" in calendars
+    checks = (Path(__file__).parents[2] / "ci/validation/seed_checks/90_checks.sql").read_text(encoding="utf-8")
     assert "Staff-entered dates not on the native Ethiopian calendar" in checks

@@ -6,7 +6,7 @@
 -- (the form's patterns, ODK and file import strip it, the inbound DCI template too); this moves
 -- the rows written before that. An ID that was only whitespace becomes NULL.
 --
--- A data migration, not configuration (README "Data migrations in the metadata layer"): it only
+-- A data migration, not configuration (README "Data migrations"): it only
 -- touches values that contain whitespace, so a second run changes nothing. History rows are left
 -- as they were recorded; partners search the register.
 --

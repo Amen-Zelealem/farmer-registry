@@ -49,7 +49,7 @@ BEGIN
 END $$;
 
 -- Only on a table that has every column the function uses (a database not yet migrated to
--- the current fields gets it on the next seed).
+-- the current fields gets it when the staff API next starts).
 DO $$
 DECLARE
   t text;

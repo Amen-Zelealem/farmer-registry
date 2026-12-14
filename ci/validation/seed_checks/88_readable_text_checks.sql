@@ -62,7 +62,7 @@ BEGIN
 END $$;
 
 
--- The platform screen text overridden in 86_readable_screen_text.sql stays in
+-- The platform screen text overridden in register-metadata/g2p_register_sections.sql stays in
 -- sentence case, the codes staff see in lists and dropdowns have display text,
 -- and the land lookups no longer say "Parent".
 DO $$

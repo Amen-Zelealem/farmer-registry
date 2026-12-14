@@ -1,11 +1,9 @@
 // The farmer's estimated age is calculated from the birth date on the form.
 //
 // The widget is found the way the staff UI finds it: the section metadata
-// (12_form_sections.sql) names the widget, the widget registry (register.ts)
+// (g2p_register_sections.sql) names the widget, the widget registry (register.ts)
 // holds it. Values go through the widget store, as the date and number
 // widgets write them. Synthetic values only.
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { act, createElement } from 'react';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,21 +16,14 @@ import {
     type WidgetStore,
 } from '@openg2p/registry-widgets';
 import '../overrides/src/oan/widgets/register';
+import { widget } from './definitions';
 import { completedYears, isoDay } from '../overrides/src/oan/widgets/AgeFromBirthDateWidget';
 
-const SQL = path.join(
-    __dirname,
-    '../../../farmer-extension/src/openg2p_registry_farmer_extension/meta_data/site-configuration/12_form_sections.sql',
-);
 const FARMER = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';
 
 /** The age widget exactly as the section metadata stores it. */
 function metadataConfig(): Record<string, any> {
-    const sql = readFileSync(SQL, 'utf8');
-    const at = sql.indexOf('"widget-id": "age_from_birth_date"');
-    const from = sql.lastIndexOf("'{", at) + 1;
-    const to = sql.indexOf("}'),", at) + 1;
-    return JSON.parse(sql.slice(from, to));
+    return widget('farmer_personal_details', 'age_from_birth_date');
 }
 
 const translate = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;

@@ -2,7 +2,6 @@
 
 MDS_SIM_URL must point to the /mds route. The platform image is required.
 """
-import asyncio
 import os
 from types import SimpleNamespace
 import unittest

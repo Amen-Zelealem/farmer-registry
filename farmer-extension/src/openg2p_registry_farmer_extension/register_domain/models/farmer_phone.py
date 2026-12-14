@@ -1,6 +1,6 @@
 """The FarmerPhone child register of the farmer, laid out as the farmer extension's.
 
-FarmerPhone is a TABLE register under the Farmer (meta_data/05_registers.sql):
+FarmerPhone is a TABLE register under the Farmer (register-metadata/g2p_register_definitions.sql):
 a farmer has any number of phone numbers. On the intake form a row is linked to
 the farmer of the same submission. The farmer's identifiers are attributes of
 the farmer itself (fields.py), not a table.

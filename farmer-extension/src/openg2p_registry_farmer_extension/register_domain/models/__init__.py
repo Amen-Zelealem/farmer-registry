@@ -45,14 +45,14 @@ def _add_oan_columns() -> None:
 _add_oan_columns()
 
 
-class G2PRegisterFarmer(_FarmerRegister, G2PRegisterAuthentication):
+class G2PRegisterFarmer(_FarmerRegister, G2PRegisterAuthentication):  # noqa: F811  replaces the alias above
     """Registered OAN model subclass on the native Farmer table.
 
     Core's registrant authentication mixin puts the outcome of a Fayda
     (eSignet) verification on the record (last_authentication_status,
     last_authenticated_at, authentication_expiry_at): core writes them when the
     sign-in completes, only for a register whose model carries the mixin, and
-    the id-authentication widget shows them (18_identity_verification.sql).
+    the id-authentication widget shows them (register-metadata/g2p_register_sections.sql).
     """
 
     def get_search_text_fields(self) -> str:
@@ -78,7 +78,7 @@ def _map_authentication_columns_on_native_class() -> None:
 _map_authentication_columns_on_native_class()
 
 
-class G2PIntakeFormFarmer(_FarmerIntakeForm):
+class G2PIntakeFormFarmer(_FarmerIntakeForm):  # noqa: F811  replaces the alias above
     """Intake discovery resolves this exported subclass by its native name."""
 
     def get_search_text_fields(self) -> str:

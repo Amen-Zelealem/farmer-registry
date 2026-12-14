@@ -1,15 +1,18 @@
-"""The farmer list's filters and result columns (site-configuration/05_registers.sql), read
-from the seed itself, so they run without the registry installed.
+"""The farmer list's filters and result columns (register-metadata/g2p_register_schemas.sql),
+read from the seed itself, so they run without the registry installed.
 
 Core's FilterBuilder accepts at most 10 filter fields, its filter types are
 fixed, and a filter on a column the Farmer model does not map is dropped."""
 
-import json
+import sys
 import re
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import definitions  # noqa: E402
+
 SRC = Path(__file__).parents[1] / "src/openg2p_registry_farmer_extension"
-SEED = (SRC / "meta_data/site-configuration/05_registers.sql").read_text(encoding="utf-8")
+FARMER = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 FIELDS = (SRC / "register_domain/fields.py").read_text(encoding="utf-8")
 CORE_FILTER_TYPES = {"dropdown", "text", "date_range", "number_range", "boolean"}
 # Columns of the upstream farmer table and core's register mixin used here.
@@ -17,9 +20,7 @@ UPSTREAM_COLUMNS = {"first_name", "last_name", "gender", "birth_date", "registra
 
 
 def _filter_schema():
-    match = re.search(r"""SET "filter_schema" = '(\[.*?\])'::json\s+WHERE "register_id" = 'a1a4d25a-""", SEED, re.DOTALL)
-    assert match, "the Farmer filter_schema is written out in 05_registers.sql"
-    return json.loads(match.group(1).replace("''", "'"))
+    return definitions.register(FARMER, "g2p_register_schemas")["filter_schema"]
 
 
 def _oan_farmer_field(name):
@@ -51,10 +52,7 @@ def test_every_filter_is_a_core_type_on_a_mapped_column():
 
 
 def _result_schema():
-    match = re.search(r"""SET "search_result_schema" = '(\[.*?\])'::json\s+WHERE "register_id" = 'a1a4d25a-""",
-                      SEED, re.DOTALL)
-    assert match, "the Farmer search_result_schema is written out in 05_registers.sql"
-    return json.loads(match.group(1).replace("''", "'"))
+    return definitions.register(FARMER, "g2p_register_schemas")["search_result_schema"]
 
 
 def test_the_list_shows_land_plots_and_mobile_number_first():
@@ -91,15 +89,13 @@ def test_the_derived_list_columns_have_a_header_and_two_decimals():
     # The list's header is the translation of the field name (upstream register
     # page: t.has(key) ? t(key) : key), not display_label; without a key the
     # officer sees "primary_phone_number". The land total is shown as stored.
-    translations = (SRC / "meta_data/site-configuration/30_translations.sql").read_text(encoding="utf-8")
+    translations = definitions.translations()
     for name in ("primary_phone_number", "total_land_area", "total_plots"):
-        assert re.search(rf'^\s+"{name}": "[^"_]+",?$', translations, re.MULTILINE), name
+        assert translations[name] and "_" not in translations[name], name
     assert re.search(r'"total_land_area": \(Numeric\(16, 2\)', FIELDS)
 
 
 def test_the_last_name_header_matches_its_display_label():
-    # The list header is t("last_name"); the label casing file sets it last, so it
-    # must say what display_label says.
-    casing = (SRC / "meta_data/site-configuration/80_label_casing.sql").read_text(encoding="utf-8")
+    # The list header is t("last_name"), so it must say what display_label says.
     labels = {f["field_name"]: f["display_label"] for f in _result_schema()}
-    assert f' "last_name": "{labels["last_name"].replace(chr(39), chr(39) * 2)}",' in casing
+    assert definitions.translations()["last_name"] == labels["last_name"]

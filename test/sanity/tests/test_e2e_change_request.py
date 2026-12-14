@@ -32,7 +32,6 @@ as env by the Helm chart (sanity.* values).
 """
 
 import time
-import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest

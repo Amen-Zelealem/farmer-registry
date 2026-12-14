@@ -58,12 +58,13 @@ def _farmer(submission, member, number):
 def claims_to_be_additional(payload) -> bool:
     """A sent submission naming itself as an additional farmer of another: the
     registry alone makes those ids (_farmer), after the signature is checked."""
-    if isinstance(payload, dict):
-        payload = payload.get("payload", payload)  # the enricher's reading of a message
-    if not isinstance(payload, dict):
-        return False
-    meta = payload.get("meta") if isinstance(payload.get("meta"), dict) else {}
-    return any("#farmer-" in str(value or "") for value in (meta.get("instanceID"), payload.get("__id")))
+    # Every level of wrapping: the enricher unwraps a "payload" of its own.
+    while isinstance(payload, dict):
+        meta = payload.get("meta") if isinstance(payload.get("meta"), dict) else {}
+        if any("#farmer-" in str(value or "") for value in (meta.get("instanceID"), payload.get("__id"))):
+            return True
+        payload = payload.get("payload")
+    return False
 
 
 def additional_farmers(submission) -> list[dict]:

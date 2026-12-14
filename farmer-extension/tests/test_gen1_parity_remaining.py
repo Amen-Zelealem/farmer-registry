@@ -169,6 +169,7 @@ def test_a_sent_submission_may_not_claim_to_be_an_additional_farmer():
     assert claims_to_be_additional({"__id": "uuid:abc#farmer-1"})
     # A message without the "payload" wrapper is read as the payload, as the enricher reads it.
     assert claims_to_be_additional({"payload": {"__id": "uuid:abc#farmer-1"}})
+    assert claims_to_be_additional({"payload": {"payload": {"meta": {"instanceID": "uuid:abc#farmer-1"}}}})
     assert not claims_to_be_additional({"meta": {"instanceID": "uuid:abc"}})
 
 

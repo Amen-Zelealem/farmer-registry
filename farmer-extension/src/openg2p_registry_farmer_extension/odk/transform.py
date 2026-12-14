@@ -118,7 +118,12 @@ MALE, FEMALE = RENAMED["GENDER"]["MALE"], RENAMED["GENDER"]["FEMALE"]
 def location(locale, gps):
     hierarchy = []
     for level in ("region", "zone", "woreda", "kebele"):
-        value = locale.get(level + "_code")
+        # The Gen 1 form's own answer is the Master Data unit id; a woreda or
+        # kebele typed as "other" has none, nor has any level under it.
+        value = str(locale.get(level) or "").strip()
+        if value.lower() == "other":
+            break
+        value = value or locale.get(level + "_code")
         if value:
             hierarchy.append({"level_mnemonic": level.upper(), "level_value_id": str(value),
                 "level_value_mnemonic": locale.get(level + "_name") or str(value)})
@@ -126,8 +131,7 @@ def location(locale, gps):
     if hierarchy:
         record.update(geo_lowest_level_value_id=hierarchy[-1]["level_value_id"],
             geo_code_hierarchy_json=json.dumps({"hierarchy": hierarchy}, ensure_ascii=False))
-    # Legacy numeric ODK region/woreda values are deliberately not converted
-    # to guessed MDS IDs. Native finalize explains the missing hierarchy.
+    # A code Master Data does not hold is refused at Submit (coded_values).
     if isinstance(gps, dict):
         coords = gps.get("coordinates") or []
         values = [coords[1] if len(coords)>1 else None, coords[0] if coords else None,

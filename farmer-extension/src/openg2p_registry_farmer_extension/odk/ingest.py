@@ -22,7 +22,7 @@ from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
 from sqlalchemy import func, select
 
 from . import SIGNED_DATA_MODELS
-from .members import additional_farmers
+from .members import additional_farmers, claims_to_be_additional
 from .signature import InvalidOdkSignature, verify_odk_signature
 
 _logger = logging.getLogger("g2p-partner-service")
@@ -46,6 +46,11 @@ class OdkSignedIngestService(G2PIngestService):
                 raise G2PRegistryException(
                     code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
                     message="ODK message: header.message_id is required; the connector sets it per submission",
+                )
+            if claims_to_be_additional(_message(ingest_data)):
+                raise G2PRegistryException(
+                    code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
+                    message="ODK message: the instance id may not contain '#farmer-'",
                 )
             token = _matched.set(matched)
             try:

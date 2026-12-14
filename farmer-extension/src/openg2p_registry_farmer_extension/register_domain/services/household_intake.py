@@ -25,6 +25,7 @@ from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryExcep
 from sqlalchemy import select
 
 from .direct_approval import DirectApprovalClosed
+from .review_reason import reason_to_return
 from .required_fields import RequiredFieldsMixin, held_back, hold_back, refused_fields, unattended
 from .salvage import salvage
 from .upstream_messages import MDS_UNAVAILABLE, reword
@@ -286,6 +287,12 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
             if token:
                 kwargs["bearer_token"] = token
         return await super().finalize_submission_with_session(submission_id, session, *args, **kwargs)
+
+    def _build_submission_response_payload(self, submission, section_payloads, record_name):
+        payload = super()._build_submission_response_payload(submission, section_payloads, record_name)
+        if "remarks" in type(payload).model_fields:
+            payload.remarks = reason_to_return(submission)
+        return payload
 
     async def refuse_unsubmittable(self, submission, register_definition, problems: list[str], session) -> None:
         """Raise what Submit refuses a form for: the required fields of every

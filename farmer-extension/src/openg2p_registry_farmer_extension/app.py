@@ -12,6 +12,10 @@ from openg2p_registry_core.app import Initializer as CoreInitializer
 from sqlalchemy import text
 
 from .register_domain import models as _oan_models
+from .register_domain.services.review_reason import install as _install_review_reason
+
+# Before any route is built from the response models.
+_install_review_reason()
 
 from .register_domain.services.g2p_register_domain_service_farmer import G2PRegisterDomainServiceFarmer
 from .register_domain.services.g2p_register_domain_service_household import G2PRegisterDomainServiceHousehold

@@ -6399,6 +6399,46 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_psnp_user",
        "widget-data-format": {"layout": "horizontal"},
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
+      },
+      {
+       "widget": "number",
+       "widget-id": "family_size",
+       "widget-type": "input",
+       "widget-label": "family_size",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.family_size",
+       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer"}
+      },
+      {
+       "widget": "number",
+       "widget-id": "family_male_members",
+       "widget-type": "input",
+       "widget-label": "family_male_members",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.family_male_members",
+       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer"}
+      },
+      {
+       "widget": "number",
+       "widget-id": "family_female_members",
+       "widget-type": "input",
+       "widget-label": "family_female_members",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.family_female_members",
+       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer"}
+      },
+      {
+       "widget": "number",
+       "widget-id": "family_children",
+       "widget-type": "input",
+       "widget-label": "family_children",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.family_children",
+       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer"}
       }
      ],
      "panel-id": "farmer_socio_economic_health_col_2",

@@ -53,6 +53,12 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "email": (String, str),
         # Productive Safety Net Programme beneficiary.
         "is_psnp_user": (Boolean, bool),
+        # The family the farmer reported (Gen 1's size_of_family and the three
+        # counts); the household's own counts are derived from its people.
+        "family_size": (Integer, int),
+        "family_male_members": (Integer, int),
+        "family_female_members": (Integer, int),
+        "family_children": (Integer, int),
         # Ethiopian calendar twin of birth_date, derived from it.
         "birth_date_ec": (String, str),
         # A second, local or community language (LANGUAGE list).

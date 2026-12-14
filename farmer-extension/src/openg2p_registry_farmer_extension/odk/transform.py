@@ -264,6 +264,11 @@ def intake_sections(d):
         "income_sources":codes(socio.get("income_source"),INCOME),
         "source_of_income":single(codes(socio.get("income_source"),INCOME)),
         "source_of_income_other":socio.get("other_income_source"),
+        # Each farmer answers for their own family, as Gen 1 keeps it.
+        "family_size":whole_number(socio.get("size_of_family")),
+        "family_male_members":whole_number(socio.get("number_of_males_in_family")),
+        "family_female_members":whole_number(socio.get("number_of_females_in_family")),
+        "family_children":whole_number(socio.get("number_of_children_in_family")),
         "is_psnp_user":boolean(questions.get("is_psnp_user")),"disabled":boolean(personal.get("disability")),
         "disability_type":code(personal.get("disability_type")),"disability_severity":code(personal.get("disability_severity"))})]
     members = []
@@ -283,7 +288,7 @@ def intake_sections(d):
             # member has the three names asked apart.
             amharic = three_names(member.get("other_member_name_amharic"))
             local = three_names(member.get("other_member_name_other"))
-            members.append(clean({"first_name":mp.get("hh_member_first_name_english") or (parts[0] if parts else None),
+            row = clean({"first_name":mp.get("hh_member_first_name_english") or (parts[0] if parts else None),
                 "middle_name":mp.get("hh_member_father_name_english") or (parts[1] if len(parts)>1 else None),
                 "last_name":mp.get("hh_member_grandfather_name_english") or (" ".join(parts[2:]) if len(parts)>2 else None),
                 "first_name_local":mp.get("hh_member_first_name_other") or local[0],
@@ -302,7 +307,10 @@ def intake_sections(d):
                     code(member.get("household_relationship") or mp.get("hh_member_relationship"),RELATIONSHIP),
                     code(member.get("member_gender") or mp.get("hh_member_gender"), GENDER)),
                 "odk_member_id":member.get("member_reference_id") or (member.get("hh_member_reference_id_section") or {}).get("hh_memeber_farmer_reference_id"),
-                "certificate_storage_id":member.get("hh_member_land_certificate") or next((land.get("hh_member_land_certificate") for land in rows((member.get("hh_member_land_info") or {}).get("hh_member_land_info_repeat")) if land.get("hh_member_land_certificate")), None)}))
+                "certificate_storage_id":member.get("hh_member_land_certificate") or next((land.get("hh_member_land_certificate") for land in rows((member.get("hh_member_land_info") or {}).get("hh_member_land_info_repeat")) if land.get("hh_member_land_certificate")), None)})
+            # A blank entry of the list is not a member.
+            if any(value not in (None, False) for value in row.values()):
+                members.append(row)
         # A registered farmer the head named by their ODK Farmer ID (enricher.py).
         registered = d.get("registered_member")
         relationship = current("RELATIONSHIP_TO_HEAD",

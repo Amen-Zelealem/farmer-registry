@@ -55,6 +55,17 @@ def _farmer(submission, member, number):
     }
 
 
+def claims_to_be_additional(payload) -> bool:
+    """A sent submission naming itself as an additional farmer of another: the
+    registry alone makes those ids (_farmer), after the signature is checked."""
+    if isinstance(payload, dict):
+        payload = payload.get("payload", payload)  # the enricher's reading of a message
+    if not isinstance(payload, dict):
+        return False
+    meta = payload.get("meta") if isinstance(payload.get("meta"), dict) else {}
+    return any("#farmer-" in str(value or "") for value in (meta.get("instanceID"), payload.get("__id")))
+
+
 def additional_farmers(submission) -> list[dict]:
     """The submission's additional farmers; none unless the form said yes."""
     group = submission.get("other_farmers_in_hh") or {}

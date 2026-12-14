@@ -89,7 +89,6 @@ describe('Fayda ID field', () => {
         const store = mount(metadataConfig(), { foundational_id: '1234567890123456' });
         type('   ');
         expect(saved(store) ?? null).toBeNull();
-        // Required when the farmer has a Fayda ID, as on the ODK form (mount answers Yes).
         expect(errors(store)).toEqual(['This field is required']);
     });
 

@@ -275,7 +275,6 @@ def intake_sections(d):
         "family_male_members":whole_number(socio.get("number_of_males_in_family")),
         "family_female_members":whole_number(socio.get("number_of_females_in_family")),
         "family_children":whole_number(socio.get("number_of_children_in_family")),
-        # The commodities produced in the past two years and the livestock types owned (multi-select).
         "commodities_past_two_years":codes(socio.get("crop_name"),CROPS,"CROP_"),
         "livestock_types_owned":codes(socio.get("animal"),LIVESTOCK,"LSTK_"),
         "is_psnp_user":boolean(questions.get("is_psnp_user")),"disabled":boolean(personal.get("disability")),
@@ -421,7 +420,6 @@ def intake_sections(d):
         "primary_commodity":code(membership.get("primary_commodity"),CROPS,"CROP_")})]
     doc = national.get("identity_document") or national.get("identity_document_image")
     doc_type = code(national.get("identity_document_type"))
-    # The identity document is asked in National ID (ODK) and kept in the Identity section.
     output[SECTIONS[1]][0].update(clean({"identity_document_type":doc_type}))
     if doc:
         output[SECTIONS[1]][0]["oan_documents"] = {SECTIONS[1]:{"identity_document_1":doc}}

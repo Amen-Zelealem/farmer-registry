@@ -214,7 +214,6 @@ class PulaDocumentTests(unittest.TestCase):
         value['sections']['farmer_photo'] = [{'record_image_document_id': photo}]
         out = sections.G2PDciFarmerCreateEnricherService().enrich(value, self.session)
 
-        # The photo travels in the identity row (the photo is shown in the data migration related fields).
         self.assertNotIn('farmer_photo', out['oan_intake_sections'])
         stored = out['oan_intake_sections']['farmer_identity'][0]['record_image_document_id']
         upload = self.handler.upload.call_args.kwargs

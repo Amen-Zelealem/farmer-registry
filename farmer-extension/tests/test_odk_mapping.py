@@ -53,7 +53,6 @@ def test_prepared_sections_render_as_native_json_with_mds_codes_and_exact_roster
     assert crop['commodity'] == 'wheat' and crop['season'] == 'SEASON_MEHER'
     # The crop belongs to the farmer (no parent link); its land is not recorded.
     assert 'land_id' not in crop and 'link_internal_record_id' not in crop
-    # The identity document is kept in the Identity section, as the ODK form asks it.
     assert sections['farmer_identity'][0]['oan_documents'] == {'farmer_identity':{'identity_document_1':'stored-identity-document'}}
 
 

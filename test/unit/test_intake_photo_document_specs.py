@@ -15,7 +15,6 @@ def _widgets(section_id):
 
 
 def test_farmer_photo_metadata_limits():
-    # The photo is shown in the data migration related fields.
     photo = next(w for w in _widgets("farmer_data_migration") if w.get("widget-variant") == "oan-farmer-photo")
 
     assert photo["widget-data-format"]["maxDimension"] == 750
@@ -30,7 +29,6 @@ def test_land_certificate_metadata_limits():
 
 
 def test_farmer_documents_max_size():
-    # The identity document is in the Identity section, as the ODK form asks it; the other five kinds in Documents.
     slots = [w for section in ("farmer_identity", "farmer_documents") for w in _widgets(section)
              if (w.get("widget-data-options") or {}).get("maxSize")]
 

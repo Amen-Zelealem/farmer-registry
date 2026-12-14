@@ -102,7 +102,6 @@ class NidpLookupTest(unittest.TestCase):
             'fayda_validated': True, 'fayda_response': 'PROCESSED', 'foundational_id_status': 'valid',
             'foundational_id_expiry_date': '2027-12-12', 'fin_status': 'valid', 'fin_description': 'ok',
             'enrichment_status': 'COMPLETED', 'enrichment_remark': 'Fayda: verified',
-            # The photo travels in the identity row (the photo section is not on the form).
             'record_image_document_id': 'doc-1'}])
         self.assertEqual(result['farmer_personal_details'], [{
             'first_name': 'Abebe', 'middle_name': 'Kebede', 'last_name': 'Alemu',

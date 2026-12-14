@@ -695,7 +695,7 @@ def test_the_answers_beside_a_refused_one_are_still_saved(monkeypatch, ingest):
     async def no_messages():
         return {}
 
-    monkeypatch.setattr("openg2p_registry_farmer_extension.odk.actor.ingest_actor", passthrough)
+    monkeypatch.setattr("openg2p_registry_farmer_extension.ingestion_pipeline.actor.ingest_actor", passthrough)
     monkeypatch.setattr(service, "_get_section_or_error", section, raising=False)
     monkeypatch.setattr(service, "_messages", no_messages, raising=False)
     monkeypatch.setattr(hi.G2PFarmerIntakeFormDataService, "save_intake_form_submission_with_session",

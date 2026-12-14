@@ -85,14 +85,14 @@ def test_registration_date_is_filled_at_migration_from_the_first_approval():
     assert "WHERE f.registration_date IS NULL" in statement
 
 
-def test_the_derived_list_columns_have_a_header_and_two_decimals():
+def test_the_derived_list_columns_have_a_header_and_are_floats():
     # The list's header is the translation of the field name (upstream register
     # page: t.has(key) ? t(key) : key), not display_label; without a key the
     # officer sees "primary_phone_number". The land total is shown as stored.
     translations = definitions.translations()
     for name in ("primary_phone_number", "total_land_area", "total_plots"):
         assert translations[name] and "_" not in translations[name], name
-    assert re.search(r'"total_land_area": \(Numeric\(16, 2\)', FIELDS)
+    assert re.search(r'"total_land_area": \(Float,', FIELDS)
 
 
 def test_the_last_name_header_matches_its_display_label():

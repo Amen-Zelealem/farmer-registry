@@ -5,6 +5,12 @@ global:
   masterDataApiUrl: http://commons-services-master-data-api.commons.svc.cluster.local
   masterDataTokenUrl: https://keycloak-oan.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token
 registry:
+  staffUi:
+    envVars:
+      # The land certificate preview (#415) frames files from the object store. On ATI that is Garage at
+      # garage-oan.<baseDomain>, as oan-helm's ATI values already set for CSP_SRC_IMG; the chart's default names
+      # minio-farmer.<baseDomain>, which ATI does not serve and oan-helm's hosts-check refuses.
+      CSP_SRC_FRAME: 'self blob: https://garage-oan.{{ .Values.global.baseDomain }}'
   staffApi:
     envVars:
       REGISTRY_STAFF_PORTAL_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local

@@ -1615,7 +1615,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-format": {
         "textAlign": "right",
         "numericType": "decimal",
-        "decimalPlaces": 2,
+        "decimalPlaces": 6,
         "decimalSeparator": ".",
         "thousandSeparator": ","
        }
@@ -1652,7 +1652,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-format": {
         "textAlign": "right",
         "numericType": "decimal",
-        "decimalPlaces": 2,
+        "decimalPlaces": 6,
         "decimalSeparator": ".",
         "thousandSeparator": ","
        }
@@ -1667,7 +1667,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-format": {
         "textAlign": "right",
         "numericType": "decimal",
-        "decimalPlaces": 2,
+        "decimalPlaces": 6,
         "decimalSeparator": ".",
         "thousandSeparator": ","
        }
@@ -1688,7 +1688,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-format": {
         "textAlign": "right",
         "numericType": "decimal",
-        "decimalPlaces": 2,
+        "decimalPlaces": 6,
         "decimalSeparator": ".",
         "thousandSeparator": ","
        }
@@ -2452,7 +2452,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "textAlign": "right",
           "allowSigned": false,
           "numericType": "decimal",
-          "decimalPlaces": 2,
+          "decimalPlaces": 6,
           "decimalSeparator": ".",
           "thousandSeparator": ","
          },
@@ -4578,7 +4578,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "textAlign": "right",
           "allowSigned": false,
           "numericType": "decimal",
-          "decimalPlaces": 2,
+          "decimalPlaces": 6,
           "decimalSeparator": ".",
           "thousandSeparator": ","
          },
@@ -4612,7 +4612,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-format": {
           "textAlign": "right",
           "numericType": "decimal",
-          "decimalPlaces": 4,
+          "decimalPlaces": 6,
           "decimalSeparator": ".",
           "thousandSeparator": ","
          }

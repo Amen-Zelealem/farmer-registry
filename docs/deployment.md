@@ -23,11 +23,11 @@ when they are wrong. A plain `helm upgrade` checks nothing.
 
 | | Dev | Staging | Production |
 | --- | --- | --- | --- |
-| Source branch | `develop` | `staging` | not defined yet |
-| Pipeline | [`ci/pipelines/dev.groovy`](../ci/pipelines/dev.groovy) | [`ci/pipelines/staging.groovy`](../ci/pipelines/staging.groovy) | not defined yet |
-| Namespace, release | `farmer`, `farmer-registry` | `farmer`, `farmer-registry` | not defined yet |
-| Registry UI | `https://farmer-registry.development.oanstaging.com` | `https://farmer-registry.oanstaging.com` | not defined yet |
-| Chart installed | the chart the build packaged; [`oan-chart.json`](../ci/deploy/oan-chart.json) for a deploy run by hand | the rc of the chart develop built from the same tree; [`oan-chart-staging.json`](../ci/deploy/oan-chart-staging.json) for operator actions | not defined yet |
+| Source branch | `develop` | `staging` | `main` |
+| Pipeline | [`ci/pipelines/dev.groovy`](../ci/pipelines/dev.groovy) | [`ci/pipelines/staging.groovy`](../ci/pipelines/staging.groovy) | operator actions `prod-dry-run`, `prod-deploy` ([`ci/pipelines/prod.groovy`](../ci/pipelines/prod.groovy)) |
+| Namespace, release | `farmer`, `farmer-registry` | `farmer`, `farmer-registry` | `farmer`, `farmer-registry` (ATI oan-cluster) |
+| Registry UI | `https://farmer-registry.development.oanstaging.com` | `https://farmer-registry.oanstaging.com` | `https://farmer-registry-oan.ati.gov.et` |
+| Chart installed | the chart the build packaged; [`oan-chart.json`](../ci/deploy/oan-chart.json) for a deploy run by hand | the rc of the chart develop built from the same tree; [`oan-chart-staging.json`](../ci/deploy/oan-chart-staging.json) for operator actions | a staging rc that staging already ran, pinned in [`oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json) |
 
 The legacy staging release in namespace `far` (platform rc.544) is not touched by these pipelines.
 
@@ -53,10 +53,37 @@ in [`Jenkinsfile.operator`](../Jenkinsfile.operator). They need protected rehear
 
 ### Production
 
-Not defined yet. Open questions, to be decided before this section is written:
+Production is ATI's oan-cluster, release `farmer-registry` in namespace `farmer`
+([`helm/environments/prod/delivery.yaml`](../helm/environments/prod/delivery.yaml)). A merge never deploys it. On
+`main` only, a person starts the operator job ([`Jenkinsfile.operator`](../Jenkinsfile.operator)), the `admin` user
+approves, and [`ci/deploy/deploy-prod.sh`](../ci/deploy/deploy-prod.sh) runs on the Jenkins controller, the only
+host ATI allows:
 
-- the cluster, namespace and the Commons endpoints (Keycloak, ODK Central, MinIO) production uses;
-- the backup method and when it runs;
+| `OPERATOR_ACTION` | Effect |
+| --- | --- |
+| `prod-dry-run` | Server dry run of the pinned chart with the prod values. Changes nothing. |
+| `prod-deploy` | `helm upgrade --atomic` of the existing release to the pinned chart. Never installs a missing release. |
+
+What it installs is fixed by [`oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json):
+
+- **Chart:** a staging rc from oan-helm `repository/staging/` at a fixed commit, with its SHA-256. It is the chart
+  staging already ran, so prod runs the image digests staging tested. A develop build is refused
+  (`test/unit/test_oan_chart.py`).
+- **Source:** `sourceCommit` (the farmer-registry commit) and `promotedFrom` (the develop build the rc promoted).
+  `oan_chart.py verify` refuses an archive whose `oan.org/source-commit` or `oan.org/promoted-from` annotation differs.
+- **Values:** oan-helm `environments/ati/values/{domain,hosts/farmer,farmer}.yaml` at a fixed commit, each with its
+  SHA-256, then this repository's `helm/environments/prod/` layers (location, DCI signing, identity).
+
+Every push and pull request renders this pin for ATI without a cluster (`ci/validation/check_prod_pin.sh` in the
+`chart` check): checksums, source annotations, lint, oan-helm's hosts check and digest-pinned Farmer Registry images.
+
+To release: promote the change through `develop` and `staging`. Then, by pull request into `main`, set the prod pin to
+the staging rc that staging runs. Run `prod-dry-run`, get release approval, then run `prod-deploy`. The deploy refuses a
+chart older than the one prod runs (`oan_chart.py require-current`).
+
+Still to be decided:
+
+- the backup method and when it runs (`deploy-prod.sh` takes no backup);
 - the rollback policy (see [release](release.md#rollback)).
 
 ## Gates before a deploy

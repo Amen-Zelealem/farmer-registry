@@ -13,6 +13,7 @@ the git log and the pull requests.
   `awe_meta_data/61_partner_auto_approve.sql`), so each is approved at once and kept in AWE's history. The
   `nrlais-approver` and `nidp-approver` accounts' rules are gone, as are `REGISTRY_EXTENSIONS_PARTNER_UPDATE_MODE`
   and its per-source settings.
+- The dedup service's Fayda result for a farmer still on a draft or pending form is saved on the form (`nidp_ingest.save_on_form`), as NRLAIS and Pula updates are; the answer is `intake-form:<submission id>`.
 
 ### Removed
 
@@ -20,6 +21,12 @@ the git log and the pull requests.
 
 ### Internal
 
+- Prod (ATI) is pinned to `1.0.2-staging.8`, the staging rc staging ran (promoted from `1.0.2-develop.52`, source
+  `03170b9c`), instead of `1.0.2-develop.41`, which staging never ran. The prod pin names its `sourceCommit` and
+  `promotedFrom`, `oan_chart.py verify` checks them against the archive, and a test refuses a develop build for prod.
+- The `chart` check renders the prod pin with the ATI values (`ci/validation/check_prod_pin.sh`). It found that the
+  land certificate preview (#415) framed `minio-farmer.<domain>`, which ATI does not serve and oan-helm's hosts check
+  refuses: the prod layer now sets `CSP_SRC_FRAME` to Garage (`garage-oan.<domain>`), as ATI sets `CSP_SRC_IMG`.
 - `meta_data/site-configuration/` is gone; the seed uses OpenG2P's folders only. Changes to stored data are in `data_migrations/` and run when the staff API starts; the seed checks are in `ci/validation/seed_checks/`.
 
 - CI runs the staff UI's override tests, and lint covers all Python for unused and duplicate definitions (`ruff.toml`).

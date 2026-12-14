@@ -1141,7 +1141,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "fayda_validated": "Fayda validated",
  "foundational_id": "Fayda ID (FAN)",
  "geo_point_clear": "Clear pin",
- "has_national_id": "Has a Fayda ID",
+ "has_national_id": "Do you have a National ID? (Fayda ID)",
  "insecticide_use": "Uses insecticide",
  "irrigation_type": "Irrigation type",
  "land_document_1": "Land document 1",

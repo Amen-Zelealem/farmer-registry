@@ -28,18 +28,20 @@ def test_an_empty_member_entry_is_not_a_member():
     assert intake_sections(data)["hh_members"] == []
 
 
-class _Chain:
-    active = True
-    units = [SimpleNamespace(level_mnemonic=level, unit_id=unit, name=name) for level, unit, name in (
-        ("region", "ET14", "Addis Ababa"), ("zone", "ET1401", "Gulele Subcity"),
-        ("woreda", "140101", "Wereda 01"), ("kebele", "140101101001", "1"))]
+_UNITS = (("COUNTRY", "ET", "Ethiopia"), ("REGION", "ET14", "Addis Ababa"), ("ZONE", "ET1401", "Gulele Subcity"),
+          ("WOREDA", "140101", "Wereda 01"), ("KEBELE", "140101101001", "1"))
+_INDEX = {unit: {"level_mnemonic": level, "level_value_id": unit, "level_value_mnemonic": name,
+                 "parent_level_value_id": _UNITS[position - 1][1] if position else None}
+          for position, (level, unit, name) in enumerate(_UNITS)}
 
 
-def _derive(record, chain):
+def _derive(record):
+    """Through the platform's own Master Data client; only its read is replaced."""
+    from openg2p_registry_core.helpers.master_data import MasterDataClient
+
     from openg2p_registry_farmer_extension.register_domain.services import derivations
 
-    client = SimpleNamespace(geo_unit=AsyncMock(return_value=chain))
-    with patch.object(derivations, "_geo_client", return_value=client):
+    with patch.object(MasterDataClient, "_load_geo_index", AsyncMock(return_value=_INDEX)):
         asyncio.run(derivations.FarmerDerivations().derive([record]))
     return record
 
@@ -47,16 +49,16 @@ def _derive(record, chain):
 def test_location_names_and_parents_come_from_master_data():
     record = _derive({"geo_lowest_level_value_id": "140101101001", "geo_code_hierarchy_json": json.dumps(
         {"hierarchy": [{"level_mnemonic": "WOREDA", "level_value_id": "999999",
-                        "level_value_mnemonic": "999999"}]})}, _Chain())
+                        "level_value_mnemonic": "999999"}]})})
     assert (record["region_name"], record["zone_name"], record["woreda_name"], record["kebele_name"]) == (
         "Addis Ababa", "Gulele Subcity", "Wereda 01", "1")
     assert [u["level_value_id"] for u in json.loads(record["geo_code_hierarchy_json"])["hierarchy"]] == [
-        "ET14", "ET1401", "140101", "140101101001"]
+        "ET", "ET14", "ET1401", "140101", "140101101001"]
 
 
 def test_an_unknown_location_is_left_as_sent():
     sent = {"hierarchy": [{"level_mnemonic": "REGION", "level_value_id": "X", "level_value_mnemonic": "X"}]}
-    record = _derive({"geo_lowest_level_value_id": "X", "geo_code_hierarchy_json": sent}, None)
+    record = _derive({"geo_lowest_level_value_id": "X", "geo_code_hierarchy_json": sent})
     assert record["geo_code_hierarchy_json"] == sent and record["region_name"] == "X"
 
 
@@ -178,3 +180,17 @@ def test_the_reason_is_returned_only_while_the_form_is_a_draft():
 
     assert reason_to_return(SimpleNamespace(draft_status="DRAFT", remarks="why")) == "why"
     assert reason_to_return(SimpleNamespace(draft_status="FINAL", remarks="why")) is None
+
+
+def test_the_reason_is_in_the_response_the_api_serves():
+    from openg2p_registry_core.schemas import intake_form
+
+    from openg2p_registry_farmer_extension.register_domain.services.review_reason import install
+
+    install()
+    payload = intake_form.SubmissionResponsePayload.model_construct(remarks="Phone number: 12")
+    body = intake_form.SubmissionResponseBody.model_construct(response_payload=payload)
+    served = intake_form.SubmissionResponse.model_construct(response_body=body).model_dump(warnings=False)
+    assert served["response_body"]["response_payload"]["remarks"] == "Phone number: 12"
+    schema = intake_form.SubmissionResponse.model_json_schema()
+    assert "remarks" in schema["$defs"]["SubmissionResponsePayload"]["properties"]

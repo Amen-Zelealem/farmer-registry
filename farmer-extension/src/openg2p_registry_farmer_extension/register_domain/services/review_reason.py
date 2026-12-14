@@ -27,8 +27,10 @@ def install() -> None:
         if "remarks" not in model.model_fields:
             model.model_fields["remarks"] = FieldInfo(annotation=Optional[str], default=None)
             model.model_rebuild(force=True)
-    # The response envelopes hold the payload's schema; rebuild them too.
-    for module in modules:
-        for value in list(vars(module).values()):
-            if isinstance(value, type) and hasattr(value, "model_fields") and "response_payload" in value.model_fields:
-                value.model_rebuild(force=True)
+    # Each envelope holds a copy of the schema inside it: rebuild from the inside
+    # out, the bodies first and then the responses that hold them.
+    for holds in ("response_payload", "response_body"):
+        for module in modules:
+            for value in list(vars(module).values()):
+                if isinstance(value, type) and holds in getattr(value, "model_fields", {}):
+                    value.model_rebuild(force=True)

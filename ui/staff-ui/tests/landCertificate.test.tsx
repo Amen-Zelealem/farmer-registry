@@ -1,7 +1,7 @@
 // The Lands table's certificate Preview.
 //
 // The widget is found the way the staff UI finds it: the section metadata
-// (65_land_certificate_preview.sql) names a parent-lookup variant, and the widget
+// (g2p_register_sections.sql) names a parent-lookup variant, and the widget
 // registry (register.ts) routes it. The staff UI's routes are stubbed with fetch.
 // Synthetic values only.
 import { readFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ import '../overrides/src/oan/widgets/register';
 import { DOCUMENTS_URL, LAND_CERTIFICATE_VARIANT, PREVIEW_URL } from '../overrides/src/oan/widgets/LandCertificateWidget';
 
 const SQL = readFileSync(path.join(__dirname,
-    '../../../farmer-extension/src/openg2p_registry_farmer_extension/meta_data/site-configuration/65_land_certificate_preview.sql'), 'utf8');
+    '../../../farmer-extension/src/openg2p_registry_farmer_extension/meta_data/register-metadata/g2p_register_sections.sql'), 'utf8');
 
 const translate = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
 

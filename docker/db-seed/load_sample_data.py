@@ -178,7 +178,7 @@ def household_sections(household_id: str, members: list[dict], head: dict, names
 
 
 def farm_sections(person: dict, farm: dict, farmer_id: str, new_id) -> dict[str, list[dict]]:
-    """The person's lands, the crops, livestock and farm inputs on them, and their membership."""
+    """The person's lands, their crops, livestock and farm inputs, and their membership."""
     lands, sections = {}, {"farmer_lands": []}
     for land in farm.get("lands") or []:
         lands[land["land_ref"]] = new_id()
@@ -194,8 +194,8 @@ def farm_sections(person: dict, farm: dict, farmer_id: str, new_id) -> dict[str,
             if row.get("land_ref") not in lands:
                 raise RuntimeError(f"{person['individual_id']} {key} names land {row.get('land_ref')!r}, "
                                    "which is not among their lands")
-            sections[section].append({"internal_record_id": new_id(),
-                                      "link_internal_record_id": lands[row["land_ref"]],
+            # The row belongs to the farmer; the land it names is not recorded on it.
+            sections[section].append({"internal_record_id": new_id(), "link_internal_record_id": farmer_id,
                                       **without(row, "land_ref")})
     sections["farmer_membership"] = [{"internal_record_id": new_id(), "link_internal_record_id": farmer_id,
                                       **farm["membership"]}] if farm.get("membership") else []
@@ -543,6 +543,11 @@ class Loader:
         farmers, awaiting = self.registry.farmers(), self.registry.awaiting_approval()
         households = {}  # pack household id -> its household in the register
         for intake in intakes:
+            # The pack's FAN ends in the 12 digits that earlier loads stored as the Fayda ID: same person.
+            fid = intake["foundational_id"] or ""
+            for known in (farmers, awaiting):
+                if len(fid) == 16 and fid not in known and fid[-12:] in known:
+                    known[fid] = known.pop(fid[-12:])
             if intake["foundational_id"] in farmers:
                 households.setdefault(intake["household"], farmers[intake["foundational_id"]])
         done = {"total": len(intakes), "registered": 0, "resumed": 0, "skipped": 0, "failed": [], "not_tried": 0,

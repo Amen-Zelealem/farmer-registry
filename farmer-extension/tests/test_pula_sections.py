@@ -48,7 +48,9 @@ class PulaDciMessageTests(unittest.TestCase):
         from openg2p_registry_core.helpers import PatternMatcher
         from openg2p_registry_farmer_extension.ingestion_pipeline import enricher_services
 
-        sql = (TRANSFORM.parents[1]/'meta_data/site-configuration/65_pula_ingestion.sql').read_text(encoding='utf-8')
+        rules = TRANSFORM.parents[1]/'meta_data/registry-inbound-message-rules'
+        sql = '\n'.join(line for name in ('incoming_model_key_paths.sql', 'incoming_model_semantic_patterns.sql')
+                        for line in (rules/name).read_text(encoding='utf-8').splitlines() if 'pula_to_farmer_intake' in line)
         path, name = re.search(r"'(\$\.body\.message\.search_response[^']*)','(\w+)'\)", sql).groups()
         self.assertIn("'$.body.signature','$.body.message'", sql)
         envelope = {'body': {'signature': 's', 'header': {}, 'message': {'search_response': [

@@ -15,8 +15,9 @@ Commons services. See [service coordination](operations/coordinated-services-rol
 [dashboard delivery](dashboard-delivery.md).
 
 On install and on every upgrade, the post-install hooks replay the seed (`meta_data/`, `awe_meta_data/`) and run the
-sanity smoke tests. The seed is idempotent (`test/unit/test_seed_on_conflict.py`), and `site-configuration/90_checks.sql` fails
-the hook when the forms are wrong.
+sanity smoke tests. The seed is idempotent (`test/unit/test_seed_on_conflict.py`). The hooks do not check the forms: the
+`ci/deploy` scripts run `ci/validation/seed_checks/90_checks.sql` against the database afterwards and fail
+when they are wrong. A plain `helm upgrade` checks nothing.
 
 ## Environments
 

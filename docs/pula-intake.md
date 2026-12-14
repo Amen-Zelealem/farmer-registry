@@ -10,7 +10,7 @@ integration makes change requests through the Staff API.
 | Endpoint | `POST {partner-api}/partner/ingest_data?data_model=PULA_TO_FARMER_INTAKE` |
 | Sender | `pula-partner`, an active partner in Partner Management with an RS256 key |
 | One message | One farmer |
-| Seed | `farmer-extension/.../meta_data/site-configuration/65_pula_ingestion.sql` |
+| Seed | the `pula_to_farmer_intake*` rows in `farmer-extension/.../meta_data/`: `data-models/data_models.sql`, `registry-inbound-message-rules/incoming_model_key_paths.sql`, `incoming_model_semantic_patterns.sql`, `incoming_templates.sql`, `register-metadata/g2p_registry_documents.sql` |
 | Registry code | `farmer-extension/src/openg2p_registry_farmer_extension/ingestion_pipeline/` |
 
 ## 1. The envelope
@@ -172,7 +172,7 @@ The integration reads this by partner and message id.
 * **Partner Management:** `pula-partner` is active, with the public key and `kid` the integration signs with.
 * **Worker:** `REGISTRY_CELERY_WORKERS_AWE_{ENABLED,TOKEN_URL,CLIENT_ID,CLIENT_SECRET}` must be set, or
   intakes are finalized without starting approval.
-* **Seed:** the rows in `65_pula_ingestion.sql` are upserted on every seed run, so each deploy puts them back
+* **Seed:** the `pula_to_farmer_intake*` seed rows are upserted on every seed run, so each deploy puts them back
   to what the file says. To stop Pula intakes, deactivate `pula-partner` in Partner Management; an edit to these
   rows does not survive the next deploy.
 * **Tests:** `farmer-extension/tests/test_pula_*.py` and `test_signed_ingest.py`.

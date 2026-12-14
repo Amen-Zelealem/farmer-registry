@@ -197,7 +197,7 @@ def local_name_problems(record: dict) -> list[str]:
 
 # The farmer's email is one address typed in one box (email); core's contact
 # helper and the ODK transform use the emails list. The pattern is the one in
-# the farmer_email section's widget-data-validation (15_sections.sql).
+# the farmer_email section's widget-data-validation (register-metadata/g2p_register_sections.sql).
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+$")
 EMAIL_MAX_LENGTH = 254
 EMAIL_MESSAGE = "Email: enter an address like name@example.org"

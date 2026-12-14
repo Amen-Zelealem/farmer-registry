@@ -85,9 +85,8 @@ again, through Jenkins, and in this order:
 5. `helm install` the pinned chart with the prepared values. postgres-init
    recreates the databases and re-syncs the roles to the kept Secrets, the
    applications migrate the empty schema on start, the post-install hooks run
-   the OAN seed (which now fails the job if the forms are wrong; see
-   `farmer-extension/src/openg2p_registry_farmer_extension/meta_data/site-configuration/90_checks.sql`)
-   and the sanity smoke tests.
+   the OAN seed and the sanity smoke tests. The delivery script then runs
+   `ci/validation/seed_checks/90_checks.sql` and fails if the forms are wrong.
 
 Everything registered on dev (farmers, households, documents, approvals,
 issued IDs) is gone after step 4; the archive from step 2 is the only copy.

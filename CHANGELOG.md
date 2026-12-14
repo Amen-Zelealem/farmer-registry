@@ -6,8 +6,41 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Removed
+
+- Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
+
+### Internal
+
+- `meta_data/site-configuration/` is gone; the seed uses OpenG2P's folders only. Changes to stored data are in `data_migrations/` and run when the staff API starts; the seed checks are in `ci/validation/seed_checks/`.
+
+- CI runs the staff UI's override tests, and lint covers all Python for unused and duplicate definitions (`ruff.toml`).
+- Form, tab, register and screen-text definitions are written once, as rows, in `meta_data/register-metadata/` and `registry_languages.sql`. The 34 patch files that rewrote them after seeding are gone. A seeded database is unchanged.
+### Added
+
+- Staff portal roles approve through the workflow engine: Data Validator (change requests) or Intake Validator
+  (intake) at stage 1 and Data Supervisor at stage 2, as AWE role rules on the staff portal client
+  (`awe_meta_data/70_staff_role_approvers.sql`). Before, only the named officers and `admin` were ever assigned an
+  approval task, so a Data Supervisor saw no Approve or Reject buttons.
+- ODK and Pula intakes look their lands up in NRLAIS directly; a land NRLAIS gives no answer for goes to the land service (`POST /v1/lookups`). Off until `OAN_NRLAIS_BASE_URL` and `OAN_NRLAIS_API_KEY` are set on the Celery worker.
+- Lands table: a Validate button re-checks a land in NRLAIS. A land on a form gets the values at once; a land of the register gets a change request that the land service's NRLAIS approver approves once NRLAIS confirms the values.
+- Guard tests for contracts between files that nothing checks at runtime (#342, #343, #344):
+  - base model columns match the platform pin;
+  - every seed INSERT has ON CONFLICT;
+  - consent scope ids are releasable by the DCI search response;
+  - `search_text` is built from real columns;
+  - AWE policy keys join across the registry and AWE seeds.
+- Coverage report of `farmer-extension/src` in `ci/validation/validate.sh`, with no minimum yet (#345).
+- `ci/README.md`: where each check runs (#345).
+- `docs/deployment.md`, `docs/release.md` and this changelog.
+- Lands table: the certificate column shows Attached with a Preview of the stored image or PDF, as the parcel shape has View map. The file is streamed through the staff UI (`/api/oan/document-preview`), so it opens under the page's own origin.
+
 ### Fixed
 
+- Gen1 ODK: each additional farmer on a submission now also becomes a farmer record of their own, with their ID, phones, land, crops, livestock, inputs and cooperative answers. They stay listed as a member of the head's household; their record is not linked to it.
+- Gen1 ODK: family size and male, female and children counts are kept as answered when they cover the members listed. A registered farmer the head names by ODK Farmer ID is listed as a member.
+- A refused answer in an ingested form is left blank; the other answers of its section are saved. Before, the whole section was dropped.
+- A saved draft no longer opens with every filled section marked "Modified", which blocked Submit until each was saved again.
 - The head's row in Household members is no longer marked for deletion on a saved or submitted farmer form. The household entered in the same form was read as an existing household picked in the lookup.
 - Next on Household members no longer checks the household in the browser. A form with no member listed can go on, and the head is not compared with the farmer. The server's own checks on the rows are unchanged.
 
@@ -25,22 +58,8 @@ the git log and the pull requests.
   The staff API, partner API and Celery install that one package on the OpenG2P platform.
   The seed image takes metadata and templates from the package; the sample loader and reporting SQL stay under `docker/db-seed/`.
 
-### Added
-
-- ODK and Pula intakes look their lands up in NRLAIS directly; a land NRLAIS gives no answer for goes to the land service (`POST /v1/lookups`). Off until `OAN_NRLAIS_BASE_URL` and `OAN_NRLAIS_API_KEY` are set on the Celery worker.
-- Lands table: a Validate button re-checks a land in NRLAIS. A land on a form gets the values at once; a land of the register gets a change request that the land service's NRLAIS approver approves once NRLAIS confirms the values.
-- Guard tests for contracts between files that nothing checks at runtime (#342, #343, #344):
-  - base model columns match the platform pin;
-  - every seed INSERT has ON CONFLICT;
-  - consent scope ids are releasable by the DCI search response;
-  - `search_text` is built from real columns;
-  - AWE policy keys join across the registry and AWE seeds.
-- Coverage report of `farmer-extension/src` in `ci/validation/validate.sh`, with no minimum yet (#345).
-- `ci/README.md`: where each check runs (#345).
-- `docs/deployment.md`, `docs/release.md` and this changelog.
-- Lands table: the certificate column shows Attached with a Preview of the stored image or PDF, as the parcel shape has View map. The file is streamed through the staff UI (`/api/oan/document-preview`), so it opens under the page's own origin.
-
 ### Known issues
 
 - The sanity consent scopes in `helm/openg2p-farmer-registry/values.yaml` (`registry.sanity.dataScopes` and
   `deniedScopes`) are not releasable at the pinned platform. They are listed in `test/unit/test_consent_scopes.py`.
+

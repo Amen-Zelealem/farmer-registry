@@ -233,7 +233,7 @@ def test_partners_rid_search_has_an_index():
 
 
 def test_ids_written_with_spaces_before_are_compacted_once():
-    sql = (Path(__file__).parents[1] / "src/openg2p_registry_farmer_extension/meta_data/site-configuration/"
+    sql = (Path(__file__).parents[1] / "src/openg2p_registry_farmer_extension/data_migrations/"
            "27_compact_ids.sql").read_text()
     assert r"WHERE %I ~ ''\s''" in sql  # only values with whitespace are touched, so a second run changes nothing
     for table in ("g2p_register_farmers", "g2p_intake_form_farmers", "g2p_register_household_members",

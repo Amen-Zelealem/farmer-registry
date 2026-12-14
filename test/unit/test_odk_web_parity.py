@@ -1,19 +1,22 @@
-"""The web intake and the ODK form ask for the same answers.
+"""The web intake is never stricter than the ODK form.
 
-For each question that both of them ask, the web seed (site-configuration SQL) and the
-XLSForm must agree on when an answer is mandatory: always, only for one answer
-of another question, or never. A change on one side alone fails here.
+For each question that both of them ask, the web form (register-metadata) requires an
+answer only where the XLSForm does too. The web requires less since it took Gen1's
+required fields; a web rule the ODK form does not have would refuse its submissions.
 """
 
-import json
+import sys
 import re
 from pathlib import Path
 
 import openpyxl
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "farmer-extension/tests"))
+import definitions  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[2]
-SEED = REPO / "farmer-extension/src/openg2p_registry_farmer_extension/meta_data/site-configuration"
+INTAKE_TAB = "a1a4d25a-1cd4-4356-abac-72482721"
 FORM = REPO / "odk/ATI_Farmers_Profile_ODK_Form_v4.xlsx"
 FARMER = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 
@@ -32,45 +35,13 @@ PAIRS = {
 ANSWERS = {"has_national_id": ("national_id", {True: "yes", False: "no"})}
 
 
-def string_literals(sql):
-    """The SQL string literals of a file, skipping -- comments (which may hold apostrophes)."""
-    i, n = 0, len(sql)
-    while i < n:
-        if sql.startswith("--", i):
-            i = sql.find("\n", i)
-            i = n if i < 0 else i
-        elif sql[i] == "'":
-            j, parts = i + 1, []
-            while j < n:
-                if sql[j] == "'" and sql[j + 1 : j + 2] == "'":
-                    parts.append("'")
-                    j += 2
-                elif sql[j] == "'":
-                    break
-                else:
-                    parts.append(sql[j])
-                    j += 1
-            yield "".join(parts)
-            i = j + 1
-        else:
-            i += 1
-
-
 def seed_widgets():
-    """Every widget object written in the seed, by widget id (later files win, as on a run)."""
+    """Every widget of the Farmer intake form, by widget id."""
     found = {}
-    for path in sorted(SEED.glob("*.sql")):
-        for raw in string_literals(path.read_text(encoding="utf-8")):
-            text = raw.strip()
-            if '"widget-id"' not in text or text[:1] not in "[{":
-                continue
-            try:
-                value = json.loads(text)
-            except ValueError:
-                continue
-            for item in value if isinstance(value, list) else [value]:
-                if isinstance(item, dict) and "widget-id" in item:
-                    found.setdefault(item["widget-id"], {}).update(item)
+    for section_id in definitions.attached(INTAKE_TAB):
+        for widget in definitions.widgets(definitions.section(section_id)["section_ui_schema"]):
+            if "widget-id" in widget:
+                found.setdefault(widget["widget-id"], {}).update(widget)
     return found
 
 
@@ -122,19 +93,18 @@ def odk():
 
 
 @pytest.mark.parametrize("widget_id", sorted(PAIRS))
-def test_web_and_odk_agree_on_when_an_answer_is_mandatory(widget_id, web, odk):
-    question, expected = PAIRS[widget_id]
-    assert widget_id in web, f"{widget_id} is not in the web seed"
+def test_the_web_requires_an_answer_only_where_odk_does(widget_id, web, odk):
+    question, _ = PAIRS[widget_id]
     assert question in odk, f"{question} is not in the ODK form"
-    web_says, odk_says = web_rule(web[widget_id]), odk_rule(odk[question])
-    if expected == "always":
-        assert web_says == "always", f"web {widget_id}: {web_says}"
-        assert odk_says == "always", f"ODK {question}: {odk_says}"
+    web_says = web_rule(web.get(widget_id, {}))
+    if web_says is None:
         return
-    field, value = expected
-    assert web_says == (field, value), f"web {widget_id}: {web_says}"
-    odk_field, choices = ANSWERS[field]
-    assert odk_says == (odk_field, choices[value]), f"ODK {question}: {odk_says}"
+    odk_says = odk_rule(odk[question])
+    if web_says != "always":
+        field, value = web_says
+        odk_field, choices = ANSWERS[field]
+        web_says = (odk_field, choices[value])
+    assert odk_says in ("always", web_says), f"web {widget_id}: {web_says}, ODK {question}: {odk_says}"
 
 
 def test_the_rid_stays_visible_for_either_answer(web):

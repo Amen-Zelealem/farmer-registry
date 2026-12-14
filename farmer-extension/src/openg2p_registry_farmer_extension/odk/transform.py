@@ -118,7 +118,12 @@ MALE, FEMALE = RENAMED["GENDER"]["MALE"], RENAMED["GENDER"]["FEMALE"]
 def location(locale, gps):
     hierarchy = []
     for level in ("region", "zone", "woreda", "kebele"):
-        value = locale.get(level + "_code")
+        # The Gen 1 form's own answer is the Master Data unit id; a woreda or
+        # kebele typed as "other" has none, nor has any level under it.
+        value = str(locale.get(level) or "").strip()
+        if value.lower() == "other":
+            break
+        value = value or locale.get(level + "_code")
         if value:
             hierarchy.append({"level_mnemonic": level.upper(), "level_value_id": str(value),
                 "level_value_mnemonic": locale.get(level + "_name") or str(value)})
@@ -126,8 +131,7 @@ def location(locale, gps):
     if hierarchy:
         record.update(geo_lowest_level_value_id=hierarchy[-1]["level_value_id"],
             geo_code_hierarchy_json=json.dumps({"hierarchy": hierarchy}, ensure_ascii=False))
-    # Legacy numeric ODK region/woreda values are deliberately not converted
-    # to guessed MDS IDs. Native finalize explains the missing hierarchy.
+    # A code Master Data does not hold is refused at Submit (coded_values).
     if isinstance(gps, dict):
         coords = gps.get("coordinates") or []
         values = [coords[1] if len(coords)>1 else None, coords[0] if coords else None,
@@ -260,6 +264,11 @@ def intake_sections(d):
         "income_sources":codes(socio.get("income_source"),INCOME),
         "source_of_income":single(codes(socio.get("income_source"),INCOME)),
         "source_of_income_other":socio.get("other_income_source"),
+        # Each farmer answers for their own family, as Gen 1 keeps it.
+        "family_size":whole_number(socio.get("size_of_family")),
+        "family_male_members":whole_number(socio.get("number_of_males_in_family")),
+        "family_female_members":whole_number(socio.get("number_of_females_in_family")),
+        "family_children":whole_number(socio.get("number_of_children_in_family")),
         "is_psnp_user":boolean(questions.get("is_psnp_user")),"disabled":boolean(personal.get("disability")),
         "disability_type":code(personal.get("disability_type")),"disability_severity":code(personal.get("disability_severity"))})]
     members = []
@@ -279,7 +288,7 @@ def intake_sections(d):
             # member has the three names asked apart.
             amharic = three_names(member.get("other_member_name_amharic"))
             local = three_names(member.get("other_member_name_other"))
-            members.append(clean({"first_name":mp.get("hh_member_first_name_english") or (parts[0] if parts else None),
+            row = clean({"first_name":mp.get("hh_member_first_name_english") or (parts[0] if parts else None),
                 "middle_name":mp.get("hh_member_father_name_english") or (parts[1] if len(parts)>1 else None),
                 "last_name":mp.get("hh_member_grandfather_name_english") or (" ".join(parts[2:]) if len(parts)>2 else None),
                 "first_name_local":mp.get("hh_member_first_name_other") or local[0],
@@ -298,20 +307,35 @@ def intake_sections(d):
                     code(member.get("household_relationship") or mp.get("hh_member_relationship"),RELATIONSHIP),
                     code(member.get("member_gender") or mp.get("hh_member_gender"), GENDER)),
                 "odk_member_id":member.get("member_reference_id") or (member.get("hh_member_reference_id_section") or {}).get("hh_memeber_farmer_reference_id"),
-                "certificate_storage_id":member.get("hh_member_land_certificate") or next((land.get("hh_member_land_certificate") for land in rows((member.get("hh_member_land_info") or {}).get("hh_member_land_info_repeat")) if land.get("hh_member_land_certificate")), None)}))
+                "certificate_storage_id":member.get("hh_member_land_certificate") or next((land.get("hh_member_land_certificate") for land in rows((member.get("hh_member_land_info") or {}).get("hh_member_land_info_repeat")) if land.get("hh_member_land_certificate")), None)})
+            # A blank entry of the list is not a member.
+            if any(value not in (None, False) for value in row.values()):
+                members.append(row)
+        # A registered farmer the head named by their ODK Farmer ID (enricher.py).
+        registered = d.get("registered_member")
+        relationship = current("RELATIONSHIP_TO_HEAD",
+            code(questions.get("relationship_to_head"), RELATIONSHIP),
+            code((registered or {}).get("gender"), GENDER))
+        if is_head and registered and relationship:
+            members.append(clean({**registered, "is_head":False, "relationship_to_the_head":relationship}))
         if members:
             heads = [m for m in members if m.get("is_head")]
             head_name = full_name if is_head else " ".join(str(heads[0].get(k) or "") for k in ("first_name","middle_name","last_name")).strip() if heads else questions.get("household_head_name")
-            # ODK's own family counts: the size and the men and women must equal
-            # the members entered (the server checks), so they are counted from
-            # the rows; the children are taken as answered when they fit.
+            # The family counts are kept as answered. The server refuses a count
+            # smaller than the members listed, so those are counted instead.
+            size = max(whole_number(socio.get("size_of_family")) or 0, len(members))
+            listed = {gender: sum(m.get("gender")==gender for m in members) for gender in (MALE, FEMALE)}
+            answered = {MALE: whole_number(socio.get("number_of_males_in_family")),
+                        FEMALE: whole_number(socio.get("number_of_females_in_family"))}
+            if any(answered[g] is None or answered[g] < listed[g] for g in listed):
+                answered = listed
             children = whole_number(socio.get("number_of_children_in_family"))
-            if children is not None and not 0 <= children <= len(members):
+            if children is not None and not 0 <= children <= size:
                 children = None
-            output[SECTIONS[6]] = [clean({"household_head":head_name,"size_of_group":len(members),
+            output[SECTIONS[6]] = [clean({"household_head":head_name,"size_of_group":size,
                 "number_of_children":children,
-                "number_of_male_members":sum(m.get("gender")==MALE for m in members),
-                "number_of_female_members":sum(m.get("gender")==FEMALE for m in members),
+                "number_of_male_members":answered[MALE],
+                "number_of_female_members":answered[FEMALE],
                 "other_land_owner":any((m.get("hh_member_land_info") or {}).get("hh_member_land_info_repeat") for m in raw_members),
                 "other_farmer_in_household":boolean(((d.get("other_farmers_in_hh") or {}).get("other_farmers_in_hh_section") or d.get("other_farmers_in_hh") or {}).get("additional_farmers")),
                 "father_included":boolean(questions.get("father_included")),"mother_included":boolean(questions.get("mother_included"))})]

@@ -12,8 +12,7 @@ FROM openg2p/openg2p-registry-db-seed:${BASE_IMAGE_VERSION}
 # The platform image ships the reference registry's seed; only Farmer's is applied.
 RUN rm -rf /seed/meta_data/* /seed/awe_meta_data/* /seed/templates/* /seed/seed-data/*
 
-# The platform runs SQL in path order. site-configuration/ runs after the
-# base registry metadata. The AWE directory holds the approval policy and
+# The platform runs SQL in path order. The AWE directory holds the approval policy and
 # the callback secret template, which the platform handles separately.
 COPY farmer-extension/src/openg2p_registry_farmer_extension/meta_data/     /seed/meta_data/
 COPY farmer-extension/src/openg2p_registry_farmer_extension/awe_meta_data/ /seed/awe_meta_data/
@@ -49,5 +48,5 @@ COPY --chmod=755 docker/db-seed/load_sample_data.py /seed/
 # OAN theme: the staff-portal theme (palette, background image, logo) is data in
 # openg2p-data (themes/oan_theme), checked out above at the one pinned commit.
 # Render this registry's entry into the seed tree; it sorts after the registry
-# configuration (site-configuration/) and points it at the oan_theme row.
-RUN mkdir -p /seed/meta_data/site-configuration  && cd /openg2p-data  && python3 scripts/themes/build_theme_sql.py farmer > /seed/meta_data/site-configuration/90_oan_theme.sql
+# configuration and points it at the oan_theme row.
+RUN mkdir -p /seed/meta_data/registry-configurations  && cd /openg2p-data  && python3 scripts/themes/build_theme_sql.py farmer > /seed/meta_data/registry-configurations/zz_oan_theme.sql

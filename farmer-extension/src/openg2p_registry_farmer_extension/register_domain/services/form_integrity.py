@@ -43,8 +43,8 @@ MESSAGES = {
         "Not submitted: required information is missing. {problems} Open the draft, complete it and submit."
     ),
     "review_reason_refused": (
-        "Not submitted: some answers were not accepted. {problems} A section with an answer that was not "
-        "accepted was not saved. Open the draft, enter or correct those answers and submit."
+        "Not submitted: some answers were not accepted. {problems} An answer that was not accepted was left "
+        "blank. Open the draft, enter or correct those answers and submit."
     ),
     "fayda_fin_registered": (
         "{label}: {fin} is already registered to {name} ({record}). Open that record instead of "

@@ -21,7 +21,7 @@ from openg2p_registry_farmer_extension.ingestion_pipeline.signature import (
 )
 
 SQL = (Path(__file__).resolve().parents[1]
-       / 'src/openg2p_registry_farmer_extension/meta_data/site-configuration/65_pula_ingestion.sql')
+       / 'src/openg2p_registry_farmer_extension/meta_data/registry-inbound-message-rules/incoming_model_key_paths.sql')
 PM_URL = 'http://pm.test/v1'
 SENDER = 'pula-partner'
 KID = 'pula-key-1'

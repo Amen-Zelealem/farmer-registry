@@ -229,6 +229,7 @@ built-chart/
 # The repository image build helpers are source, not packaging artifacts.
 !ci/build/
 !ci/build/**
+__pycache__/
 
 /ci-output/
 

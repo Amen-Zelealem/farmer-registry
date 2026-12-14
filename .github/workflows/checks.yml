@@ -17,7 +17,7 @@ jobs:
       - run: pip install -r ci/validation/requirements.txt ruff==0.17.2
       - name: Source syntax and inherited delivery boundaries
         run: |
-          python -m ruff check --select E9,F63,F7,F82 farmer-extension/src farmer-extension/tests
+          python -m ruff check .
           bash ci/validation/validate.sh
       - name: Release version tests
         run: python -m unittest discover -s ci/release -v
@@ -61,3 +61,7 @@ jobs:
         run: helm lint helm/openg2p-farmer-registry
       - name: Render with default values
         run: helm template oan-check helm/openg2p-farmer-registry --namespace oan-check > /dev/null
+      - name: Chart contracts
+        run: |
+          pip install PyYAML==6.0.2
+          python -m unittest discover -s ci/chart -v

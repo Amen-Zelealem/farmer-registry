@@ -33,7 +33,8 @@ INTAKE_SECTIONS = frozenset({
     "farmer_farm_inputs_intake", "farmer_livestock_intake", "farmer_membership", "farmer_documents"})
 LAND_CHILDREN = ("farmer_crops_intake", "farmer_farm_inputs_intake", "farmer_livestock_intake")
 # Set here, never by a partner.
-FORBIDDEN_KEYS = ("internal_record_id", "link_internal_record_id", "oan_documents", "matched_household_id")
+FORBIDDEN_KEYS = ("internal_record_id", "link_internal_record_id", "oan_documents", "matched_household_id",
+                  "odk_instance_id")
 # Rows one message may carry: in any section, and lands (land_lookup.MAX_LANDS).
 MAX_ROWS = 100
 MAX_LANDS = 20

@@ -12,6 +12,7 @@ that also keep an Ethiopian calendar twin in ethiopic_dates, and the twin is
 derived on every way in.
 """
 
+import asyncio
 import base64
 import hashlib
 import io
@@ -232,6 +233,34 @@ async def check_household_heads(change_request, session) -> None:
         validation_error("; ".join(problems))
 
 
+# The first read loads every level of the geography; later ones are cached.
+GEO_READ_SECONDS = 30.0
+
+
+def _geo_client():
+    from openg2p_registry_core.helpers.master_data import MasterDataClient
+
+    return MasterDataClient.get_component() or MasterDataClient()
+
+
+async def _locate(record: dict) -> None:
+    """Set the record's location chain from Master Data by its lowest unit, so
+    the names and parents are Master Data's whatever the source sent. An
+    unknown unit, or Master Data not answering, leaves it as sent."""
+    unit_id = str(record.get("geo_lowest_level_value_id") or "").strip()
+    if not unit_id:
+        return
+    try:
+        hierarchy = await asyncio.wait_for(_geo_client().get_geo_hierarchy(unit_id), GEO_READ_SECONDS)
+    except Exception as error:
+        _logger.warning("Location names left as sent: Master Data could not be read (%s)", error or "timeout")
+        return
+    if not hierarchy:
+        return
+    sent = record.get("geo_code_hierarchy_json")
+    record["geo_code_hierarchy_json"] = json.dumps(hierarchy, ensure_ascii=False) if isinstance(sent, str) else hierarchy
+
+
 class FarmerDerivations(Derivations):
     ethiopic_dates = (("birth_date", "birth_date_ec"),)
 
@@ -240,6 +269,7 @@ class FarmerDerivations(Derivations):
 
     async def derive(self, records: list[dict]) -> None:
         for record in records:
+            await _locate(record)
             _farmer_record(record)
         await super().derive(records)
 

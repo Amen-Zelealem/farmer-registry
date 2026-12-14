@@ -39,6 +39,28 @@ jobs:
           for role in $roles; do
             docker run --rm --network none -v "$PWD:/repo:ro" --entrypoint python registry/${{ matrix.component }}:ci /repo/ci/validation/check_image_boot.py "$role"
           done
+      # The upstream app with the overlay on it is the builder stage of the image just built.
+      - name: Staff UI builder stage
+        if: matrix.component == 'staff-ui'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          target: builder
+          push: false
+          load: true
+          tags: registry/staff-ui:builder
+          cache-from: type=gha,scope=${{ matrix.component }}
+      - name: Staff UI override tests
+        if: matrix.component == 'staff-ui'
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" registry/staff-ui:builder sh -euc '
+            apk add --no-cache -q bash
+            mkdir -p /tmp/r/ui/staff-ui
+            cp -a /app /tmp/r/ui/staff-ui/.app
+            cp -a /repo/ui/staff-ui/overrides /repo/ui/staff-ui/scripts /repo/ui/staff-ui/tests /repo/ui/staff-ui/vitest.config.mts /tmp/r/ui/staff-ui/
+            cp -a /repo/farmer-extension /tmp/r/
+            bash /tmp/r/ui/staff-ui/scripts/test-client.sh'
       - name: Installed Farmer extension regression checks
         if: matrix.component == 'staff-api'
         run: |

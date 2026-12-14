@@ -147,8 +147,9 @@ def test_the_farmer_sections_carry_the_person_and_their_farm(loader):
     assert s["farmer_location"][0]["geo_code_hierarchy_json"]["hierarchy"][-1]["level_value_id"] == "ET01010102"
     assert all(r["link_internal_record_id"] == farmer_id and "land_ref" not in r for r in s["farmer_lands"])
     assert [r.get("area_in_hectare") for r in s["farmer_lands"]] == [0.5, None]
-    assert s["farmer_crops_intake"][0]["link_internal_record_id"] == s["farmer_lands"][0]["internal_record_id"]
-    assert s["farmer_livestock_intake"][0]["link_internal_record_id"] == s["farmer_lands"][1]["internal_record_id"]
+    # Crop, livestock and farm-input rows belong to the farmer, as the intake form requires.
+    for section in ("farmer_crops_intake", "farmer_livestock_intake", "farmer_farm_inputs_intake"):
+        assert s[section] and all(r["link_internal_record_id"] == farmer_id and "land_ref" not in r for r in s[section])
     assert s["farmer_membership"][0]["link_internal_record_id"] == farmer_id
     assert s["farmer_documents"] == [{"internal_record_id": farmer_id, "identity_document_type": "FAYDA"}]
     child = plan(loader)[1]["sections"]
@@ -250,6 +251,18 @@ def test_a_rerun_skips_farmers_resumes_waiting_intakes_and_reuses_their_househol
     assert (done["registered"], done["resumed"], done["skipped"], done["failed"]) == (1, 1, 1, [])
     assert [s[0] for s in submitted] == ["ETH-IND-0003"]
     assert ("g2p_register_farmers", "farmer-waiting") in registry.waited
+
+
+def test_a_farmer_loaded_under_the_old_12_digit_number_is_not_registered_again(loader):
+    """The pack's 16-digit FAN ends in the 12 digits earlier loads stored as the Fayda ID."""
+    intakes = plan(loader)
+    for intake in intakes:
+        intake["foundational_id"] = "6000" + intake["foundational_id"]
+    registry = FakeRegistry(farmers={"502628318720": "hh-1", "721996394985": "hh-1", "514082761996": "hh-2"})
+
+    done = runner(loader, registry, []).run(intakes)
+
+    assert (done["registered"], done["resumed"], done["skipped"], done["failed"]) == (0, 0, 3, [])
 
 
 def test_a_head_whose_household_a_member_already_joined_does_not_enter_it_again(loader):

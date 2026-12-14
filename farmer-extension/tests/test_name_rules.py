@@ -19,14 +19,34 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import definitions  # noqa: E402
+
 _ROOT = Path(__file__).parents[1] / "src/openg2p_registry_farmer_extension"
 _spec = importlib.util.spec_from_file_location("name_rules", _ROOT / "register_domain/name_rules.py")
 name_rules = importlib.util.module_from_spec(_spec)
 sys.modules["name_rules"] = name_rules
 _spec.loader.exec_module(name_rules)
 
-_SEED = (_ROOT / "meta_data/site-configuration/19_name_rules.sql").read_text(encoding="utf-8")
-PATTERN = re.search(r"\$pattern\$(.*?)\$pattern\$", _SEED, re.S).group(1)
+def _name_widgets():
+    """field -> the validation of each widget and table column showing that name."""
+    found = {}
+    for row in definitions.rows("g2p_register_sections"):
+        for widget in definitions.widgets(row["section_ui_schema"]):
+            field = widget.get("column-key") or str(widget.get("widget-data-path", "")).rsplit(".", 1)[-1]
+            if field in name_rules.NAME_LABELS and widget.get("widget"):
+                found.setdefault(field, []).append(widget.get("widget-data-validation") or {})
+    return found
+
+
+def _pattern(field):
+    [pattern] = {validation["pattern"] for validation in _name_widgets()[field]}
+    return pattern
+
+
+PATTERN = _pattern("first_name")
+LETTERS_MESSAGE = "Use letters only; spaces, apostrophes and hyphens are allowed."
+AMHARIC_MESSAGE = "Use Amharic (Ethiopic script) letters only, with single spaces between words."
 
 ACCEPT = ["Abebe", "አበበ", "O'Neil", "O\u2019Neil", "Mary-Jane", "Abebe Kebede", "José", "Nu\u0301ñez", "a" * 100]
 REJECT = ["E2E Test", "Abebe1", "", "  ", "a" * 101, "Abebe_Kebede", "Abebe.", "'-", "Abebe\nKebede", "١٢٣"]
@@ -133,14 +153,12 @@ def test_every_name_field_is_checked():
 
 
 def test_the_seed_applies_the_rule_to_every_name_field_and_has_its_message():
-    for field in name_rules.NAME_LABELS:
-        assert f"'{field}'" in _SEED
-    assert "'patternMessage', 'name_letters_only'" in _SEED
-    translations = (_ROOT / "meta_data/site-configuration/30_translations.sql").read_text(encoding="utf-8")
-    assert '"name_letters_only":' in translations
-    plain = (_ROOT / "meta_data/site-configuration/89_plain_pattern_messages.sql").read_text(encoding="utf-8")
-    assert '"name_letters_only": "Use letters only; spaces, apostrophes and hyphens are allowed."' in plain
-    checks = (_ROOT / "meta_data/site-configuration/90_checks.sql").read_text(encoding="utf-8")
+    widgets = _name_widgets()
+    assert set(widgets) == set(name_rules.NAME_LABELS)
+    for field, validations in widgets.items():
+        message = AMHARIC_MESSAGE if field.endswith("_amharic") else LETTERS_MESSAGE
+        assert {v["patternMessage"] for v in validations} == {message}, field
+    checks = (Path(__file__).parents[2] / "ci/validation/seed_checks/90_checks.sql").read_text(encoding="utf-8")
     assert "'Use letters only; spaces, apostrophes and hyphens are allowed.'" in checks
 
 
@@ -164,15 +182,12 @@ def test_names_in_amharic_take_ethiopic_letters_only():
 
 def test_the_form_and_the_odk_form_apply_the_same_amharic_rule():
     import re
-    pattern = re.search(r"amharic_pattern constant text := \$amharic\$(.*?)\$amharic\$", _SEED).group(1)
+    pattern = _pattern("first_name_amharic")
     for value, ok in (("አበበ", True), ("አበበ ከበደ", True), ("Abebe", False), ("አበበ  ከበደ", False), (" አበበ", False),
                       ("ሀ" * 100, True), ("ሀ" * 101, False), ("ገ\u135d", True), ("\u135d", False),
                       ("\u135eአበበ", False), ("አበበ \u135f", False)):
         assert bool(re.match(pattern, value)) is ok, value
         assert (name_rules.name_problems({"first_name_amharic": value}) == []) is ok or value.startswith(" "), value
-    assert "'patternMessage', 'name_amharic_only'" in _SEED
-    plain = (_ROOT / "meta_data/site-configuration/89_plain_pattern_messages.sql").read_text(encoding="utf-8")
-    assert '"name_amharic_only": "Use Amharic (Ethiopic script) letters only, with single spaces between words."' in plain
-    checks = (_ROOT / "meta_data/site-configuration/90_checks.sql").read_text(encoding="utf-8")
+    checks = (Path(__file__).parents[2] / "ci/validation/seed_checks/90_checks.sql").read_text(encoding="utf-8")
     assert "'Use Amharic (Ethiopic script) letters only, with single spaces between words.'" in checks
     assert "OR E'\\u135D' ~ (w #>> '{widget-data-validation,pattern}')" in checks

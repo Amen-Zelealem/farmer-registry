@@ -262,6 +262,32 @@ def test_prepare_keeps_the_partner_api_dci_settings_the_chart_adds(release, monk
     assert "REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS" not in partner["envVarsFrom"]
 
 
+REFERENCE = "REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT"
+
+
+def test_prepare_sets_the_reference_format_the_chart_adds(release, monkeypatch):
+    # The installed workloads lack it, or carry it empty, so reconcile_dev would keep it that way.
+    monkeypatch.setattr(deployment, "reconcile_dev", lambda values, before, *a: [
+        values["registry"].setdefault(component, {}).update(envVars={REFERENCE: None}, envVarsFrom={REFERENCE: None})
+        for component in ("staffApi", "partnerApi", "celeryWorker")])
+    values = {"global": {"registryHostname": "registry.farmer-dev.oanstaging.com"}}
+    registry = deployment.prepare(values, release[0], ECR, TAG)["registry"]
+    for component in ("staffApi", "partnerApi", "celeryWorker"):
+        assert registry[component]["envVars"][REFERENCE] == "{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}"
+        assert REFERENCE not in registry[component]["envVarsFrom"]
+
+
+@pytest.mark.parametrize("suffix", ["staff-portal-api", "partner-api", "celery-worker"])
+def test_an_empty_installed_reference_format_may_be_filled(release, suffix):
+    before, after = release
+    for documents, entry in ((before, {"name": REFERENCE}),
+                             (after, {"name": REFERENCE, "value": "{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}"})):
+        for doc in documents:
+            if doc["kind"] == "Deployment" and doc["metadata"]["name"] == "farmer-registry-" + suffix:
+                deployment.pod(doc)["containers"][0]["env"].append(entry)
+    deployment.validate(before, after, ECR, TAG)
+
+
 @pytest.mark.parametrize("hostname", [
     "registry.farmer-dev.oanstaging.com",
     "farmer-registry.development.oanstaging.com",

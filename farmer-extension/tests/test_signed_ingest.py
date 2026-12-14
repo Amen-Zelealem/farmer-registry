@@ -36,7 +36,8 @@ class SignedIngestTests(unittest.TestCase):
     def setUp(self):
         self.service = signed_ingest.SignedIngestService.__new__(signed_ingest.SignedIngestService)
         self.platform = AsyncMock(return_value=('correlation-new', None))
-        self.data_model = SimpleNamespace(data_model_id=PULA_DATA_MODEL, response_template_document_id=None)
+        self.data_model = SimpleNamespace(data_model_id=PULA_DATA_MODEL, data_model_mnemonic='PULA_TO_FARMER_INTAKE',
+                                          response_template_document_id=None)
         for patcher in (
                 patch.object(G2PIngestService, 'ingest_data', self.platform),
                 patch.object(signed_ingest.SignedIngestService, '_get_data_model',

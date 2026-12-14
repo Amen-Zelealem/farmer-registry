@@ -54,8 +54,9 @@ class G2PRegisterDomainServiceHouseholdMember(G2PRegisterDomainService):
         # One pass per save: the batch is the whole members table.
         _pending_member_batch.set(None)
 
-        if batch and not any(self._is_head(member) for member in batch):
-            validation_error("One household member must be marked as the head (is_head)")
+        # No head is required on save: a farmer who is not the head lists the
+        # other members without one, as in Gen1. The Household register's own
+        # intake requires a head at Submit (household_submission_validation).
 
         if is_blank(link_internal_record_id):
             return

@@ -186,12 +186,10 @@ WHERE u."tab_section_id" = r.upstream_tab_section_id
   AND EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections" o
               WHERE o."tab_section_id" = r.tab_section_id);
 
--- Keep both verification cards off the Farmer tab until FAYDA integration.
--- Remove the placements on upgrades too; retain section definitions and data.
+-- Upstream's ID Authentication card calls register/authenticate-registrant, which
+-- the platform does not serve; the farmer tab has the extension's own card.
 DELETE FROM "public"."g2p_register_ui_tab_sections"
-WHERE "tab_id" = 'farmer_farmer_tab'
-  AND ("tab_section_id" = 'f81b17d9-35af-4d72-8ca7-3f9be1ca7c5b'
-       OR "section_id" = 'farmer_identity_verification');
+WHERE "tab_section_id" = 'f81b17d9-35af-4d72-8ca7-3f9be1ca7c5b';
 
 DELETE FROM "public"."g2p_intake_form_ui_tab_sections" u
 USING (VALUES

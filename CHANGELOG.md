@@ -44,6 +44,7 @@ the git log and the pull requests.
 - Form, tab, register and screen-text definitions are written once, as rows, in `meta_data/register-metadata/` and `registry_languages.sql`. The 34 patch files that rewrote them after seeding are gone. A seeded database is unchanged.
 ### Added
 
+- Farmer record: the Fayda ID verification card is back on the Farmer tab, after the identity.
 - Staff portal roles approve through the workflow engine: Data Validator (change requests) or Intake Validator
   (intake) at stage 1 and Data Supervisor at stage 2, as AWE role rules on the staff portal client
   (`awe_meta_data/70_staff_role_approvers.sql`). Before, only the named officers and `admin` were ever assigned an

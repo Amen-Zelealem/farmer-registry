@@ -217,8 +217,9 @@ async def save_on_form(result, session) -> str:
     return f"{INTAKE_FORM_PREFIX}{submission_id}"
 
 
-async def _refuse_pending(record: str, section_ids: list[str], session) -> None:
-    """A section with a pending change request takes no other; refuse before creating any."""
+async def _refuse_pending(record: str, section_ids: list[str], session, what: str = "NIDP message") -> None:
+    """A section with a pending change request takes no other; refuse before creating any.
+    Also used for Pula updates (pula_ingest.py); `what` begins the message."""
     if not section_ids:
         return
     pending = (await session.execute(
@@ -227,7 +228,7 @@ async def _refuse_pending(record: str, section_ids: list[str], session) -> None:
             G2PRegisterChangeRequest.section_id.in_(section_ids),
             G2PRegisterChangeRequest.approval_status == ApprovalStatusEnum.PENDING.value))).scalars().all()
     if pending:
-        raise _invalid(f"NIDP message: change request pending for {', '.join(sorted(set(pending)))}; "
+        raise _invalid(f"{what}: change request pending for {', '.join(sorted(set(pending)))}; "
                        "send again once it is decided")
 
 async def _write_status(result, session) -> None:

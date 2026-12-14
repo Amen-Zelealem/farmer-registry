@@ -3,8 +3,13 @@
 The Pula import service's update endpoint sends every update through the Partner API
 (PULA_TO_FARMER_INTAKE, one section per signed message; docs/pula-intake.md):
 
-- named by functional_record_id, a registered farmer: the platform pipeline makes it a change
-  request (G2PDciFarmerUpdateEnricherService);
+- named by functional_record_id, a registered farmer: done here, at once, as nidp_ingest.py and
+  nrlais_ingest.py make theirs: one change request of all the section's rows, created by
+  PULA_ACTOR with its AWE workflow started (worker_token.py), so the section's approval policy
+  decides it. A phone or land the farmer has (matched by phone number, land id) is changed, any
+  other is added. The platform's own change request worker cannot do this: it keeps only the
+  first row, as an update of the farmer, created by "system" with no workflow. The answer's
+  correlation id is the change request's id;
 - named by its Mavuno id (pula_id) or a national ID (foundational_id, the FAN; fin; rid),
   a farmer whose form is a draft or awaiting approval: done here, at once,
   as nrlais_ingest.py saves NRLAIS values on a form. The values are written on the form's
@@ -27,6 +32,7 @@ the update fails as a temporary error, for the sender to retry.
 A field the form has no column for is dropped with a warning, as the platform's own save
 drops it; a field a partner may not set (PROTECTED) is refused.
 """
+import asyncio
 import logging
 import uuid
 from datetime import date, datetime
@@ -41,12 +47,12 @@ from openg2p_registry_core.models import (
 )
 from openg2p_registry_core.models.enum import ApprovalStatusEnum, ProcessStatusEnum
 from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
-from sqlalchemy import Date, func, select
+from sqlalchemy import Date, func, select, text
 
 from . import PULA_ACTOR, PULA_DATA_MODEL
 from .documents import store_documents
 from .form_values import check_coded_values
-from .nidp_ingest import NidpIngestService
+from .nidp_ingest import NidpIngestService, _refuse_pending
 from .nrlais_ingest import INTAKE_FORM_PREFIX, InvalidNrlaisMessage, _invalid, check_size, payload_of
 from .signed_ingest import _message
 from ..register_domain.derived import hectares
@@ -98,6 +104,12 @@ def form_update(record: Any) -> bool:
         return bool(lookup_ids(record))
     except InvalidPulaUpdate:
         return True  # refused here, with the reason
+
+
+def registered_update(record: Any) -> bool:
+    """A Pula update named by functional_record_id: a registered farmer's, done here as a change request."""
+    return (isinstance(record, dict) and "section" in record and "sections" in record
+            and bool(str(record.get("functional_record_id") or "").strip()))
 
 
 def _matches(model, ids: dict[str, str]):
@@ -249,6 +261,91 @@ async def save_on_form(record: dict, session) -> str:
     return str(form.submission_id)
 
 
+TAB_SQL = """
+    SELECT tab_id FROM g2p_register_ui_tab_sections WHERE section_id = :section ORDER BY tab_id LIMIT 1
+"""
+
+
+def change_rows(name: str, rows: list[dict], farmer: str, current: dict[str, str]) -> list[dict]:
+    """The change request's rows: one UPDATE of the farmer for the farmer's own section; for phones
+    and lands, the enricher's matching (match_child_rows): a match is an UPDATE, anything else an
+    ADD linked to the farmer. Refuses a field a partner may not set."""
+    from .enricher_services.g2p_farmer_enricher_services import match_child_rows
+
+    for row in rows:
+        protected = sorted(PROTECTED.intersection(row))
+        if protected:
+            raise InvalidPulaUpdate(f"Pula update: {', '.join(protected)} is not set by an update")
+    if name in CHILD_KEYS:
+        return match_child_rows(name, rows, farmer, current)
+    if len(rows) != 1:
+        raise InvalidPulaUpdate(f"Pula update {name}: one row changes the farmer")
+    return [{**rows[0], "internal_record_id": farmer, "edit_action": "UPDATE"}]
+
+
+async def save_change_request(record: dict, session, partner_id: str, message_id: str) -> str:
+    """Make one Pula update to a registered farmer a change request; its id. The caller commits.
+    InvalidPulaUpdate when it cannot be done now."""
+    from openg2p_registry_core.schemas import ChangePayload, ChangeRequestRequestPayload
+    from openg2p_registry_core.services.g2p_register_change_request_service import (
+        G2PRegisterChangeRequestService,
+    )
+
+    from .enricher_services.g2p_farmer_enricher_services import prepare_update
+    from .worker_token import service_token
+    from ..land_lookup import enrich_lands
+    from ..register_domain.models import G2PRegisterFarmer, G2PRegisterFarmerPhone, G2PRegisterLand
+
+    name, rows, source = prepare_update(record)
+    if source != "PULA":
+        raise InvalidPulaUpdate("Pula update: import_source must be PULA")
+    farmers = (await session.execute(select(G2PRegisterFarmer).where(
+        G2PRegisterFarmer.functional_record_id == str(record["functional_record_id"]).strip(),
+        G2PRegisterFarmer.record_status == "ACTIVE"))).scalars().all()
+    if len(farmers) != 1:
+        raise InvalidPulaUpdate("Pula update: no single active farmer has this functional_record_id")
+    farmer = farmers[0]
+    sent, held = str(record.get("pula_id") or "").strip(), (farmer.pula_id or "").strip()
+    if sent and held and sent != held:
+        raise InvalidPulaUpdate(f"Pula update: this farmer has pula_id {held}, not {sent}; a farmer's "
+                                "Mavuno id is never changed")
+    farmer_id = str(farmer.internal_record_id)
+
+    section = await session.get(G2PRegisterSection, name)
+    if section is None or (name not in CHILD_KEYS and section.section_register_id != FARMER_REGISTER_ID):
+        raise InvalidPulaUpdate(f"Pula update {name}: not a section a partner may change")
+    current = {}
+    if name in CHILD_KEYS:
+        model, key = {"farmer_phones": G2PRegisterFarmerPhone, "farmer_lands": G2PRegisterLand}[name], CHILD_KEYS[name]
+        for record_id, value in (await session.execute(select(model.internal_record_id, getattr(model, key)).where(
+                model.link_internal_record_id == farmer.internal_record_id, model.record_status != "ARCHIVED"))):
+            if value not in (None, ""):
+                current.setdefault(str(value), str(record_id))
+    try:
+        rows = change_rows(name, rows, farmer_id, current)
+    except ValueError as error:
+        raise InvalidPulaUpdate(str(error).replace("Update ", "Pula update ", 1)) from None
+    await check_coded_values(CODED_REGISTER.get(name, "Farmer"), rows, f"Pula update {name}")
+    await _refuse_pending(farmer_id, [section.section_id], session, "Pula update")
+    tab_id = (await session.execute(text(TAB_SQL), {"section": section.section_id})).scalar()
+    if not tab_id:
+        raise InvalidPulaUpdate(f"Pula update {name}: the section is on no tab of the farmer")
+
+    sections = {name: rows}
+    if name == "farmer_lands":  # as a new farmer's lands are (land_lookup.py); never raises
+        await asyncio.to_thread(enrich_lands, sections, "PULA", message_id)
+    rows = store_documents(sections, session, PULA_ACTOR)[name]
+    payload = ChangeRequestRequestPayload(
+        register_id=section.register_id, tab_id=tab_id, section_id=section.section_id,
+        section_register_id=section.section_register_id, internal_record_id=farmer_id,
+        change_payload=[ChangePayload(**row) for row in rows])
+    # Not marked as NRLAIS's and NIDP's are (awe_change_source.py): the section's policy approves it.
+    created = await G2PRegisterChangeRequestService.get_component().create_change_request(
+        payload, source_partner_id=partner_id, created_by=PULA_ACTOR,
+        bearer_token=await service_token(), skip_awe_when_token_missing=True)
+    return str(created.change_request_id)
+
+
 class PulaIngestService(NidpIngestService):
     async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
         async with get_async_session_maker()() as session:
@@ -257,7 +354,8 @@ class PulaIngestService(NidpIngestService):
                 record = payload_of(ingest_data) if data_model.data_model_id == PULA_DATA_MODEL else None
             except InvalidNrlaisMessage:
                 record = None  # the pipeline reports a malformed Pula message
-            if not form_update(record):
+            registered = registered_update(record)
+            if not (registered or form_update(record)):
                 return await super().ingest_data(data_model_mnemonic, ingest_data,
                                                  register_id=register_id, intake_form_id=intake_form_id)
             try:
@@ -282,11 +380,13 @@ class PulaIngestService(NidpIngestService):
                     _logger.info("Pula update %s from %s already ingested", message_id, partner.partner_id)
                     return first.ingest_correlation_id, await self._response_store_id(session, data_model)
                 try:
-                    submission_id = await save_on_form(record, session)
+                    if registered:
+                        correlation = await save_change_request(record, session, partner.partner_id, message_id)
+                    else:
+                        correlation = f"{INTAKE_FORM_PREFIX}{await save_on_form(record, session)}"
                 except (InvalidPulaUpdate, ValueError) as error:
                     await session.rollback()
                     raise _invalid(str(error)) from None
-                correlation = f"{INTAKE_FORM_PREFIX}{submission_id}"
                 ingest_id = str(uuid.uuid4())
                 session.add(IncomingRawData(
                     ingest_id=ingest_id, partner_id=partner.partner_id,
@@ -295,8 +395,8 @@ class PulaIngestService(NidpIngestService):
                     classification_status=ProcessStatusEnum.NOT_APPLICABLE.value))
                 session.add(IncomingRawDataPayload(ingest_id=ingest_id, raw_data_json=ingest_data))
                 await session.commit()
-                _logger.info("Pula update %s from %s: %s saved on form %s", message_id,
-                             partner.partner_id, record.get("section"), submission_id)
+                _logger.info("Pula update %s from %s: %s saved as %s", message_id,
+                             partner.partner_id, record.get("section"), correlation)
                 return correlation, await self._response_store_id(session, data_model)
             finally:
                 await session.execute(select(func.pg_advisory_unlock(*lock)))

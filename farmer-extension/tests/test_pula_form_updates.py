@@ -27,7 +27,7 @@ def record(**overrides):
 
 def test_only_an_update_named_by_pula_id_is_done_on_the_form():
     assert pula_ingest.form_update(record())
-    assert not pula_ingest.form_update(record(functional_record_id="FR-1"))  # registered: the pipeline
+    assert not pula_ingest.form_update(record(functional_record_id="FR-1"))  # registered: a change request
     assert not pula_ingest.form_update(record(pula_id=""))
     assert pula_ingest.form_update(record(pula_id=None, foundational_id="1234 5678 9012 3456"))
     new_farmer = {"pula_id": "ET-1", "sections": {"farmer_identity": [{}]}}
@@ -113,3 +113,33 @@ def test_the_ids_must_name_one_farmer_with_the_same_mavuno_id():
         pula_ingest.one_farmer([("form", farmer("F-1")), ("registered", farmer("R-2"))], ids)
     with pytest.raises(pula_ingest.InvalidPulaUpdate, match="has pula_id ET-9, not ET-1"):
         pula_ingest.one_farmer([("form", farmer("F-1", "ET-9"))], ids)
+
+
+def test_an_update_named_by_functional_record_id_is_a_change_request_here():
+    assert pula_ingest.registered_update(record(functional_record_id="FR-1"))
+    assert not pula_ingest.registered_update(record())  # named by pula_id: on the form
+    assert not pula_ingest.registered_update(record(functional_record_id="  "))
+    assert not pula_ingest.registered_update({"functional_record_id": "FR-1", "sections": {}})  # no "section"
+    assert not pula_ingest.registered_update(None)
+
+
+def test_change_rows_change_the_farmer_for_its_own_section():
+    rows = pula_ingest.change_rows("farmer_personal_details", [{"first_name": "Abebe"}], "F1", {})
+    assert rows == [{"first_name": "Abebe", "internal_record_id": "F1", "edit_action": "UPDATE"}]
+    with pytest.raises(pula_ingest.InvalidPulaUpdate, match="one row changes the farmer"):
+        pula_ingest.change_rows("farmer_personal_details", [{"first_name": "A"}, {"first_name": "B"}], "F1", {})
+
+
+def test_change_rows_change_a_known_phone_and_add_a_new_one():
+    rows = pula_ingest.change_rows("farmer_phones", [{"phone_number": "911"}, {"phone_number": "922"}],
+                                   "F1", {"911": "P1"})
+    assert rows[0] == {"phone_number": "911", "internal_record_id": "P1", "edit_action": "UPDATE"}
+    assert rows[1]["edit_action"] == "ADD" and rows[1]["link_internal_record_id"] == "F1"
+    assert rows[1]["internal_record_id"] not in ("P1", "F1")
+
+
+def test_change_rows_refuse_a_protected_field():
+    with pytest.raises(pula_ingest.InvalidPulaUpdate, match="pula_id is not set by an update"):
+        pula_ingest.change_rows("farmer_identity", [{"pula_id": "ET-2"}], "F1", {})
+    with pytest.raises(pula_ingest.InvalidPulaUpdate, match="internal_record_id"):
+        pula_ingest.change_rows("farmer_lands", [{"land_id": "A", "internal_record_id": "X"}], "F1", {})

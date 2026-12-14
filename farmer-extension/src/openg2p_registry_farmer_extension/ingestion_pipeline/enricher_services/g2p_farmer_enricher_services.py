@@ -271,8 +271,9 @@ class G2PDciFarmerUpdateEnricherService(G2PPayloadEnricherInterface):
     - a section in another register (phones, lands) takes rows matched to the farmer's
       records by CHILD_SECTIONS' field, as oan-pula-integration's direct writer matched
       them: a match is changed (UPDATE, its id), anything else is added (ADD, linked to
-      the farmer). Not yet usable for these: the platform's change request worker
-      keeps only the first row, under the farmer's id (to be settled with Pula's updates);
+      the farmer). The platform's change request worker keeps only the first row, under the
+      farmer's id, so Pula's updates do not come here: pula_ingest.py makes their change
+      request itself, from these same rules (match_child_rows);
     - lands are checked with NRLAIS, and files are stored.
 
     Each becomes a change request, approved as the section's AWE policy says.

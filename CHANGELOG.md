@@ -12,6 +12,10 @@ the git log and the pull requests.
   worker looks up in NRLAIS the lands of submitted intakes with no NRLAIS answer and saves the answer on the form
   (`land_recheck.py`), and the Fayda recheck also takes submitted intakes whose Fayda ID was never checked
   (`fayda_recheck.py`).
+- A Pula update to a registered farmer (named by `functional_record_id`) is made a change request by the Partner
+  API at once (`pula_ingest.py`), as NRLAIS's and NIDP's are: one change request of all the section's rows,
+  created by Pula Integration, with its AWE workflow started. A phone or land the farmer has is changed and any
+  other is added. The platform's change request worker kept only the first row, as "system", with no workflow.
 
 ### Changed
 

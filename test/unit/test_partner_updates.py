@@ -28,5 +28,9 @@ def test_pula_form_updates_take_the_nidp_services_place_after_it():
     assert runtime.index("install_nidp()") < runtime.index("install_pula_form_updates()")
     pula = (PIPELINE / "pula_ingest.py").read_text(encoding="utf-8")
     assert "class PulaIngestService(NidpIngestService)" in pula
-    # Saved on the form: no change request.
-    assert "create_change_request" not in pula
+    # A form's update is saved on the form, with no change request; only a registered farmer's
+    # update is made one (save_change_request).
+    on_form = pula[pula.index("async def save_on_form("):pula.index("\nTAB_SQL")]
+    assert "create_change_request" not in on_form
+    registered = pula[pula.index("async def save_change_request("):pula.index("class PulaIngestService")]
+    assert "create_change_request(" in registered and "created_by=PULA_ACTOR" in registered

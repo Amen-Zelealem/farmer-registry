@@ -2,8 +2,13 @@
 
 This is what the Farmer Registry accepts from the Pula integration
 (`oan_pula_integration_gen2`) for a **new farmer**, and what it does with it.
-Changes to a farmer who is already registered do not use this path: the
-integration makes change requests through the Staff API.
+An update to a farmer (one section per message, with `section` and `sections`) goes to the
+same endpoint and is done at once (`pula_ingest.py`). A farmer still on a draft or pending form
+(named by `pula_id` or a national ID) is updated on the form. A registered farmer (named by
+`functional_record_id`) gets one change request of the section's rows, created by Pula
+Integration and approved as the section's approval policy says. Its id is the answer's
+correlation id. A phone or land the farmer already has (matched by phone number or land id) is
+changed, and any other is added.
 
 | | |
 |---|---|

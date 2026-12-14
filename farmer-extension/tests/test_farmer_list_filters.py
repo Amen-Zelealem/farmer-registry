@@ -92,7 +92,7 @@ def test_the_derived_list_columns_have_a_header_and_two_decimals():
     translations = definitions.translations()
     for name in ("primary_phone_number", "total_land_area", "total_plots"):
         assert translations[name] and "_" not in translations[name], name
-    assert re.search(r'"total_land_area": \(Numeric\(16, 2\)', FIELDS)
+    assert re.search(r'"total_land_area": \(Float,', FIELDS)
 
 
 def test_the_last_name_header_matches_its_display_label():

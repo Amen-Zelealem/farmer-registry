@@ -1,7 +1,7 @@
 -- Additive compatibility for existing legacy OAN (Gen1) databases, through OAN's native
 -- extension migration hook. Existing values, identifiers and checkpoints stay.
 DO $native_compat$
-DECLARE prefix text; total text; child text;
+DECLARE prefix text; total text; child text; size text;
 BEGIN
   IF to_regclass('public.outgoing_topics') IS NOT NULL THEN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
@@ -28,15 +28,34 @@ BEGIN
     IF to_regclass('public.' || prefix || 'farmers') IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS psut varchar(100)', prefix || 'farmers');
     END IF;
-    -- A farmer's land totals are kept to 2 decimals (register_domain/fields.py);
-    -- they were numeric(16,6), which the farmer list showed as 2.250000.
+    -- Land sizes and a farmer's land totals are floats (double precision,
+    -- register_domain/fields.py and models/land.py). They were numeric(16,6) and
+    -- numeric(16,2), which refused sizes of 10^10 ha and more from earlier systems.
+    -- The values stay as they are; only a numeric column is changed, once.
     FOREACH total IN ARRAY ARRAY['total_land_area', 'total_land_owned_area', 'total_land_rent_area',
                                  'total_land_crop_sharing_area'] LOOP
       IF EXISTS (SELECT 1 FROM information_schema.columns
           WHERE table_schema='public' AND table_name=prefix || 'farmers' AND column_name=total
-            AND numeric_scale IS DISTINCT FROM 2) THEN
-        EXECUTE format('ALTER TABLE public.%I ALTER COLUMN %I TYPE numeric(16,2) USING round(%I, 2)',
+            AND data_type = 'numeric') THEN
+        EXECUTE format('ALTER TABLE public.%I ALTER COLUMN %I TYPE double precision USING %I::double precision',
                        prefix || 'farmers', total, total);
+      END IF;
+    END LOOP;
+    FOREACH size IN ARRAY ARRAY['land_size', 'area_in_hectare'] LOOP
+      IF EXISTS (SELECT 1 FROM information_schema.columns
+          WHERE table_schema='public' AND table_name=prefix || 'lands' AND column_name=size
+            AND data_type = 'numeric') THEN
+        IF size = 'land_size' THEN
+          -- Views on land_size (the register's, the intake form's) block a change of its type. Each is made
+          -- again: land_candidates.sql right after this hook, the reporting views by
+          -- their post-upgrade job (reporting_views.sql), in this order of dependency.
+          DROP VIEW IF EXISTS public.fr_rpt_farmer_main_crop;
+          DROP MATERIALIZED VIEW IF EXISTS public.fr_rpt_farmer;
+          DROP MATERIALIZED VIEW IF EXISTS public.fr_rpt_land;
+          DROP VIEW IF EXISTS public.oan_land_enrichment_candidates;
+        END IF;
+        EXECUTE format('ALTER TABLE public.%I ALTER COLUMN %I TYPE double precision USING %I::double precision',
+                       prefix || 'lands', size, size);
       END IF;
     END LOOP;
     FOREACH child IN ARRAY ARRAY['crops', 'livestocks'] LOOP

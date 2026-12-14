@@ -6,6 +6,10 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Removed
+
+- Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
+
 ### Internal
 
 - `meta_data/site-configuration/` is gone; the seed uses OpenG2P's folders only. Changes to stored data are in `data_migrations/` and run when the staff API starts; the seed checks are in `ci/validation/seed_checks/`.

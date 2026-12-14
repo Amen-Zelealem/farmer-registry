@@ -260,7 +260,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
         if refusal:
             validation_error(refusal)
         register_definition = await self._get_register_definition(submission.register_id, session)
-        from ...odk.actor import ingest_active
+        from ...ingestion_pipeline.actor import ingest_active
 
         # No user and no token: the ingestion worker (ODK, partners).
         worker = not args and kwargs.get("bearer_token") is None
@@ -280,8 +280,8 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
             await self.refuse_unsubmittable(submission, register_definition, problems, session)
         if worker:
             # The ingestion worker finalizes without a user; its own client
-            # token starts the approval workflow (odk/worker_token.py).
-            from ...odk.worker_token import service_token
+            # token starts the approval workflow (ingestion_pipeline/worker_token.py).
+            from ...ingestion_pipeline.worker_token import service_token
 
             token = await service_token()
             if token:
@@ -326,10 +326,10 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
         return result
 
     # The ingestion worker creates ODK intakes as "system"; record the ODK
-    # collector instead (odk/actor.py). Every other caller is unchanged.
+    # collector instead (ingestion_pipeline/actor.py). Every other caller is unchanged.
     async def create_submission_with_session(self, *args, **kwargs):
         if "created_by" in kwargs:
-            from ...odk.actor import ingest_actor
+            from ...ingestion_pipeline.actor import ingest_actor
 
             kwargs["created_by"] = await ingest_actor(kwargs.get("session"), kwargs["created_by"])
         return await super().create_submission_with_session(*args, **kwargs)
@@ -342,7 +342,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
 
         from openg2p_registry_core.schemas.file_payload import DocumentAttachment
 
-        from ...odk.actor import PLATFORM_ACTOR, ingest_active, ingest_actor
+        from ...ingestion_pipeline.actor import PLATFORM_ACTOR, ingest_active, ingest_actor
 
         # What the worker saves is checked whole at finalize (required_fields.py).
         worker_save = created_by == PLATFORM_ACTOR or ingest_active()

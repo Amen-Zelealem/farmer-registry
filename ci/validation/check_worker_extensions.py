@@ -21,7 +21,7 @@ from openg2p_fastapi_common.context import component_registry
 from openg2p_registry_core.services import G2PIngestService
 from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
 from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
-from openg2p_registry_extensions.odk.ingest import OdkSignedIngestService
+from openg2p_registry_extensions.ingestion_pipeline.signed_ingest import SignedIngestService
 from openg2p_registry_extensions.register_domain.services.household_intake import HouseholdCheckedIntakeFormDataService
 from openg2p_registry_extensions.register_domain.services.outgest_json import JsonSafeOutgestChangeRequestService
 
@@ -31,7 +31,7 @@ for _ in range(3):
 mapping = {}
 for base, extension in (
     (G2PIntakeFormDataService, HouseholdCheckedIntakeFormDataService),
-    (G2PIngestService, OdkSignedIngestService),
+    (G2PIngestService, SignedIngestService),
     (G2PRegisterChangeRequestService, JsonSafeOutgestChangeRequestService),
 ):
     assert isinstance(base.get_component(), extension), base.__name__

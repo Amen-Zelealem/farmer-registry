@@ -211,7 +211,7 @@ def _service(monkeypatch, problems):
     monkeypatch.setattr(hi, "check_farmer_submission", farmer_checks)
     monkeypatch.setattr(hi.G2PFarmerIntakeFormDataService, "finalize_submission_with_session",
                         platform_finalize, raising=False)
-    monkeypatch.setattr("openg2p_registry_farmer_extension.odk.worker_token.service_token", no_token)
+    monkeypatch.setattr("openg2p_registry_farmer_extension.ingestion_pipeline.worker_token.service_token", no_token)
     return service, submission, calls
 
 
@@ -280,7 +280,7 @@ def test_a_save_by_the_worker_skips_the_section_check_and_a_person_does_not(monk
         return "saved"
 
     monkeypatch.setattr(rf.RequiredFieldsMixin, "refuse_missing_on_save", refuse)
-    monkeypatch.setattr("openg2p_registry_farmer_extension.odk.actor.ingest_actor", passthrough)
+    monkeypatch.setattr("openg2p_registry_farmer_extension.ingestion_pipeline.actor.ingest_actor", passthrough)
     monkeypatch.setattr(service, "_get_section_or_error", section, raising=False)
     monkeypatch.setattr(hi.G2PFarmerIntakeFormDataService, "save_intake_form_submission_with_session",
                         platform_save, raising=False)
@@ -298,7 +298,7 @@ REFUSED = "Phone Number: yes is not a phone number. Enter it as 0912345678 or +2
 
 @pytest.fixture
 def ingest():
-    """The refusals of one ingest task, as odk/actor.py starts them."""
+    """The refusals of one ingest task, as ingestion_pipeline/actor.py starts them."""
     token = rf.refusals.set({})
     yield
     rf.refusals.reset(token)
@@ -320,7 +320,7 @@ def test_outside_an_ingest_task_nothing_is_held_back():
 
 
 def test_the_ingest_task_starts_and_drops_its_refusals():
-    from openg2p_registry_farmer_extension.odk import actor
+    from openg2p_registry_farmer_extension.ingestion_pipeline import actor
 
     task = SimpleNamespace(name=actor.INGEST_TASK)
     actor._record_ingest(sender=task, kwargs={"ingest_id": "i-1"})
@@ -365,7 +365,7 @@ def _refusing_save(monkeypatch, failure=None):
         return {}
 
     monkeypatch.setattr(rf.RequiredFieldsMixin, "refuse_missing_on_save", lambda *a, **k: asyncio.sleep(0))
-    monkeypatch.setattr("openg2p_registry_farmer_extension.odk.actor.ingest_actor", passthrough)
+    monkeypatch.setattr("openg2p_registry_farmer_extension.ingestion_pipeline.actor.ingest_actor", passthrough)
     monkeypatch.setattr(service, "_get_section_or_error", section, raising=False)
     monkeypatch.setattr(service, "_get_submission_or_error", get_submission, raising=False)
     monkeypatch.setattr(service, "_messages", no_messages, raising=False)
@@ -462,7 +462,7 @@ def test_later_sections_of_the_register_survive_a_refused_one(monkeypatch, inges
     async def no_messages():
         return {}
 
-    monkeypatch.setattr("openg2p_registry_farmer_extension.odk.actor.ingest_actor", passthrough)
+    monkeypatch.setattr("openg2p_registry_farmer_extension.ingestion_pipeline.actor.ingest_actor", passthrough)
     monkeypatch.setattr(service, "_get_section_or_error", section, raising=False)
     monkeypatch.setattr(service, "_get_submission_or_error", get_submission, raising=False)
     monkeypatch.setattr(service, "_messages", no_messages, raising=False)
@@ -527,7 +527,7 @@ def test_a_person_saving_strips_nothing_and_is_refused(monkeypatch, ingest):
         return {}
 
     monkeypatch.setattr(rf.RequiredFieldsMixin, "refuse_missing_on_save", lambda *a, **k: asyncio.sleep(0))
-    monkeypatch.setattr("openg2p_registry_farmer_extension.odk.actor.ingest_actor", passthrough)
+    monkeypatch.setattr("openg2p_registry_farmer_extension.ingestion_pipeline.actor.ingest_actor", passthrough)
     monkeypatch.setattr(service, "_get_section_or_error", section, raising=False)
     monkeypatch.setattr(service, "_messages", no_messages, raising=False)
     monkeypatch.setattr(hi.G2PFarmerIntakeFormDataService, "save_intake_form_submission_with_session",

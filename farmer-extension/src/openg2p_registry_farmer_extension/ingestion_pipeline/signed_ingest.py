@@ -1,13 +1,11 @@
-"""The Partner API's ingest, with ODK signature checks and once-only events.
+"""Partner API ingest for signed data models: signature check, and each message id once.
 
-An ODK envelope must be signed by its partner's active Partner Management key
-(signature.py). The connector retries a submission until the registry answers,
-so each partner's ODK message id is accepted once: a retry gets the first
-ingest's correlation id back, and a reused id with different data is refused.
+A retry gets the first correlation id back; a reused id with other data is refused.
+Each additional farmer on an ODK submission is ingested as a message of their own
+(odk/members.py), after the signed one is verified.
 
-Each additional farmer on a submission is ingested as a message of their own
-(members.py), after the signed one is verified.
-Other data models are ingested exactly as the platform does.
+Other data models are not verified, so a message of theirs may not carry `sections`: the farmer
+create enricher builds an intake from them, calls NRLAIS and NIDP and stores files.
 """
 import contextvars
 import logging
@@ -21,22 +19,27 @@ from openg2p_registry_core.models import IncomingRawData, IncomingRawDataPayload
 from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
 from sqlalchemy import func, select
 
-from . import SIGNED_DATA_MODELS
-from .members import additional_farmers, claims_to_be_additional
-from .signature import InvalidOdkSignature, verify_odk_signature
+from . import ODK_DATA_MODEL, SIGNED_DATA_MODELS
+from ..odk.members import additional_farmers, claims_to_be_additional
+from .signature import InvalidPartnerSignature, verify_partner_signature
 
 _logger = logging.getLogger("g2p-partner-service")
 
 # The verified partner match of the envelope being ingested, so the platform's
 # own ingest reuses it instead of asking Partner Management and verifying again.
-_matched = contextvars.ContextVar("oan_odk_matched", default=None)
+_matched = contextvars.ContextVar("oan_signed_ingest_matched", default=None)
 
 
-class OdkSignedIngestService(G2PIngestService):
+class SignedIngestService(G2PIngestService):
     async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
             if data_model.data_model_id not in SIGNED_DATA_MODELS:
+                if _has_sections(ingest_data):
+                    raise G2PRegistryException(
+                        code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
+                        message="Partner message: sections are taken only from a signed data model",
+                    )
                 return await super().ingest_data(data_model_mnemonic, ingest_data,
                                                  register_id=register_id, intake_form_id=intake_form_id)
             matched = await self._match_model_signature_pattern(data_model.data_model_id, ingest_data, session)
@@ -45,9 +48,10 @@ class OdkSignedIngestService(G2PIngestService):
             if not isinstance(message_id, str) or not message_id:
                 raise G2PRegistryException(
                     code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
-                    message="ODK message: header.message_id is required; the connector sets it per submission",
+                    message="Partner message: header.message_id is required; the sender sets one per message",
                 )
-            if claims_to_be_additional(_message(ingest_data)):
+            odk = data_model.data_model_id == ODK_DATA_MODEL
+            if odk and claims_to_be_additional(_message(ingest_data)):
                 raise G2PRegistryException(
                     code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
                     message="ODK message: the instance id may not contain '#farmer-'",
@@ -58,7 +62,7 @@ class OdkSignedIngestService(G2PIngestService):
                                                  ingest_data, register_id, intake_form_id)
                 # After the signed message, and again on a retry, so a farmer
                 # left out by a failure is still ingested.
-                for envelope in member_envelopes(ingest_data):
+                for envelope in member_envelopes(ingest_data) if odk else []:
                     await self._ingest_once(session, partner.partner_id, data_model,
                                             envelope["body"]["header"]["message_id"], envelope,
                                             register_id, intake_form_id)
@@ -68,8 +72,8 @@ class OdkSignedIngestService(G2PIngestService):
 
     async def _ingest_once(self, session, partner_id, data_model, message_id, ingest_data,
                            register_id, intake_form_id):
+        # Session lock across the platform's transaction; key name kept from earlier releases.
         lock = (func.hashtext("farmer-odk:" + partner_id), func.hashtext(message_id))
-        # A session lock, held across the platform's own transaction below.
         await session.execute(select(func.pg_advisory_lock(*lock)))
         try:
             first = await self._first_ingest(session, partner_id, data_model.data_model_id, message_id)
@@ -78,10 +82,10 @@ class OdkSignedIngestService(G2PIngestService):
                 if _message(stored.raw_data_json) != _message(ingest_data):
                     raise G2PRegistryException(
                         code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
-                        message=(f"ODK message {message_id} was already received with different data. "
-                                 "The connector must send a new message id for a changed submission"),
+                        message=(f"Message {message_id} was already received with different data. "
+                                 "Send a changed message with a new message id"),
                     )
-                _logger.info("ODK message %s from %s already ingested; returning its correlation id",
+                _logger.info("Message %s from %s already ingested; returning its correlation id",
                              message_id, partner_id)
                 return first.ingest_correlation_id, await self._response_store_id(session, data_model)
             return await super().ingest_data(data_model.data_model_mnemonic, ingest_data,
@@ -97,9 +101,9 @@ class OdkSignedIngestService(G2PIngestService):
         if data_model_id in SIGNED_DATA_MODELS:
             partner, signature, signature_payload, _ = matched
             try:
-                await verify_odk_signature(partner.partner_id, signature, signature_payload, ingest_data,
-                                           get_partner_mgmt_settings().partner_mgmt_api_url)
-            except InvalidOdkSignature as error:
+                await verify_partner_signature(partner.partner_id, signature, signature_payload, ingest_data,
+                                               get_partner_mgmt_settings().partner_mgmt_api_url)
+            except InvalidPartnerSignature as error:
                 raise HTTPException(status_code=401, detail=str(error)) from None
         return matched
 
@@ -126,6 +130,20 @@ class OdkSignedIngestService(G2PIngestService):
             session, data_model.response_template_document_id)
 
 
+def _has_sections(value):
+    """Whether any object in the message has a `sections` key, wherever a data model reads its record."""
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, dict):
+            if "sections" in item:
+                return True
+            pending.extend(item.values())
+        elif isinstance(item, list):
+            pending.extend(item)
+    return False
+
+
 def member_envelopes(envelope) -> list[dict]:
     """One message per additional farmer of the submission in `envelope`."""
     message = _message(envelope)
@@ -146,12 +164,12 @@ def _message(envelope):
     return body.get("message") if isinstance(body, dict) else None
 
 
-def install() -> OdkSignedIngestService:
+def install() -> SignedIngestService:
     """Put the service ahead of core's: the ingest controller looks it up per request."""
     current = G2PIngestService.get_component()
-    if isinstance(current, OdkSignedIngestService):
+    if isinstance(current, SignedIngestService):
         return current
-    service = OdkSignedIngestService()
+    service = SignedIngestService()
     component_registry.remove(service)
     index = component_registry.index(current) if current in component_registry else len(component_registry)
     component_registry.insert(index, service)

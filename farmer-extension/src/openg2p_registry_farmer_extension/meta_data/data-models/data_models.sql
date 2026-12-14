@@ -31,7 +31,7 @@ ON CONFLICT ("data_model_id") DO UPDATE SET "data_model_mnemonic" = EXCLUDED."da
 --
 -- The Partner API wraps the request as {"body": <request>}, so every path
 -- starts at $.body. OAN checks the signature and accepts each message id once
--- (odk/ingest.py). The worker classifies the payload onto the Farmer Ingestion
+-- (ingestion_pipeline/signed_ingest.py). The worker classifies the payload onto the Farmer Ingestion
 -- Intake form, the OAN enricher (OdkToFarmerIntakeEnricher, odk/enricher.py)
 -- stores the submission's photos and files as registry documents and maps it
 -- onto the form's sections, odk_to_farmer_intake.j2 hands those sections to the
@@ -81,15 +81,12 @@ INSERT INTO "public"."data_models" ("data_model_id","data_model_mnemonic","patte
 ('nrlais_land_update','NRLAIS_LAND_UPDATE','$.body.header.sender_id=>^nrlais-land-partner$',NULL,TRUE)
 ON CONFLICT ("data_model_id") DO NOTHING;
 
--- Partner API data model for Pula (Mavuno) farmer intakes (
--- ingestion_pipeline/enricher_services/g2p_farmer_enricher_services.py).
--- The message is DCI-shaped: "signature", "header" and "message", with the one
--- record in message.search_response[0].data.reg_records[0]. It keeps its own data
--- model because the DCI one does not verify signatures. The rows are upserted, so
--- a registry seeded with the earlier message.payload shape moves to this one.
+-- Pula (Mavuno) farmer intakes: one DCI record per signed message, read by
+-- G2PDciFarmerCreateEnricherService. Contract: docs/pula-intake.md.
+-- Rows are upserted, so every seed run resets them to this file.
 INSERT INTO "public"."data_models" ("data_model_id","data_model_mnemonic","pattern_for_data_model","response_template_document_id","is_active") VALUES
 ('pula_to_farmer_intake','PULA_TO_FARMER_INTAKE','$.body.header.sender_id=>^pula-partner$','1f0953d4-f0fb-4336-a126-4d0519a74ffc',TRUE)
-ON CONFLICT ("data_model_id") DO NOTHING;
+ON CONFLICT ("data_model_id") DO UPDATE SET "data_model_mnemonic" = EXCLUDED."data_model_mnemonic", "pattern_for_data_model" = EXCLUDED."pattern_for_data_model", "response_template_document_id" = EXCLUDED."response_template_document_id", "is_active" = EXCLUDED."is_active";
 
 -- Partner API data model for the national ID dedup service's Fayda results on approved
 -- farmers (ingestion_pipeline/nidp_ingest.py). The message is {"header", "message"} with the

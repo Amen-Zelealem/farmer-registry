@@ -3,7 +3,7 @@ import pytest
 
 pytest.importorskip("openg2p_registry_core")
 
-from openg2p_registry_farmer_extension.odk.ingest import member_envelopes
+from openg2p_registry_farmer_extension.ingestion_pipeline.signed_ingest import member_envelopes
 
 
 def envelope(flag="yes"):
@@ -34,10 +34,11 @@ def test_the_service_ingests_each_farmer_once_and_again_after_a_failure(monkeypa
     from types import SimpleNamespace
 
     from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
-    from openg2p_registry_farmer_extension.odk import ingest
+    from openg2p_registry_farmer_extension.ingestion_pipeline import ODK_DATA_MODEL
+    from openg2p_registry_farmer_extension.ingestion_pipeline import signed_ingest as ingest
 
     stored, fail = {}, {"m-1-farmer-2"}
-    model = SimpleNamespace(data_model_id=next(iter(ingest.SIGNED_DATA_MODELS)), data_model_mnemonic="ODK",
+    model = SimpleNamespace(data_model_id=ODK_DATA_MODEL, data_model_mnemonic="ODK",
                             response_template_document_id=None)
 
     class Session:
@@ -71,13 +72,13 @@ def test_the_service_ingests_each_farmer_once_and_again_after_a_failure(monkeypa
         return "c-" + message_id, None
 
     monkeypatch.setattr(ingest, "get_async_session_maker", lambda: Session)
-    monkeypatch.setattr(ingest.OdkSignedIngestService, "_get_data_model", data_model)
-    monkeypatch.setattr(ingest.OdkSignedIngestService, "_match_model_signature_pattern", matched)
-    monkeypatch.setattr(ingest.OdkSignedIngestService, "_match_message_id_pattern",
+    monkeypatch.setattr(ingest.SignedIngestService, "_get_data_model", data_model)
+    monkeypatch.setattr(ingest.SignedIngestService, "_match_model_signature_pattern", matched)
+    monkeypatch.setattr(ingest.SignedIngestService, "_match_message_id_pattern",
                         lambda self, data, key: data["body"]["header"]["message_id"])
-    monkeypatch.setattr(ingest.OdkSignedIngestService, "_first_ingest", staticmethod(first))
+    monkeypatch.setattr(ingest.SignedIngestService, "_first_ingest", staticmethod(first))
     monkeypatch.setattr(G2PIngestService, "ingest_data", platform_ingest)
-    service = object.__new__(ingest.OdkSignedIngestService)
+    service = object.__new__(ingest.SignedIngestService)
 
     with pytest.raises(RuntimeError):
         asyncio.run(service.ingest_data(None, envelope()))

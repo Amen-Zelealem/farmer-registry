@@ -13,7 +13,10 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from openg2p_registry_farmer_extension.odk.signature import InvalidOdkSignature, verify_odk_signature
+from openg2p_registry_farmer_extension.ingestion_pipeline.signature import (
+    InvalidPartnerSignature,
+    verify_partner_signature,
+)
 
 URL = os.environ.get('OAN_ODK_PM_SIMULATION_URL')
 pytestmark = pytest.mark.skipif(not URL, reason='Requires the local Postman PM-key simulation')
@@ -50,9 +53,9 @@ def test_real_http_signature_boundary(case):
         submitted['payload']['test_record'] = 'tampered'
     if case == 'wrong-message':
         envelope['body']['header']['message_id'] = uuid4().hex
-    operation = verify_odk_signature(partner, signature, submitted, envelope, URL)
+    operation = verify_partner_signature(partner, signature, submitted, envelope, URL)
     if case == 'valid':
         asyncio.run(operation)
     else:
-        with pytest.raises(InvalidOdkSignature, match='Invalid Farmer ODK message signature'):
+        with pytest.raises(InvalidPartnerSignature, match='Invalid Farmer partner message signature'):
             asyncio.run(operation)

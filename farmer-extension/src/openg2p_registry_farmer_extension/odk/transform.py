@@ -14,8 +14,10 @@ from openg2p_registry_farmer_extension.register_domain.name_rules import name_pr
 
 _logger = logging.getLogger(__name__)
 
+# The sections ingestion writes, by position (the farmer photo travels in the identity row: it is shown in
+# the data migration related fields, which are not on the form ODK saves to).
 SECTIONS = ("farmer_household_lookup", "farmer_identity",
-    "farmer_personal_details", "farmer_photo", "farmer_phones",
+    "farmer_personal_details", "farmer_consent", "farmer_phones",
     "farmer_socio_economic_health", "household_information", "hh_members",
     "farmer_location", "farmer_lands", "farmer_crops_intake",
     "farmer_farm_inputs_intake", "farmer_livestock_intake",
@@ -198,9 +200,12 @@ def intake_sections(d):
     consent = (d.get("consent_form_section") or {}).get("consent_form") or d.get("consent_form")
     consent = True if str(consent or "").strip().lower() == "agree" else boolean(consent)
     output = {key: [] for key in SECTIONS}
-    output[SECTIONS[3]] = [{}]
-    output[SECTIONS[0]] = [clean({"is_household_head":is_head,"link_internal_record_id":household_id})]
-    output[SECTIONS[1]] = [clean({"consent_form":consent,"foundational_id":fayda,"fin":fin,"rid":rid,
+    output[SECTIONS[3]] = [clean({"consent_form":consent})]
+    output[SECTIONS[0]] = [clean({"is_household_head":is_head,"link_internal_record_id":household_id,
+        # A farmer who is not the head: their own relationship to the head (gendered codes as for members).
+        "relationship_to_household_head":current("RELATIONSHIP_TO_HEAD",
+            code(questions.get("relationship_with_head"), RELATIONSHIP), gender)})]
+    output[SECTIONS[1]] = [clean({"foundational_id":fayda,"fin":fin,"rid":rid,
         "odk_farmer_id":reference,"has_national_id":boolean(national.get("national_id")),
         "import_source":"ODK", "odk_instance_id":(d.get("meta") or {}).get("instanceID") or d.get("__id"),
         "enumerator_name":survey.get("enumerator_name") or system.get("submitterName"),
@@ -240,12 +245,13 @@ def intake_sections(d):
         "other_local_language":str(locale.get("other_local_language") or "").strip() or None,
         "gender":gender,"birth_date":day(personal.get("date_of_birth")),
         "birth_date_ec":day(personal.get("date_of_birth_ec")),"estimated_age":personal.get("age"),
+        "knows_exact_birth_date":boolean(personal.get("know_birth_date")),
         "marital_status":code(socio.get("marital_status"), MARITAL),"has_personal_phone":boolean(personal.get("has_personal_phone") or personal.get("phone_number")),
         "farming_type":code(personal.get("farming_type"), FARMING),
         "email":email,"emails":[{"address":email,"is_primary":True}] if email else None})]
     photo = (d.get("farmer_photo_section") or {}).get("farmer_photo") or personal.get("farmer_photo") or d.get("farmer_photo")
     if photo:
-        output[SECTIONS[3]] = [{"record_image_document_id":photo}]
+        output[SECTIONS[1]][0]["record_image_document_id"] = photo
     # Master Data PHONE_NUMBER_TYPE codes.
     for key, kind in (("primary_phone_number","primary"),("secondary_phone_number","secondary"),("other_phone_number","other")):
         phone = str(personal.get(key) or "").strip().replace(" ", "").replace("-", "")
@@ -269,6 +275,9 @@ def intake_sections(d):
         "family_male_members":whole_number(socio.get("number_of_males_in_family")),
         "family_female_members":whole_number(socio.get("number_of_females_in_family")),
         "family_children":whole_number(socio.get("number_of_children_in_family")),
+        # The commodities produced in the past two years and the livestock types owned (multi-select).
+        "commodities_past_two_years":codes(socio.get("crop_name"),CROPS,"CROP_"),
+        "livestock_types_owned":codes(socio.get("animal"),LIVESTOCK,"LSTK_"),
         "is_psnp_user":boolean(questions.get("is_psnp_user")),"disabled":boolean(personal.get("disability")),
         "disability_type":code(personal.get("disability_type")),"disability_severity":code(personal.get("disability_severity"))})]
     members = []
@@ -412,7 +421,9 @@ def intake_sections(d):
         "primary_commodity":code(membership.get("primary_commodity"),CROPS,"CROP_")})]
     doc = national.get("identity_document") or national.get("identity_document_image")
     doc_type = code(national.get("identity_document_type"))
-    output[SECTIONS[14]] = [clean({"identity_document_type":doc_type})]
+    # The identity document is asked in National ID (ODK) and kept in the Identity section.
+    output[SECTIONS[1]][0].update(clean({"identity_document_type":doc_type}))
     if doc:
-        output[SECTIONS[14]][0]["oan_documents"] = {SECTIONS[14]:{"identity_document_1":doc}}
+        output[SECTIONS[1]][0]["oan_documents"] = {SECTIONS[1]:{"identity_document_1":doc}}
+    output[SECTIONS[14]] = [{}]
     return output

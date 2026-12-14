@@ -214,3 +214,7 @@ WHERE u."tab_section_id" = r.upstream_tab_section_id
 -- The normal form does not show the data migration related fields (attached there before this form).
 DELETE FROM "public"."g2p_intake_form_ui_tab_sections"
 WHERE "tab_id" = 'a1a4d25a-1cd4-4356-abac-72482721' AND "section_id" = 'farmer_data_migration';
+
+-- The farmer photo is in the data migration related fields; the Farmer photo section is off both intake forms.
+DELETE FROM "public"."g2p_intake_form_ui_tab_sections" WHERE "tab_section_id" = 'farmer_intake__farmer_photo';
+DELETE FROM "public"."g2p_intake_form_ui_tab_sections" WHERE "tab_section_id" = 'farmer_migration_intake__farmer_photo';

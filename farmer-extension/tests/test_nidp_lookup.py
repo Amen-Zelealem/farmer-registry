@@ -101,12 +101,13 @@ class NidpLookupTest(unittest.TestCase):
             'fin': FIN, 'pula_id': 'P1', 'foundational_id': FAN, 'has_national_id': True,
             'fayda_validated': True, 'fayda_response': 'PROCESSED', 'foundational_id_status': 'valid',
             'foundational_id_expiry_date': '2027-12-12', 'fin_status': 'valid', 'fin_description': 'ok',
-            'enrichment_status': 'COMPLETED', 'enrichment_remark': 'Fayda: verified'}])
+            'enrichment_status': 'COMPLETED', 'enrichment_remark': 'Fayda: verified',
+            # The photo travels in the identity row (the photo section is not on the form).
+            'record_image_document_id': 'doc-1'}])
         self.assertEqual(result['farmer_personal_details'], [{
             'first_name': 'Abebe', 'middle_name': 'Kebede', 'last_name': 'Alemu',
             'first_name_amharic': 'አበበ', 'father_name_amharic': 'ከበደ', 'grandfather_name_amharic': 'አለሙ',
             'gender': 'Male', 'birth_date': '1990-01-02', 'language_spoken': 'Oromo'}])
-        self.assertEqual(result['farmer_photo'], [{'record_image_document_id': 'doc-1'}])
         self.assertEqual(self.stored, [{'name': 'fayda_photo.jpg', 'type': 'image/jpeg', 'data': 'aGk='}])
 
     def test_amharic_speaker_gets_local_names(self):

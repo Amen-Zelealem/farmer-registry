@@ -12,7 +12,7 @@ CREATE OR REPLACE FUNCTION pg_temp.oan_section_ids() RETURNS text[] LANGUAGE sql
     'farmer_household_lookup', 'household_information', 'farmer_membership', 'farmer_lands',
     'farmer_land_summary', 'farmer_crops', 'farmer_crops_intake', 'farmer_livestock', 'farmer_livestock_intake',
     'farmer_farm_inputs', 'farmer_farm_inputs_intake', 'farmer_enumerator', 'farmer_email',
-    'farmer_data_migration']
+    'farmer_data_migration', 'farmer_consent', 'farmer_reference_id', 'farmer_gps_location']
 $$;
 
 -- Names: an OAN section's id, mnemonic and UI section-id are one string; an
@@ -169,10 +169,11 @@ BEGIN
     ('farmer_personal_details', 'last_name_local'),
     ('farmer_personal_details', 'language_spoken'),
     ('farmer_personal_details', 'birth_date'),
-    ('farmer_personal_details', 'marital_status'),
-    ('farmer_personal_details', 'education_level'),
-    ('farmer_photo', 'farmer-photo'),
-    ('farmer_socio_economic_health', 'is_psnp_user'),
+    ('farmer_socio_economic_health', 'marital_status'),
+    ('farmer_socio_economic_health', 'education_level'),
+    ('farmer_data_migration', 'farmer-photo'),
+    ('farmer_household_lookup', 'is_psnp_user'),
+    ('farmer_consent', 'consent_form'),
     ('farmer_membership', 'primary_commodity'),
     ('farmer_lands', 'land_id'),
     ('farmer_lands', 'remark'),
@@ -183,9 +184,9 @@ BEGIN
     ('farmer_socio_economic_health', 'source_of_income_other'),
     ('farmer_household_lookup', 'is_household_head'),
     ('household_information', 'father_included'),
-    ('farmer_location', 'farmer_geo_point'),
+    ('farmer_gps_location', 'farmer_geo_point'),
     ('farmer_location', 'farmer_geo_hierarchy'),
-    ('farmer_photo', 'enumerator-position'),
+    ('farmer_gps_location', 'enumerator-position'),
     ('farmer_lands', 'certificate_storage_id'),
     ('farmer_crops', 'is_diseased'),
     ('farmer_crops_intake', 'disease_type'),
@@ -201,8 +202,8 @@ BEGIN
     ('farmer_household_lookup', 'is_household_head'),
     ('household_information', 'number_of_male_members'),
     ('household_information', 'number_of_female_members'),
-    ('farmer_documents', 'identity_document_1'),
-    ('farmer_documents', 'identity_document_type'),
+    ('farmer_identity', 'identity_document_1'),
+    ('farmer_identity', 'identity_document_type'),
     ('farmer_phones', 'phone_number'),
     ('farmer_email', 'email'),
     ('farmer_identity', 'foundational_id'),
@@ -249,7 +250,7 @@ BEGIN
    FROM (VALUES ('farmer_identity'), ('farmer_personal_details'),
                 ('farmer_socio_economic_health'),
                ('farmer_membership'), ('farmer_lands'), ('farmer_livestock_intake'),
-               ('farmer_farm_inputs_intake'), ('farmer_photo'),
+               ('farmer_farm_inputs_intake'), ('farmer_consent'),
                ('household_information'), ('farmer_location'), ('farmer_crops_intake'),
                ('farmer_phones'), ('farmer_email'), ('farmer_documents'),
                ('farmer_data_migration')) e(section_id)
@@ -420,15 +421,19 @@ BEGIN
     SELECT 1
     FROM (
       SELECT
+        max(section_order) FILTER (WHERE section_id = 'farmer_consent') AS consent_order,
+        max(section_order) FILTER (WHERE section_id = 'farmer_household_lookup') AS household_order,
         max(section_order) FILTER (WHERE section_id = 'farmer_identity') AS identity_order,
-        max(section_order) FILTER (WHERE section_id = 'farmer_personal_details') AS details_order,
-        max(section_order) FILTER (WHERE section_id = 'farmer_photo') AS photo_order
+        max(section_order) FILTER (WHERE section_id = 'farmer_location') AS location_order,
+        max(section_order) FILTER (WHERE section_id = 'farmer_personal_details') AS details_order
       FROM "public"."g2p_intake_form_ui_tab_sections"
       WHERE tab_id = 'a1a4d25a-1cd4-4356-abac-72482721'
     ) o
-    WHERE NOT (identity_order < details_order AND details_order < photo_order)
+    -- The ODK form's order: consent, household, national ID, location, personal information.
+    WHERE NOT (consent_order < household_order AND household_order < identity_order
+               AND identity_order < location_order AND location_order < details_order)
   ) THEN
-    RAISE EXCEPTION 'Farmer intake Personal Information sections are out of order before photo';
+    RAISE EXCEPTION 'Farmer intake sections are not in the ODK form''s order (consent, household, identity, location, personal information)';
   END IF;
 END $$;
 
@@ -669,24 +674,33 @@ BEGIN
     RAISE EXCEPTION 'Fields every farmer must have are not required in the section metadata: %', found;
   END IF;
 
-  -- Nothing else is required, and no rule makes a field required: a field is
-  -- mandatory only where Gen1 makes it so (the names above; a land row's
-  -- ownership type and area; a crop; a livestock row's type and number; a
-  -- phone row's number and type), plus the parent link and the land unit.
+  -- Nothing else is required: a field is mandatory where the live ODK form (farmer_profile 2.4.6)
+  -- makes it so and the web can say it the same way, always or by a "require" rule on an answer of
+  -- the same section or row; plus Gen1's names, a crop, a livestock row's type and number, a phone
+  -- row's number and type, the parent link and the land unit (and the area of upstream's unused land
+  -- section farmer_farm_farm_details_section_01).
   SELECT string_agg(DISTINCT s.section_id || '.' || COALESCE(w->>'widget-id', w->>'column-key'), ', ') INTO found
   FROM public.g2p_register_sections s,
     jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-required" == true)') w
   WHERE COALESCE(w->>'widget-id', w->>'column-key') NOT IN
-    ('first_name', 'middle_name', 'link_internal_record_id', 'land_ownership_type', 'land_size', 'unit',
-     'commodity', 'livestock_type', 'head_count', 'phone_number', 'phone_type');
+    ('first_name', 'middle_name', 'last_name', 'link_internal_record_id', 'land_ownership_type', 'unit',
+     'land_size',
+     'commodity', 'livestock_type', 'head_count', 'phone_number', 'phone_type', 'consent_form',
+     'is_household_head', 'is_psnp_user', 'has_national_id', 'identity_document_type', 'identity_document_1',
+     'knows_exact_birth_date', 'farmer_geo_hierarchy', 'language_spoken', 'gender',
+     'farming_type', 'disabled', 'marital_status', 'education_level', 'income_sources', 'land_kebele',
+     'access_to_finance');
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'Fields that Gen1 does not require are required in the section metadata: %', found;
+    RAISE EXCEPTION 'Fields that the ODK form does not require are required in the section metadata: %', found;
   END IF;
-  SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
-  FROM public.g2p_register_sections s
-  WHERE jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@.action == "require")');
+  SELECT string_agg(DISTINCT s.section_id || '.' || COALESCE(w->>'widget-id', w->>'column-key'), ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema, 'lax $.** ? (exists(@."widget-data-options".actions[*] ? (@.action == "require")))') w
+  WHERE COALESCE(w->>'widget-id', w->>'column-key') NOT IN
+    ('foundational_id', 'rid', 'birth_date', 'estimated_age', 'disability_type', 'disability_severity',
+     'source_of_income_other', 'finance_access_types', 'land_id', 'land_size');
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'Sections with a "require" rule, which Gen1 has no counterpart for: %', found;
+    RAISE EXCEPTION 'Fields with a "require" rule that the ODK form has no counterpart for: %', found;
   END IF;
 
   -- No field of the membership, documents or photo sections is required.

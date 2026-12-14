@@ -33,11 +33,28 @@ class SourceMapperTests(unittest.TestCase):
         phones = mapper.intake_sections(data)["farmer_phones"]
         self.assertEqual([p["is_primary"] for p in phones], [True, False, False])
 
+    def test_the_live_forms_other_farmer_questions_are_kept(self):
+        """Live form 2.4.6: know_birth_date, the socio crop_name and animal lists, relationship_with_head."""
+        data = source()
+        data["basic_info"]["personal_info"]["know_birth_date"] = "no"
+        data["socio_economic_data"] = {"crop_name": "teff maize", "animal": "cattle goat"}
+        data["household_questions"] = {"household_head": "no", "head_registered": "yes", "relationship_with_head": "Wife"}
+        data["basic_info"]["personal_info"]["gender"] = "female"
+        out = mapper.intake_sections(data)
+        self.assertIs(out["farmer_personal_details"][0]["knows_exact_birth_date"], False)
+        socio = out["farmer_socio_economic_health"][0]
+        self.assertEqual((socio["commodities_past_two_years"], socio["livestock_types_owned"]), (["teff", "maize"], ["cattle", "goat"]))
+        self.assertEqual(out["farmer_household_lookup"][0]["relationship_to_household_head"], "Wife - Head")
+        plain = mapper.intake_sections(source())
+        self.assertNotIn("knows_exact_birth_date", plain["farmer_personal_details"][0])
+        self.assertNotIn("commodities_past_two_years", plain["farmer_socio_economic_health"][0])
+        self.assertNotIn("relationship_to_household_head", plain["farmer_household_lookup"][0])
+
     def test_consent_agree_is_yes_and_no_answer_is_left_out(self):
         data = source()
-        self.assertNotIn("consent_form", mapper.intake_sections(data)["farmer_identity"][0])
+        self.assertNotIn("consent_form", mapper.intake_sections(data)["farmer_consent"][0])
         data["consent_form_section"] = {"consent_form": "agree"}
-        self.assertIs(mapper.intake_sections(data)["farmer_identity"][0]["consent_form"], True)
+        self.assertIs(mapper.intake_sections(data)["farmer_consent"][0]["consent_form"], True)
 
     def test_other_woreda_and_kebele_are_kept_as_typed(self):
         data = source()

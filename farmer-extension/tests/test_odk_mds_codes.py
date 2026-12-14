@@ -81,7 +81,7 @@ def _assert_new_codes(out):
     assert out[SECTIONS[12]][0]["livestock_type"] == "goat"
     assert out[SECTIONS[13]][0]["farmer_cluster_role"] == "lead"
     assert out[SECTIONS[13]][0]["primary_commodity"] == "teff"
-    assert out[SECTIONS[14]][0]["identity_document_type"] == "KEBELE_WOREDA_ID"
+    assert out[SECTIONS[1]][0]["identity_document_type"] == "KEBELE_WOREDA_ID"
     members = out[SECTIONS[7]]
     assert [m.get("gender") for m in members] == ["Female", "Male"]
     # The v4 form's Child is recorded by gender, as Gen1 does.

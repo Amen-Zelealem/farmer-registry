@@ -40,7 +40,7 @@ def answer_with(monkeypatch, nrlais=None, service=None):
         return httpx.Response(status, json=body)
 
     real = land_lookup.enrich_lands
-    monkeypatch.setattr(land_validate, "enrich_lands",
+    monkeypatch.setattr(land_lookup, "enrich_lands",
                         lambda *a, **k: real(*a, **{**k, "transport": httpx.MockTransport(handler)}))
 
 

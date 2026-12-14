@@ -6,6 +6,13 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Added
+
+- Intakes entered in the staff UI get the NRLAIS and Fayda lookups the Partner API's enrichers give: the Celery
+  worker looks up in NRLAIS the lands of submitted intakes with no NRLAIS answer and saves the answer on the form
+  (`land_recheck.py`), and the Fayda recheck also takes submitted intakes whose Fayda ID was never checked
+  (`fayda_recheck.py`).
+
 ### Changed
 
 - NRLAIS land changes and NIDP Fayda profile changes to a registered farmer, and the Lands table's Validate, are

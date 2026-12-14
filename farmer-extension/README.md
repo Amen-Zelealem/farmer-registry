@@ -358,3 +358,20 @@ up as above, then saves the answer the way the land service's NRLAIS messages ar
 
 No answer changes nothing. The staff API needs the same `OAN_LAND_LOOKUP_*` and `OAN_NRLAIS_*`
 settings as the Celery worker.
+
+### Intakes entered in the staff UI
+
+The staff API runs no enricher, so an intake entered and submitted in the staff UI reaches approval
+without the NRLAIS and Fayda lookups. Two tasks scheduled by beat on the Celery worker pick these
+intakes up (`worker.py`):
+
+- `land_recheck.py`, every minute: lands of forms submitted and awaiting approval, with a Land ID,
+  size and unit and no `nrlais_status` (`oan_land_enrichment_candidates`, record status `FINAL`).
+  Each is looked up as Validate does, and a found or not-found answer is saved on the form
+  (`NrlaisIngestService._save_on_form`). No answer, or Master Data down, is asked again after
+  5 minutes, then twice as long each time, up to 6 hours. A land approved meanwhile is left to the
+  land service. Off unless `OAN_LAND_LOOKUP_ENABLED`.
+- `fayda_recheck.py`, every 30 seconds: farmers whose Fayda ID changed (`ID_CHANGED`), and intakes
+  submitted and awaiting approval with a FAN, FIN or RID and no `fayda_response`. NIDP is asked as on
+  arrival (`nidp_lookup.py`); anything not verified is left to the dedup service. Off unless
+  `OAN_NIDP_LOOKUP_ENABLED`.

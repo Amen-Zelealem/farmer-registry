@@ -7,13 +7,13 @@ DO $$
 DECLARE
   found text;
 BEGIN
-  -- The land summary numbers keep two decimals, the enumerator position keeps
+  -- The land summary numbers keep six decimals, as land sizes do; the enumerator position keeps
   -- six (latitude, longitude) and one (altitude, accuracy); the date is dd/mm/yyyy.
   SELECT string_agg(id, ', ') INTO found FROM (
     SELECT r.section_id || '.' || r.widget_id AS id
     FROM (VALUES
-      ('farmer_land_summary', 'total_land_area', 2), ('farmer_land_summary', 'total_land_owned_area', 2),
-      ('farmer_land_summary', 'total_land_rent_area', 2), ('farmer_land_summary', 'total_land_crop_sharing_area', 2),
+      ('farmer_land_summary', 'total_land_area', 6), ('farmer_land_summary', 'total_land_owned_area', 6),
+      ('farmer_land_summary', 'total_land_rent_area', 6), ('farmer_land_summary', 'total_land_crop_sharing_area', 6),
       ('farmer_enumerator', 'enumerator_latitude', 6), ('farmer_enumerator', 'enumerator_longitude', 6),
       ('farmer_enumerator', 'enumerator_altitude', 1), ('farmer_enumerator', 'enumerator_accuracy', 1)
     ) r(section_id, widget_id, places)

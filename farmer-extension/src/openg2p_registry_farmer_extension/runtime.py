@@ -22,6 +22,7 @@ def install():
     from .ingestion_pipeline.pula_ingest import install as install_pula_form_updates
     from .household_roster_head import install as install_household_roster_head
     from .awe_change_source import install as install_awe_change_source
+    from .import_file_upload import install as install_import_file_upload
 
     install_registrant_auth_compat()
     install_farmer_household_check()
@@ -33,5 +34,6 @@ def install():
     install_pula_form_updates()  # after NIDP: it takes the NIDP service's place
     install_dci_photo()
     install_household_roster_head()
+    install_import_file_upload()
     install_record_image_url_resolution()
     install_awe_change_source()

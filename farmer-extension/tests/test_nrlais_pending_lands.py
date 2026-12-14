@@ -8,6 +8,8 @@ import pytest
 pytest.importorskip("openg2p_registry_core")
 
 from openg2p_registry_core.errors import G2PRegistryException
+from openg2p_registry_farmer_extension.ingestion_pipeline import nrlais_ingest
+from openg2p_registry_farmer_extension.ingestion_pipeline.form_values import InvalidFormValue
 from openg2p_registry_farmer_extension.ingestion_pipeline.nrlais_ingest import (
     NrlaisIngestService,
     parse_change,
@@ -43,6 +45,21 @@ class Session:
         return self.answers.pop(0)
 
 
+@pytest.fixture(autouse=True)
+def coded_values(monkeypatch):
+    """The form save's Master Data check (form_values.check_coded_values), without Master Data:
+    records what it was asked, and refuses what `refuse` names."""
+    asked, refuse = [], {}
+
+    async def check(register, records, what):
+        asked.append((register, records))
+        if refuse:
+            raise InvalidFormValue(f"{what}: {refuse['message']}")
+
+    monkeypatch.setattr(nrlais_ingest, "check_coded_values", check)
+    return SimpleNamespace(asked=asked, refuse=refuse)
+
+
 def save(registered, on_forms, *record_ids):
     change = parse_change({"farmer_internal_record_id": "F1", "section_id": "farmer_lands",
                            "rows": [{"internal_record_id": i, **VALUES} for i in record_ids or ("L1",)]})
@@ -67,6 +84,20 @@ def test_a_land_on_a_pending_form_is_saved_there():
     assert row.nrlais_checked_at == datetime(2026, 12, 11, 10, tzinfo=UTC)
     assert row.shape_coordinates_json == {"type": "Polygon"}
     assert row.land_id == "X"
+
+
+def test_a_land_on_a_form_has_its_coded_values_checked(coded_values):
+    row = land()
+    save([], [(row, form())])
+    (register, records), = coded_values.asked
+    assert register == "Land" and records[0]["unit"] == "SQUARE_METER"
+
+
+def test_a_coded_value_not_on_its_list_is_refused_and_the_form_unchanged(coded_values):
+    coded_values.refuse["message"] = "Unit FURLONG is not on its list"
+    row = land()
+    assert "FURLONG" in refused([], [(row, form())])
+    assert row.land_size == 1
 
 
 def test_a_form_approved_meanwhile_is_to_be_sent_again():

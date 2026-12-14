@@ -62,3 +62,7 @@ ON CONFLICT ("document_id") DO UPDATE SET
 INSERT INTO "public"."g2p_registry_documents" ("document_id","document_store_id","bucket","source_filename","created_by","created_at") VALUES
 ('pula_to_farmer_intake_document','pula_to_farmer_intake.j2','templates','pula_to_farmer_intake.j2','seeder','2026-11-11 00:00:00')
 ON CONFLICT ("document_id") DO UPDATE SET "document_store_id" = EXCLUDED."document_store_id", "bucket" = EXCLUDED."bucket", "source_filename" = EXCLUDED."source_filename";
+
+INSERT INTO "public"."g2p_registry_documents" ("document_id","document_store_id","bucket","source_filename","created_by","created_at") VALUES
+('imported_records_to_farmer_intake_document','imported_records_to_farmer_intake.j2','templates','imported_records_to_farmer_intake.j2','seeder','2026-12-14 00:00:00')
+ON CONFLICT ("document_id") DO UPDATE SET "document_store_id" = EXCLUDED."document_store_id", "bucket" = EXCLUDED."bucket", "source_filename" = EXCLUDED."source_filename";

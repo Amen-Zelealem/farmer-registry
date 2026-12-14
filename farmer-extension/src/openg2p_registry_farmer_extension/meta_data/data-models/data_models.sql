@@ -95,3 +95,11 @@ ON CONFLICT ("data_model_id") DO UPDATE SET "data_model_mnemonic" = EXCLUDED."da
 INSERT INTO "public"."data_models" ("data_model_id","data_model_mnemonic","pattern_for_data_model","response_template_document_id","is_active") VALUES
 ('nidp_fayda_update','NIDP_FAYDA_UPDATE','$.body.header.sender_id=>^nidp-dedup-partner$',NULL,TRUE)
 ON CONFLICT ("data_model_id") DO NOTHING;
+
+-- ATI Imported Records (oan-import-external-records, g2p_ati_gen2_publish) farmer intakes:
+-- one farmer per signed DCI message, read by G2PDciFarmerCreateEnricherService
+-- like Pula's, with import_source "Imported Records". Contract: docs/imported-records-intake.md.
+-- Rows are upserted, so every seed run resets them to this file.
+INSERT INTO "public"."data_models" ("data_model_id","data_model_mnemonic","pattern_for_data_model","response_template_document_id","is_active") VALUES
+('imported_records_to_farmer_intake','IMPORTED_RECORDS_TO_FARMER_INTAKE','$.body.header.sender_id=>^ati-imported-records-partner$','1f0953d4-f0fb-4336-a126-4d0519a74ffc',TRUE)
+ON CONFLICT ("data_model_id") DO UPDATE SET "data_model_mnemonic" = EXCLUDED."data_model_mnemonic", "pattern_for_data_model" = EXCLUDED."pattern_for_data_model", "response_template_document_id" = EXCLUDED."response_template_document_id", "is_active" = EXCLUDED."is_active";

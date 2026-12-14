@@ -7,7 +7,7 @@ from openg2p_registry_core.interfaces import G2PPayloadEnricherInterface
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import PULA_ACTOR, PULA_DATA_MODEL
+from .. import IMPORTED_RECORDS_ACTOR, IMPORTED_RECORDS_DATA_MODEL, PULA_ACTOR, PULA_DATA_MODEL
 from ..documents import store_document, store_documents
 from ...land_lookup import enrich_lands, message_id_of
 from ...nidp_lookup import enrich_fayda, fayda_id_holder
@@ -19,12 +19,18 @@ class Connector(NamedTuple):
     """A source whose connector builds the intake sections itself."""
 
     actor: str
-    farmer_id: str  # field on the identity row
+    farmer_id: str | None  # field on the identity row; None: the source sends no id of its own
     data_model: str
 
 
-# By import_source; any other source is refused.
-CONNECTORS = {"PULA": Connector(PULA_ACTOR, "pula_id", PULA_DATA_MODEL)}
+# By import_source (compared in capitals); any other source is refused. Pula sends its
+# own id for the farmer on the identity row (docs/pula-intake.md); Imported Records sends
+# none, and its intakes go through the registry's usual duplicate checks
+# (docs/imported-records-intake.md).
+CONNECTORS = {
+    "PULA": Connector(PULA_ACTOR, "pula_id", PULA_DATA_MODEL),
+    "IMPORTED RECORDS": Connector(IMPORTED_RECORDS_ACTOR, None, IMPORTED_RECORDS_DATA_MODEL),
+}
 # The Farmer Ingestion Intake form's sections.
 INTAKE_SECTIONS = frozenset({
     "farmer_household_lookup", "farmer_identity", "farmer_personal_details", "farmer_photo",
@@ -39,7 +45,7 @@ FORBIDDEN_KEYS = ("internal_record_id", "link_internal_record_id", "oan_document
 MAX_ROWS = 100
 MAX_LANDS = 20
 MAX_REF = 100
-# The form's limit for pula_id.
+# The form's limit for a source's farmer id (pula_id).
 MAX_FARMER_ID = 64
 
 
@@ -64,7 +70,7 @@ def prepare_sections(raw, household_of):
     """(sections, source): allow-listed sections with land ids assigned and the household resolved.
 
     The source is the identity row's import_source, one of CONNECTORS; the row
-    must carry the source's own id for the farmer.
+    must carry the source's own id for the farmer when the source has one.
     `household_of(household_id, source)` returns the household when it has one
     registered head from that source, and raises ValueError otherwise.
     """
@@ -83,8 +89,8 @@ def prepare_sections(raw, household_of):
     if source not in CONNECTORS:
         raise ValueError(f"Intake message: import_source must be one of {sorted(CONNECTORS)}")
     farmer_id = CONNECTORS[source].farmer_id
-    value = identity.get(farmer_id)
-    if not (isinstance(value, str) and value.strip() and len(value) <= MAX_FARMER_ID):
+    value = identity.get(farmer_id) if farmer_id else None
+    if farmer_id and not (isinstance(value, str) and value.strip() and len(value) <= MAX_FARMER_ID):
         raise ValueError(f"Intake identity: {farmer_id} is required, as text of at most {MAX_FARMER_ID} characters")
 
     land_ids = {}
@@ -185,7 +191,8 @@ class G2PDciFarmerCreateEnricherService(G2PPayloadEnricherInterface):
         sections, source = prepare_sections(deepcopy(data), household_of)
         connector = CONNECTORS[source]
         # Before any lookup or upload.
-        refuse_known_farmer(session, connector, sections["farmer_identity"][0][connector.farmer_id])
+        if connector.farmer_id:
+            refuse_known_farmer(session, connector, sections["farmer_identity"][0][connector.farmer_id])
         enrich_lands(sections, source, message_id_of(data))
         enrich_fayda(sections, store=lambda photo: store_document(photo, session, connector.actor),
                      held_by=fayda_id_holder(session))

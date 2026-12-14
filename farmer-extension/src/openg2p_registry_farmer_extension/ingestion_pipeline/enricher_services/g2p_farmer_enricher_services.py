@@ -22,8 +22,6 @@ class Connector(NamedTuple):
     farmer_id: str  # field on the identity row
     data_model: str
 
-
-# By import_source; any other source is refused.
 CONNECTORS = {"PULA": Connector(PULA_ACTOR, "pula_id", PULA_DATA_MODEL)}
 # The Farmer Ingestion Intake form's sections.
 INTAKE_SECTIONS = frozenset({
@@ -58,6 +56,64 @@ def _rows(name, rows):
         if not isinstance(row, dict) or not all(isinstance(key, str) for key in row):
             raise ValueError(f"Intake {name}: each row must be an object")
     return [{key: value for key, value in row.items() if key not in FORBIDDEN_KEYS} for row in rows]
+
+
+# Who may send an update, and the actor its files are stored under (nidp_ingest.NIDP_ACTOR,
+# nrlais_ingest.NRLAIS_ACTOR). The data model matches the signed sender.
+SOURCE_ACTORS = {**{source: c.actor for source, c in CONNECTORS.items()}, "NIDP": "National ID Dedup Service", "NRLAIS": "NRLAIS Land Service"}
+FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
+# Sections in another register an update may change, and the field that matches a row to
+# one of the farmer's records.
+CHILD_SECTIONS = {"farmer_phones": "phone_number", "farmer_lands": "land_id"}
+
+
+def prepare_update(raw):
+    """(section, rows, source) of an update: one section, its rows without fields set here.
+
+    A registered farmer is named by functional_record_id; one still on a draft or pending
+    form, which has none yet, by its Mavuno id (pula_id) or a national ID (foundational_id,
+    fin, rid; ingestion_pipeline/pula_ingest.py)."""
+    if not isinstance(raw, dict):
+        raise ValueError("Update message: the payload must be an object")
+    if not any(_ref(str(raw.get(key) or "")) for key in ("functional_record_id", "pula_id", "foundational_id",
+                                                           "fin", "rid")):
+        raise ValueError("Update message: functional_record_id, pula_id or a national ID names the farmer")
+    source = str(raw.get("import_source") or "").upper()
+    if source not in SOURCE_ACTORS:
+        raise ValueError(f"Update message: import_source must be one of {sorted(SOURCE_ACTORS)}")
+    given = raw.get("sections")
+    if not isinstance(given, dict) or len(given) != 1:
+        raise ValueError("Update message: sections holds the one section changed")
+    (name, rows), = given.items()
+    if name != raw.get("section"):
+        raise ValueError("Update message: section names the section in sections")
+    if name not in INTAKE_SECTIONS or name in LAND_CHILDREN or name in (
+            "farmer_household_lookup", "household_information", "hh_members"):
+        raise ValueError(f"Update {name}: not a section a partner may change")
+    rows = [{key: value for key, value in row.items() if key != "edit_action"} for row in _rows(name, rows)]
+    if not rows:
+        raise ValueError(f"Update {name}: no rows")
+    return name, rows, source
+
+
+def match_child_rows(name, rows, farmer, current):
+    """Rows matched to the farmer's records: `current` maps CHILD_SECTIONS' field to a record id."""
+    key, out, seen = CHILD_SECTIONS[name], [], set()
+    for row in rows:
+        value = row.get(key)
+        value = str(value) if value not in (None, "") else None
+        if value is None and name == "farmer_phones":
+            raise ValueError("Update farmer_phones: each phone needs its phone_number")
+        if value is not None:
+            if value in seen:
+                raise ValueError(f"Update {name}: {key} {value} is given twice")
+            seen.add(value)
+        if value in current:
+            out.append({**row, "internal_record_id": current[value], "edit_action": "UPDATE"})
+        else:
+            out.append({**row, "internal_record_id": str(uuid4()), "edit_action": "ADD",
+                        "link_internal_record_id": farmer})
+    return out
 
 
 def prepare_sections(raw, household_of):
@@ -194,9 +250,64 @@ class G2PDciFarmerCreateEnricherService(G2PPayloadEnricherInterface):
 
 
 class G2PDciFarmerUpdateEnricherService(G2PPayloadEnricherInterface):
+    """Every farmer update through the Partner API, whatever its source.
+
+    A DCI person record goes on unchanged: the data model's template maps it. A record
+    with "sections" changes one section of one registered farmer, named by
+    functional_record_id; the pipeline has already classified it as an UPDATE of that
+    section and found the farmer. The registry's own part is done here, the same for
+    every source (Pula, the dedup service, NRLAIS):
+
+    - a section of the farmer's own register takes one row, which changes the farmer;
+    - a section in another register (phones, lands) takes rows matched to the farmer's
+      records by CHILD_SECTIONS' field, as oan-pula-integration's direct writer matched
+      them: a match is changed (UPDATE, its id), anything else is added (ADD, linked to
+      the farmer). Not yet usable for these: the platform's change request worker
+      keeps only the first row, under the farmer's id (to be settled with Pula's updates);
+    - lands are checked with NRLAIS, and files are stored.
+
+    Each becomes a change request, approved as the section's AWE policy says.
+    """
+
     def enrich(self, data: Dict, session: Session) -> Dict:
         _logger.info("Processing G2PDciFarmerUpdateEnricherService")
-        return data
+        if not isinstance(data, dict) or "sections" not in data:
+            return data
+        from openg2p_registry_core.models import G2PRegisterSection
+
+        from ...register_domain.models import G2PRegisterFarmer, G2PRegisterFarmerPhone, G2PRegisterLand
+
+        name, rows, source = prepare_update(deepcopy(data))
+        if not _ref(data.get("functional_record_id")):
+            # A farmer still on a form is updated by the Partner API itself (pula_ingest.py).
+            raise ValueError("Update message: functional_record_id names the registered farmer")
+        farmers = session.execute(select(G2PRegisterFarmer.internal_record_id).where(
+            G2PRegisterFarmer.functional_record_id == data["functional_record_id"],
+            G2PRegisterFarmer.record_status == "ACTIVE")).scalars().all()
+        if len(farmers) != 1:
+            raise ValueError("Farmer: no single active farmer has this functional_record_id")
+        farmer = str(farmers[0])
+        if name in CHILD_SECTIONS:
+            model = {"farmer_phones": G2PRegisterFarmerPhone, "farmer_lands": G2PRegisterLand}[name]
+            key = CHILD_SECTIONS[name]
+            current = session.execute(select(model.internal_record_id, getattr(model, key)).where(
+                model.link_internal_record_id == farmer,
+                model.record_status != "ARCHIVED")).all()
+            rows = match_child_rows(name, rows, farmer, {str(value): str(record) for record, value in current
+                                                          if value not in (None, "")})
+        else:
+            section = session.get(G2PRegisterSection, name)
+            if section is None or section.section_register_id != FARMER_REGISTER_ID:
+                raise ValueError(f"Update {name}: not a section a partner may change")
+            if len(rows) != 1:
+                raise ValueError(f"Update {name}: one row changes the farmer")
+            rows = [{**rows[0], "internal_record_id": farmer, "edit_action": "UPDATE"}]
+        sections = {name: rows}
+        if name == "farmer_lands":
+            enrich_lands(sections, source, message_id_of(data))
+        actor = SOURCE_ACTORS[source]
+        return {"actor": actor, "oan_intake_sections": store_documents(sections, session, actor)}
+
 
 class G2PDciFarmerDeleteEnricherService(G2PPayloadEnricherInterface):
     def enrich(self, data: Dict, session: Session) -> Dict:

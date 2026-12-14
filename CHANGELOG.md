@@ -6,6 +6,14 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Changed
+
+- NRLAIS land changes and NIDP Fayda profile changes to a registered farmer, and the Lands table's Validate, are
+  approved by AWE itself: every stage skips for these by their `change_source` and section (`awe_change_source.py`,
+  `awe_meta_data/61_partner_auto_approve.sql`), so each is approved at once and kept in AWE's history. The
+  `nrlais-approver` and `nidp-approver` accounts' rules are gone, as are `REGISTRY_EXTENSIONS_PARTNER_UPDATE_MODE`
+  and its per-source settings.
+
 ### Removed
 
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
@@ -23,7 +31,7 @@ the git log and the pull requests.
   (`awe_meta_data/70_staff_role_approvers.sql`). Before, only the named officers and `admin` were ever assigned an
   approval task, so a Data Supervisor saw no Approve or Reject buttons.
 - ODK and Pula intakes look their lands up in NRLAIS directly; a land NRLAIS gives no answer for goes to the land service (`POST /v1/lookups`). Off until `OAN_NRLAIS_BASE_URL` and `OAN_NRLAIS_API_KEY` are set on the Celery worker.
-- Lands table: a Validate button re-checks a land in NRLAIS. A land on a form gets the values at once; a land of the register gets a change request that the land service's NRLAIS approver approves once NRLAIS confirms the values.
+- Lands table: a Validate button re-checks a land in NRLAIS. A land on a form gets the values at once; a land of the register gets a change request that AWE approves at once.
 - Guard tests for contracts between files that nothing checks at runtime (#342, #343, #344):
   - base model columns match the platform pin;
   - every seed INSERT has ON CONFLICT;

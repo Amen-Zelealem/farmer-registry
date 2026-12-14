@@ -1,5 +1,5 @@
 """The Lands table's Validate button (land_validate.py): look up, then save on the form or as a
-change request for the NRLAIS approver."""
+change request, which AWE approves at once."""
 import asyncio
 import json
 import logging
@@ -118,13 +118,13 @@ def run(**kwargs):
                                                                           **kwargs}))
 
 
-def test_a_land_of_the_register_becomes_a_change_request_for_the_nrlais_approver(registry):
+def test_a_land_of_the_register_becomes_an_auto_approved_change_request(registry):
     result = run()
     assert (result.outcome, result.nrlais_status, result.change_request_id) == ("sent_for_approval", "valid", "CR1")
     assert [entry[0] if isinstance(entry, tuple) else entry for entry in registry.log] == [
         "register", "change_request", "commit"]
     _, made, row = registry.log[1]
-    # In the staff user's name and with their token; from the source the land service's approver checks.
+    # In the staff user's name and with their token; from the source AWE approves at once.
     assert made == {"source_partner_id": land_validate.VALIDATE_SOURCE, "created_by": "Abebe",
                     "bearer_token": "staff-token", "requester_sub": "sub-1"}
     assert row["edit_action"] == "UPDATE" and row["land_size"] == 18250.5

@@ -8,10 +8,9 @@ served by the staff API as POST /oan/lands/validate.
    approval covers it; for a land of the register, as a change request in the staff user's name.
    No answer changes nothing.
 
-The change request comes from VALIDATE_SOURCE. The land service's NRLAIS approver, which
-61_nrlais_approver.sql asks to decide every land change, approves it only once it has looked
-the land up in NRLAIS itself and found the same values: staff choose the land, never the values,
-and a request claiming this source with other values waits for an officer.
+Staff choose the land, never the values. The change request is made through NRLAIS's own
+save_change, so AWE approves it at once, as it does NRLAIS's messages, and keeps it in its
+history (awe_change_source.py, 61_partner_auto_approve.sql). Its source is VALIDATE_SOURCE.
 """
 import asyncio
 import logging
@@ -36,7 +35,7 @@ VALIDATE_SOURCE = "oan-land-validate"
 # Outcomes, as the button shows them.
 NO_ANSWER = "no_answer"          # NRLAIS and the land service gave no answer; nothing changed
 SAVED_ON_FORM = "saved_on_form"  # the form's land holds the new values
-SENT = "sent_for_approval"       # a change request for the NRLAIS approver to check and approve
+SENT = "sent_for_approval"       # a change request, which AWE approves at once
 
 
 class ValidateError(Exception):
@@ -143,8 +142,8 @@ async def validate(land_record_id: str, *, staff_name: str, bearer_token: str | 
     _logger.info("Validate %s by %s: %s, %s", land_record_id, staff_name, status, saved)
     if saved.startswith(INTAKE_FORM_PREFIX):
         return Result(SAVED_ON_FORM, status, "Saved on the form.")
-    return Result(SENT, status, "Sent for approval. The NRLAIS approver checks it against NRLAIS and "
-                  "approves it within a few minutes", saved)
+    return Result(SENT, status, "Sent for approval. It is approved automatically within a minute",
+                  saved)
 
 
 # --- POST /oan/lands/validate ------------------------------------------------

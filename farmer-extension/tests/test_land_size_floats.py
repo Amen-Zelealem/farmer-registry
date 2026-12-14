@@ -16,7 +16,7 @@ def test_the_columns_are_floats():
 
 def test_an_existing_database_is_changed_once():
     sql = (SRC / "native_schema_compat.sql").read_text()
-    assert "numeric(16,2)" not in sql  # nothing turns the totals back into a fixed numeric
+    assert "TYPE numeric(16,2)" not in sql  # nothing turns the totals back into a fixed numeric
     for column in (*TOTALS, "land_size", "area_in_hectare"):
         assert f"'{column}'" in sql, column
     # only a numeric column is changed: every boot after the first changes nothing

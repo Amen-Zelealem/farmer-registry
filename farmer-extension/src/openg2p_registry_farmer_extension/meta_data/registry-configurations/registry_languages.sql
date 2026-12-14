@@ -1046,7 +1046,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "farmer_photo": "Farmer photo",
  "farming_type": "Farming type",
  "intermediary": "Intermediate (middle school)",
- "is_psnp_user": "Productive Safety Net Programme beneficiary",
+ "is_psnp_user": "Are you a PSNP(Safety Net) user ?",
  "family_size": "Family size",
  "family_male_members": "Males in the family",
  "family_female_members": "Females in the family",

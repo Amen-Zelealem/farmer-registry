@@ -16,7 +16,7 @@ README's migration map names the column for each.
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Integer, Numeric, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, Integer, Numeric, String, Text
 
 # register mnemonic -> {field: (column type, python type)}
 OAN_FIELDS: dict[str, dict[str, tuple]] = {
@@ -93,12 +93,13 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "enumerator_longitude": (Numeric(10, 7), float),
         "enumerator_altitude": (Numeric(10, 2), float),
         "enumerator_accuracy": (Numeric(10, 2), float),
-        # Derived from the farmer's active lands, in hectares to 2 decimals (the
-        # farmer list shows the stored value as it is).
-        "total_land_area": (Numeric(16, 2), float),
-        "total_land_owned_area": (Numeric(16, 2), float),
-        "total_land_rent_area": (Numeric(16, 2), float),
-        "total_land_crop_sharing_area": (Numeric(16, 2), float),
+        # Derived from the farmer's active lands, in hectares rounded to 6 decimals
+        # (the farmer list shows the stored value as it is). Floats, like the land
+        # sizes they add up: a fixed numeric refused large sizes from earlier systems.
+        "total_land_area": (Float, float),
+        "total_land_owned_area": (Float, float),
+        "total_land_rent_area": (Float, float),
+        "total_land_crop_sharing_area": (Float, float),
         "land_ownership": (String, str),  # owner, tenant or hybrid
         # Derived for the farmer list: the number of active land parcels, and the
         # primary entry of phone_numbers.
@@ -212,8 +213,9 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "land_id": (String, str),  # farmer-assigned or external parcel identifier
         "remark": (Text, str),
         "land_kebele": (String, str),
-        # Derived: land_size in hectares, and whether a certificate is on file.
-        "area_in_hectare": (Numeric(16, 6), float),
+        # Derived: land_size in hectares (a float, like land_size), and whether a
+        # certificate is on file.
+        "area_in_hectare": (Float, float),
         "certificate_provided": (Boolean, bool),
         # The land checked against NRLAIS by the Land API service (intake lookup or change
         # request): valid or invalid, empty until checked, and when; always set together.

@@ -1,15 +1,17 @@
-"""An ingested intake's creator: the ODK collector or the Pula integration, not "system".
+"""An ingested intake's creator: the ODK collector, or the Pula or ATI Imported Records integration, not "system".
 
 Celery's task_prerun records the ingest id, which the intake service reads at creation.
 """
 import contextvars
 import logging
 
-from . import ODK_DATA_MODEL, PULA_ACTOR, PULA_DATA_MODEL
+from . import ODK_DATA_MODEL, IMPORTED_RECORDS_ACTOR, IMPORTED_RECORDS_DATA_MODEL, PULA_ACTOR, PULA_DATA_MODEL
 
 _logger = logging.getLogger(__name__)
 INGEST_TASK = "ingest_data_worker"
 PLATFORM_ACTOR = "system"
+# Connectors whose intakes are created by the integration itself, whatever the payload says.
+CONNECTOR_ACTORS = {PULA_DATA_MODEL: PULA_ACTOR, IMPORTED_RECORDS_DATA_MODEL: IMPORTED_RECORDS_ACTOR}
 
 _ingest_id = contextvars.ContextVar("oan_ingest_id", default=None)
 
@@ -19,12 +21,12 @@ def _text(value):
 
 
 def collector(classified, enriched) -> str:
-    """The creator of an ODK or Pula ingest; "system" for any other."""
+    """The creator of an ODK, Pula or ATI Imported Records ingest; "system" for any other."""
     if classified is None or enriched is None or \
-            classified.data_model_id not in (ODK_DATA_MODEL, PULA_DATA_MODEL):
+            classified.data_model_id not in (ODK_DATA_MODEL, *CONNECTOR_ACTORS):
         return PLATFORM_ACTOR
-    if classified.data_model_id == PULA_DATA_MODEL:
-        return PULA_ACTOR
+    if classified.data_model_id in CONNECTOR_ACTORS:
+        return CONNECTOR_ACTORS[classified.data_model_id]
     data = enriched.enriched_data_json
     if not isinstance(data, dict):
         return PLATFORM_ACTOR

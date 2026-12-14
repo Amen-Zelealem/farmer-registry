@@ -252,6 +252,18 @@ def test_a_rerun_skips_farmers_resumes_waiting_intakes_and_reuses_their_househol
     assert ("g2p_register_farmers", "farmer-waiting") in registry.waited
 
 
+def test_a_farmer_loaded_under_the_old_12_digit_number_is_not_registered_again(loader):
+    """The pack's 16-digit FAN ends in the 12 digits earlier loads stored as the Fayda ID."""
+    intakes = plan(loader)
+    for intake in intakes:
+        intake["foundational_id"] = "6000" + intake["foundational_id"]
+    registry = FakeRegistry(farmers={"502628318720": "hh-1", "721996394985": "hh-1", "514082761996": "hh-2"})
+
+    done = runner(loader, registry, []).run(intakes)
+
+    assert (done["registered"], done["resumed"], done["skipped"], done["failed"]) == (0, 0, 3, [])
+
+
 def test_a_head_whose_household_a_member_already_joined_does_not_enter_it_again(loader):
     registry = FakeRegistry(farmers={"721996394985": "registered-household"})
     _, submitted, _ = run(loader, registry)

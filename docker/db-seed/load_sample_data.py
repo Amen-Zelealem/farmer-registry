@@ -543,6 +543,11 @@ class Loader:
         farmers, awaiting = self.registry.farmers(), self.registry.awaiting_approval()
         households = {}  # pack household id -> its household in the register
         for intake in intakes:
+            # The pack's FAN ends in the 12 digits that earlier loads stored as the Fayda ID: same person.
+            fid = intake["foundational_id"] or ""
+            for known in (farmers, awaiting):
+                if len(fid) == 16 and fid not in known and fid[-12:] in known:
+                    known[fid] = known.pop(fid[-12:])
             if intake["foundational_id"] in farmers:
                 households.setdefault(intake["household"], farmers[intake["foundational_id"]])
         done = {"total": len(intakes), "registered": 0, "resumed": 0, "skipped": 0, "failed": [], "not_tried": 0,

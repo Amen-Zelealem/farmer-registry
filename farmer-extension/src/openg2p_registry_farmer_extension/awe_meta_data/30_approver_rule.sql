@@ -23,3 +23,30 @@ JOIN public.approval_policy p ON p.policy_key=v.policy_key AND p.version=1
 JOIN public.approval_stage s ON s.policy_id=p.id AND s.stage_order=v.stage_order
 WHERE NOT EXISTS (SELECT 1 FROM public.approver_rule r WHERE r.stage_id=s.id AND r.rule_type='user' AND r.rule_value::text=v.rule_value)
 ON CONFLICT (id) DO NOTHING;
+
+-- Role-based policies (validator, then data supervisor). Each stage is satisfied by one decision (any-n, 1) from the
+-- stage's role or from Operations Administrator on this registry's staff portal client. Self-approval and repeat
+-- approvers are allowed. Bound in meta_data/awe-integration/g2p_registry_awe_policy_configurations.sql.
+INSERT INTO public.approver_rule (id,stage_id,rule_type,rule_value,kind,required,created_at,updated_at)
+SELECT v.id,s.id,'role',v.rule_value::json,'approver',FALSE,NOW(),NOW()
+FROM (VALUES
+('e0e995d2-1302-53bf-9cda-97ae9b802e97','registry.change_request.farmer.validator-supervisor',1,'{"role": "Data Validator", "client": "farmer-registry-staff-portal"}'),
+('e1f5d9b4-e624-57e4-9bdf-1bc675ec5e01','registry.change_request.farmer.validator-supervisor',1,'{"role": "Operations Administrator", "client": "farmer-registry-staff-portal"}'),
+('9c20b1b4-f6db-5e23-a842-997f6598388f','registry.change_request.farmer.validator-supervisor',2,'{"role": "Data Supervisor", "client": "farmer-registry-staff-portal"}'),
+('6419a457-2820-55a8-a32e-21d25e4c3ac4','registry.change_request.farmer.validator-supervisor',2,'{"role": "Operations Administrator", "client": "farmer-registry-staff-portal"}'),
+('a6d3d799-6b0b-5239-9170-bb2c6796e2b0','registry.change_request.household.validator-supervisor',1,'{"role": "Data Validator", "client": "farmer-registry-staff-portal"}'),
+('76e23b09-e8b3-5f1f-b287-0a6679e22830','registry.change_request.household.validator-supervisor',1,'{"role": "Operations Administrator", "client": "farmer-registry-staff-portal"}'),
+('03744e0f-291c-5969-b664-8626f7a19665','registry.change_request.household.validator-supervisor',2,'{"role": "Data Supervisor", "client": "farmer-registry-staff-portal"}'),
+('4521b866-6065-5fc4-9345-ce1b93282abd','registry.change_request.household.validator-supervisor',2,'{"role": "Operations Administrator", "client": "farmer-registry-staff-portal"}'),
+('12dea60b-4f0b-58c6-b5bb-98e3526db6e6','registry.intake_form.farmer.validator-supervisor',1,'{"role": "Intake Validator", "client": "farmer-registry-staff-portal"}'),
+('adcde8de-07d8-592c-b9d5-f40b94aaf98a','registry.intake_form.farmer.validator-supervisor',1,'{"role": "Operations Administrator", "client": "farmer-registry-staff-portal"}'),
+('55701c76-e257-5370-ac03-122f4633c54b','registry.intake_form.farmer.validator-supervisor',2,'{"role": "Data Supervisor", "client": "farmer-registry-staff-portal"}'),
+('67883fd1-ee11-5735-8864-3c25df0c0954','registry.intake_form.farmer.validator-supervisor',2,'{"role": "Operations Administrator", "client": "farmer-registry-staff-portal"}'),
+('86670081-7510-5c55-8b4e-cec11762ebdb','registry.intake_form.household.validator-supervisor',1,'{"role": "Intake Validator", "client": "farmer-registry-staff-portal"}'),
+('367d20dc-affc-5fc4-b446-b4477b3bd5bd','registry.intake_form.household.validator-supervisor',1,'{"role": "Operations Administrator", "client": "farmer-registry-staff-portal"}'),
+('7a896001-bc6e-5bdd-b5dc-aeb83ea133d3','registry.intake_form.household.validator-supervisor',2,'{"role": "Data Supervisor", "client": "farmer-registry-staff-portal"}'),
+('4d964de9-5642-51bd-afd0-f3a9bbe960ad','registry.intake_form.household.validator-supervisor',2,'{"role": "Operations Administrator", "client": "farmer-registry-staff-portal"}')) AS v(id,policy_key,stage_order,rule_value)
+JOIN public.approval_policy p ON p.policy_key=v.policy_key AND p.version=1
+JOIN public.approval_stage s ON s.policy_id=p.id AND s.stage_order=v.stage_order
+WHERE NOT EXISTS (SELECT 1 FROM public.approver_rule r WHERE r.stage_id=s.id AND r.rule_type='role' AND r.rule_value::text=v.rule_value)
+ON CONFLICT (id) DO NOTHING;

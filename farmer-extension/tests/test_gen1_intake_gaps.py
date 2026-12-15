@@ -43,7 +43,7 @@ def test_the_relationship_is_a_farmer_field_checked_against_its_list():
     assert CHOICES["relationship_to_head"][0] == "RELATIONSHIP_TO_HEAD"
 
 
-_INDEX = {"140101101001": {"level_mnemonic": "KEBELE", "level_value_id": "140101101001",
+_INDEX = {"140101101001": {"level_mnemonic": "kebele", "level_value_id": "140101101001",
                            "level_value_mnemonic": "Kebele Ten", "parent_level_value_id": None}}
 
 

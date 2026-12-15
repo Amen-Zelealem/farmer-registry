@@ -11,8 +11,7 @@ the pin. It never touches a cluster. The pin changes in a reviewed pull request,
 
 --latest looks at the head of oan-helm `main`. A proposal is made only when the newest released Farmer chart has a
 higher version than the pin; a different archive for the same version is an error (published archives are immutable)
-and an older chart is never proposed (no downgrade). The dev release takes its values from the live release, so no
-values file is pinned for dev (ci/deploy/oan-chart-staging.json is a separate pin and is never touched here).
+and an older chart is never proposed (no downgrade). The New Dev values pin moves independently of the chart and is preserved here. The staging pin is never touched.
 A develop build deploys the chart it packaged itself, so this pin only serves a deploy run by hand. A platform version
 change needs the images and ci/deploy/oan_compat.py to move with it (see NOTE below).
 

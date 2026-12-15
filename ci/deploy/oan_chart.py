@@ -14,14 +14,14 @@ import yaml
 ENVIRONMENTS = ('dev', 'staging', 'prod')
 
 
-def profile(environment=None):
+def profile(environment=None, *, use_built=True):
     """The pin of the requested environment (default: DELIVERY_ENVIRONMENT, else dev)."""
     environment = environment or os.environ.get('DELIVERY_ENVIRONMENT') or 'dev'
     if environment not in ENVIRONMENTS:
         raise ValueError('No OAN chart pin for this environment')
     # A develop build deploys the chart it packaged itself (ci/deploy/package_chart.py), with that chart's own pin.
     built = os.environ.get('OAN_BUILT_CHART_PIN')
-    if built and environment == 'dev':
+    if use_built and built and environment == 'dev':
         return json.loads(Path(built).read_text(encoding='utf-8'))
     name = 'oan-chart.json' if environment == 'dev' else 'oan-chart-%s.json' % environment
     return json.loads(Path(__file__).with_name(name).read_text(encoding='utf-8'))
@@ -103,7 +103,7 @@ def require_current(environment, metadata_path):
 
 def values_url(environment):
     """The reviewed environment values file of the pinned oan-helm commit, with its checksum."""
-    pin = profile(environment)
+    pin = profile('dev', use_built=False) if environment == 'dev' else profile(environment)
     values = pin.get('values') or {}
     commit, digest, path = values.get('commit', ''), values.get('sha256', ''), values.get('path', '')
     base = 'https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/'

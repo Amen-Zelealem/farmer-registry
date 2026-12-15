@@ -238,7 +238,7 @@ class PulaDocumentTests(unittest.TestCase):
 
 
 def update(**overrides):
-    value = {'functional_record_id': 'FR-1', 'import_source': 'PULA', 'section': 'farmer_phones',
+    value = {'functional_record_id': 'FR-0000000001', 'import_source': 'PULA', 'section': 'farmer_phones',
              'sections': {'farmer_phones': [{'phone_number': '911000001', 'phone_type': 'primary'}]}}
     value.update(overrides)
     return value
@@ -246,6 +246,26 @@ def update(**overrides):
 
 class UpdateSectionsTests(unittest.TestCase):
     """G2PDciFarmerUpdateEnricherService: one section of one registered farmer, from any source."""
+
+    def test_registered_update_refuses_legacy_id_before_lookup(self):
+        from unittest.mock import MagicMock
+
+        session = MagicMock()
+        with self.assertRaisesRegex(ValueError, 'exactly 10 digits'):
+            sections.G2PDciFarmerUpdateEnricherService().enrich(
+                update(functional_record_id='FR-000000000001', pula_id='ET-1'), session)
+        self.assertEqual(session.mock_calls, [])
+
+    def test_registered_update_targets_the_matching_farmer(self):
+        from unittest.mock import MagicMock
+
+        session = MagicMock()
+        session.execute.return_value.scalars.return_value.all.return_value = ['farmer-1']
+        session.execute.return_value.all.return_value = [('phone-1', '911000001')]
+        result = sections.G2PDciFarmerUpdateEnricherService().enrich(update(), session)
+        lookup = session.execute.call_args_list[0].args[0]
+        self.assertIn('FR-0000000001', lookup.compile().params.values())
+        self.assertEqual(result['oan_intake_sections']['farmer_phones'][0]['internal_record_id'], 'phone-1')
 
     def test_one_section_named_by_section(self):
         name, rows, source = sections.prepare_update(update())

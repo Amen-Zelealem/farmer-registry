@@ -38,6 +38,13 @@ for base, extension in (
     assert sum(isinstance(item, extension) for item in component_registry) == 1, extension.__name__
     mapping[base.__name__] = type(base.get_component()).__name__
 assert all(app.conf.beat_schedule.get(key) == value for key, value in before.items())
+if mode == 'worker':
+    from openg2p_registry_core.helpers import WebsubHelper
+    from openg2p_registry_extensions.farmer_notice_publish import FarmerNoticePublisher
+
+    assert isinstance(WebsubHelper.get_component(), FarmerNoticePublisher)
+    assert sum(isinstance(item, FarmerNoticePublisher) for item in component_registry) == 1
+    mapping['WebsubHelper'] = type(WebsubHelper.get_component()).__name__
 assert importlib.import_module(extra[0]) is importlib.import_module(extra[0])
 print(json.dumps({'mode': mode, 'registered_services': mapping,
                   'native_schedules_preserved': True, 'network_accessed': False}))

@@ -10,12 +10,16 @@ for everything else) with a per-mnemonic sequential counter in place of the
 real allocator's sequence.
 """
 
-from config import DEFAULT_ID_PREFIX, ID_PREFIXES
+from config import DEFAULT_ID_PREFIX, FARMER_ID_WIDTH, ID_PREFIXES
 
 _counters: dict[str, int] = {}
 
 
 def assign_functional_id(register_mnemonic: str) -> str:
     prefix = ID_PREFIXES.get(register_mnemonic, DEFAULT_ID_PREFIX)
-    _counters[register_mnemonic] = _counters.get(register_mnemonic, 0) + 1
-    return f"{prefix}{_counters[register_mnemonic]:09d}"
+    number = _counters.get(register_mnemonic, 0) + 1
+    width = FARMER_ID_WIDTH if register_mnemonic == "Farmer" else 9
+    if register_mnemonic == "Farmer" and number >= 10 ** width:
+        raise OverflowError(f"Farmer IDs are limited to {width} digits")
+    _counters[register_mnemonic] = number
+    return f"{prefix}{number:0{width}d}"

@@ -6,12 +6,14 @@ templates render with Jinja the way the registry renders them, and celery apps a
 
 import importlib.util
 import json
+import re
 import sqlite3
 import sys
 import types
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import pytest
 from jinja2 import ChainableUndefined, Environment
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,6 +34,7 @@ REGISTER = republish.FARMER_REGISTER_ID
 
 def _db():
     db = sqlite3.connect(":memory:")
+    db.create_function("regexp", 2, lambda pattern, value: value is not None and bool(re.fullmatch(pattern, value)))
     db.executescript("""
         CREATE TABLE g2p_register_farmers (internal_record_id TEXT PRIMARY KEY, functional_record_id TEXT);
         CREATE TABLE outgoing_raw_data_payloads (payload_id TEXT PRIMARY KEY, raw_data_json TEXT);
@@ -60,19 +63,20 @@ def _pending(db, limit=republish.BATCH_SIZE):
     # SQLite takes the same :name binds as SQLAlchemy's text().
     params = republish.pending_params(limit, now=NOW)
     params["since"] = params["since"].isoformat(sep=" ")  # Postgres compares timestamps; SQLite compares this text
-    return [row[0] for row in db.execute(republish.PENDING_SQL, params)]
+    sql = republish.PENDING_SQL.replace(" ~ ", " REGEXP ")
+    return [row[0] for row in db.execute(sql, params)]
 
 
 def test_picks_a_farmer_whose_only_notice_carried_the_placeholder():
     db = _db()
-    _farmer(db, "f-1", "FR-000000000001")
+    _farmer(db, "f-1", "FR-0000000001")
     _snapshot(db, f"intake-1:{REGISTER}:f-1", "f-1", "TEMP-abc")
     assert _pending(db) == ["f-1"]
 
 
 def test_skips_placeholder_notices_older_than_the_scan_window():
     db = _db()
-    _farmer(db, "f-1", "FR-000000000001")
+    _farmer(db, "f-1", "FR-0000000001")
     _snapshot(db, f"intake-1:{REGISTER}:f-1", "f-1", "TEMP-abc",
               created_at=NOW - timedelta(days=republish.SCAN_DAYS, hours=1))
     assert _pending(db) == []
@@ -80,9 +84,9 @@ def test_skips_placeholder_notices_older_than_the_scan_window():
 
 def test_skips_a_farmer_already_sent_with_its_functional_id():
     db = _db()
-    _farmer(db, "f-1", "FR-000000000001")
+    _farmer(db, "f-1", "FR-0000000001")
     _snapshot(db, f"intake-1:{REGISTER}:f-1", "f-1", "TEMP-abc")
-    _snapshot(db, f"cr-1:{REGISTER}:f-1", "f-1", "FR-000000000001")
+    _snapshot(db, f"cr-1:{REGISTER}:f-1", "f-1", "FR-0000000001")
     assert _pending(db) == []
 
 
@@ -95,7 +99,7 @@ def test_skips_a_farmer_still_waiting_for_its_functional_id():
 
 def test_republishes_a_farmer_once():
     db = _db()
-    _farmer(db, "f-1", "FR-000000000001")
+    _farmer(db, "f-1", "FR-0000000001")
     _snapshot(db, f"intake-1:{REGISTER}:f-1", "f-1", "TEMP-abc")
     # The re-publish payload exists, its transformation has not filled the snapshot in yet.
     db.execute("INSERT INTO outgoing_raw_data_payloads VALUES (?, ?)", (republish.payload_id("f-1"), "{}"))
@@ -104,8 +108,8 @@ def test_republishes_a_farmer_once():
 
 def test_ignores_other_registers_and_farmers_never_published():
     db = _db()
-    _farmer(db, "f-1", "FR-000000000001")
-    _farmer(db, "f-2", "FR-000000000002")
+    _farmer(db, "f-1", "FR-0000000001")
+    _farmer(db, "f-2", "FR-0000000002")
     _snapshot(db, "intake-1:other-register:f-1", "f-1", "TEMP-abc", register="other-register")
     assert _pending(db) == []
 
@@ -113,7 +117,7 @@ def test_ignores_other_registers_and_farmers_never_published():
 def test_batch_is_limited():
     db = _db()
     for n in range(3):
-        _farmer(db, f"f-{n}", f"FR-00000000000{n}")
+        _farmer(db, f"f-{n}", f"FR-{n:010d}")
         _snapshot(db, f"intake-{n}:{REGISTER}:f-{n}", f"f-{n}", f"TEMP-{n}")
     picked = _pending(db, limit=2)
     assert len(picked) == 2 and set(picked) <= {"f-0", "f-1", "f-2"}
@@ -128,18 +132,26 @@ def test_republish_payload_id_never_collides_with_the_intake_one():
 
 def _notice(template_name, functional_id):
     env = Environment(undefined=ChainableUndefined)
-    template = env.from_string((TEMPLATES / template_name).read_text(encoding="utf-8"))
+    template = env.from_string(template_name.read_text(encoding="utf-8"))
     farmer = {"internal_record_id": "069999d6-c45a-4360-af58-a119e09fb84a", "functional_record_id": functional_id,
               "foundational_id": "1234567890123456", "last_approved_at": "2026-11-11 07:07:57.887356"}
     return json.loads(template.render(expanded=farmer))
 
 
-def test_placeholder_and_functional_id_notices_have_different_event_ids():
-    for name in ("farmer_registry_farmer_profile_changed_v1.j2", "farmer_reference_changed_v1.j2"):
-        first, again = _notice(name, "TEMP-0f3a"), _notice(name, "FR-329598534196")
-        assert first["event_id"] != again["event_id"], name
-        assert again["event_id"].endswith(":FR-329598534196"), name
-        assert 0 < len(again["event_id"]) <= 256, name  # the receivers' validation_schema bound
+@pytest.mark.parametrize("template", [
+    TEMPLATES / "farmer_registry_farmer_profile_changed_v1.j2",
+    TEMPLATES / "farmer_reference_changed_v1.j2",
+    TEMPLATES / "farmer_registry_farmer_profile_v1.j2",
+    ROOT / "integrations/farmer-reference/notification.json.j2",
+])
+def test_notice_templates_pass_the_farmer_id_to_the_publisher(template):
+    notice = _notice(template, "FR-0000000001")
+    assert notice["farmer_id"] == "FR-0000000001"
+    if "farmer_reference" in notice:
+        assert notice["farmer_reference"]["farmer_id"] == "FR-0000000001"
+    assert 0 < len(notice["event_id"]) <= 256
+    assert _notice(template, "TEMP-0f3a")["farmer_id"] == "TEMP-0f3a"
+    assert _notice(template, "FR-000000000001")["farmer_id"] == "FR-000000000001"
 
 
 def test_beat_schedule_keeps_the_native_entries_and_targets_the_worker_queue():
@@ -210,7 +222,7 @@ class _Queries:
         return "farmer-definition"
 
     async def farmer(self, session, irid):
-        return types.SimpleNamespace(internal_record_id=irid, functional_record_id=f"FR-{irid}",
+        return types.SimpleNamespace(internal_record_id=irid, functional_record_id=f"FR-{int(irid[2:]):010d}",
                                      last_approved_by="Nina Patel", last_approved_at="2026-11-11 07:07:57")
 
 
@@ -265,3 +277,26 @@ def test_the_republish_never_calls_the_native_fanout_directly():
     source = (EXTENSION / "fr_id_republish.py").read_text(encoding="utf-8")
     assert "g2p_outgest_fanout_service" not in source
     assert "fanout_outgest_rows_json" in source
+
+
+def test_skips_legacy_farmer_id_even_with_a_placeholder_snapshot():
+    db = _db()
+    _farmer(db, "f-1", "FR-000000000001")
+    _snapshot(db, f"intake-1:{REGISTER}:f-1", "f-1", "TEMP-abc")
+    assert _pending(db) == []
+
+
+def test_republish_rechecks_the_id_loaded_after_selection():
+    session = _Session()
+
+    class Queries(_Queries):
+        async def farmer(self, session, irid):
+            row = await super().farmer(session, irid)
+            row.functional_record_id = "FR-000000000001"
+            return row
+
+    async def fanout(*args, **kwargs):
+        pytest.fail("The malformed Farmer ID reached fan-out")
+
+    assert _run(republish._republish(lambda: session, fanout, Queries(["f-1"]))) == 0
+    assert session.commits == session.rollbacks == 0

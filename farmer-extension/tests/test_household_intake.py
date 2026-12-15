@@ -203,8 +203,6 @@ def test_farmer_head_with_another_member_marked_as_head_names_the_farmer():
     assert problem.startswith("Household members: Almaz Tadesse is marked as the head")
     assert "the head of the household is Abebe Kebede Tadesse" in problem
     assert "Mark only Abebe Kebede Tadesse as the head" in problem
-    # Reported by the helper only: it does not block the farmer's form.
-    hi.check_farmer_household([dict(ABEBE)], dict(HOUSEHOLD), members)
 
 
 def test_farmer_head_with_two_heads_reports_the_other_one():
@@ -219,7 +217,6 @@ def test_farmer_not_head_marked_on_their_own_row_is_refused():
     [problem] = hi.member_head_problems([farmer], members)
     assert problem.startswith("Household members: Abebe Kebede Tadesse is marked as the head")
     assert "answered No to Household Head" in problem
-    hi.check_farmer_household([farmer], dict(HOUSEHOLD), members)
 
 
 def test_farmer_not_head_with_another_member_as_head_is_accepted():

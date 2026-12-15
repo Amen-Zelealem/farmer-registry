@@ -83,7 +83,7 @@ def test_pin_is_rebuilt_from_the_commit(bump):
     assert pin["repository"].endswith("/oan-helm/" + COMMIT + "/repository/")
     assert bump.archive_url(pin) == pin["repository"] + CHART + "-1.0.0-dev.21.tgz"
     assert (pin["environment"], pin["namespace"], pin["release"], pin["name"]) == ("dev", "farmer", "farmer-registry", CHART)
-    assert "values" not in pin                                      # dev takes its values from the live release
+    assert pin["values"] == json.loads(PIN.read_text(encoding="utf-8"))["values"]
 
 
 def test_archive_not_matching_sha256sums_is_rejected(bump):

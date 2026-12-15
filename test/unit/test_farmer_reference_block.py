@@ -49,7 +49,7 @@ def _env(with_photo=True, stored=None):
 
 
 FARMER = {
-    "internal_record_id": "i-1", "functional_record_id": "FR-000000000123", "foundational_id": "1234 5678 9012 3456",
+    "internal_record_id": "i-1", "functional_record_id": "FR-0000000123", "foundational_id": "1234 5678 9012 3456",
     "last_approved_at": "2026-11-01T10:00:00", "record_status": "ACTIVE",
     "record_image_document_id": "doc-1",
     "record_image_url": "https://minio-farmer.example.org/documents/abc123?X-Amz-Signature=x",
@@ -165,8 +165,8 @@ def test_block_leaves_out_verification_documents_and_staff():
 def test_notice_event_changes_with_a_phone_only_approval():
     template = _env().from_string((TEMPLATES / "farmer_registry_farmer_profile_changed_v1.j2").read_text(encoding="utf-8"))
     notice = json.loads(template.render(expanded={**FARMER, "foundational_id": "1234567890123456"}))
-    assert notice == {"event_id": "i-1:2026-11-02T08:30:00:FR-000000000123", "event_type": "farmer-registry.farmer-profile.changed.v1",
-                      "farmer_id": "FR-000000000123", "fayda_fan_id": "1234567890123456"}
+    assert notice == {"event_id": "i-1:2026-11-02T08:30:00:FR-0000000123", "event_type": "farmer-registry.farmer-profile.changed.v1",
+                      "farmer_id": "FR-0000000123", "fayda_fan_id": "1234567890123456"}
 
 
 def test_farmer_lands_in_reference_block():
@@ -267,8 +267,8 @@ def test_profile_notice_carries_the_same_block_without_photo_and_lands():
     template = _env().from_string((TEMPLATES / "farmer_registry_farmer_profile_v1.j2").read_text(encoding="utf-8"))
     notice = json.loads(template.render(expanded={**FARMER, "foundational_id": "1234567890123456"}))
     assert notice["event_type"] == "farmer-registry.farmer-profile.v1"
-    assert notice["farmer_id"] == "FR-000000000123"
-    assert notice["event_id"] == "i-1:2026-11-02T08:30:00:FR-000000000123"
+    assert notice["farmer_id"] == "FR-0000000123"
+    assert notice["event_id"] == "i-1:2026-11-02T08:30:00:FR-0000000123"
     full = _block({**FARMER, "foundational_id": "1234567890123456"})
     assert {key: value for key, value in full.items() if key not in ("photo", "lands")} == notice["farmer_reference"]
     assert "photo" not in notice["farmer_reference"] and "lands" not in notice["farmer_reference"]

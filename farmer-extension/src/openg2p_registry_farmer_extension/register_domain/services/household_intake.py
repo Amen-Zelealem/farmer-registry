@@ -528,6 +528,10 @@ async def check_farmer_submission(submission_id: str, session, submission=None, 
             problems.extend(wrong)
             if unchecked:
                 problems.append(_Say(messages).text("upstream_mds_unavailable", MDS_UNAVAILABLE))
+        if farmer is not None and households:
+            # The head ticked among a new household's members agrees with the
+            # farmer's Household Head answer.
+            problems.extend(member_head_problems(farmers, members, messages))
         if farmer is not None and as_bool(farmer.is_household_head):
             household = households[0] if households else None
             if household is not None and farmer.link_internal_record_id in (None, "", household.internal_record_id):

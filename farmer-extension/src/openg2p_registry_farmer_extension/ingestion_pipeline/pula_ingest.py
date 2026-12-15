@@ -51,6 +51,7 @@ from sqlalchemy import Date, func, select, text
 
 from . import PULA_ACTOR, PULA_DATA_MODEL
 from .documents import store_documents
+from .farmer_id import FARMER_ID_FORMAT, is_farmer_id
 from .form_values import check_coded_values
 from .nidp_ingest import NidpIngestService, _refuse_pending
 from .nrlais_ingest import INTAKE_FORM_PREFIX, InvalidNrlaisMessage, _invalid, check_size, payload_of
@@ -299,8 +300,12 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
     name, rows, source = prepare_update(record)
     if source != "PULA":
         raise InvalidPulaUpdate("Pula update: import_source must be PULA")
+    supplied_id = record.get("functional_record_id")
+    functional_id = supplied_id.strip() if isinstance(supplied_id, str) else None
+    if not is_farmer_id(functional_id):
+        raise InvalidPulaUpdate(f"Pula update: {FARMER_ID_FORMAT}")
     farmers = (await session.execute(select(G2PRegisterFarmer).where(
-        G2PRegisterFarmer.functional_record_id == str(record["functional_record_id"]).strip(),
+        G2PRegisterFarmer.functional_record_id == functional_id,
         G2PRegisterFarmer.record_status == "ACTIVE"))).scalars().all()
     if len(farmers) != 1:
         raise InvalidPulaUpdate("Pula update: no single active farmer has this functional_record_id")

@@ -140,6 +140,11 @@ def reconcile_dev(values, before, chart_pin=None):
             target.setdefault(field, {})[name] = copy.deepcopy(value)
             # Null removes a packaged default from the other Helm map.
             target.setdefault(other, {})[name] = None
+    retain_dashboard(values, old, retain_settings=True)
+    return values
+
+
+def retain_dashboard(values, old, *, retain_settings=False):
     dashboard = old.get(('Deployment', RELEASE + '-dashboard-api'))
     if dashboard:
         containers = pod(dashboard)['containers']
@@ -156,6 +161,8 @@ def reconcile_dev(values, before, chart_pin=None):
             if not sep:
                 raise ValueError('Installed dashboard requires an explicit image tag')
             target['image'] = {'repository': repository, 'tag': tag, 'digest': None}
+        if not retain_settings:
+            return
         variables = envs(dashboard)[containers[0]['name']]
         for name, field in [('GEO_LEVEL_TOTALS', 'geoLevelTotals'), ('ALLOWED_ORIGINS', 'allowedOrigins')]:
             if name in variables:
@@ -163,7 +170,6 @@ def reconcile_dev(values, before, chart_pin=None):
         for name, field in [('DB_POOL_MIN_SIZE', 'minSize'), ('DB_POOL_MAX_SIZE', 'maxSize')]:
             if name in variables:
                 target.setdefault('dbPool', {})[field] = int(variables[name]['value'])
-    return values
 
 
 IMAGE_REFERENCE = re.compile(r"(?P<registry>\d{12}\.dkr\.ecr\.ap-south-1\.amazonaws\.com)/(?P<repository>[^:@\s]+)"
@@ -201,7 +207,7 @@ def environment_overlay(name, environment="dev"):
 def partner_api_search_env():
     """The partner API's DCI search settings, as the chart's own values.yaml sets them.
 
-    reconcile_dev nulls every packaged default the installed workload does not have yet, to keep the
+    Staging reconciliation nulls every packaged default the installed workload does not have yet, to keep the
     installed workload as it is; a null does not remove a default the parent chart sets, it leaves an
     empty variable, and the new partner API pod then cannot start (an empty JSON setting). These are
     settings OAN adds on purpose, so they are pinned explicitly like the other approved variables."""
@@ -214,7 +220,7 @@ def reference_env(suffix):
     """The application reference format, as the chart's own values.yaml sets it.
 
     The platform image's default ends in one random digit, so records created in the same second
-    collide. Pinned here for the reason partner_api_search_env gives: reconcile_dev would null it."""
+    collide. Pinned here for the reason partner_api_search_env gives: staging reconciliation would null it."""
     component = {"staff-portal-api": "staffApi", "partner-api": "partnerApi", "celery-worker": "celeryWorker"}.get(suffix)
     if component is None:
         return {}
@@ -313,7 +319,7 @@ def merge(target, overlay):
 def prepare(values, before, registry, tag, migrate_identity=False, environment="dev", images=None, chart_pin=None, fresh=False):
     root = image_root(registry, tag)
     old = index(before, environment)
-    # A fresh install has no release to read; every other preparation starts from the installed one.
+    # An upgrade needs a baseline for preservation checks.
     if fresh:
         if before:
             raise ValueError("A fresh install starts from no installed resources")
@@ -327,15 +333,12 @@ def prepare(values, before, registry, tag, migrate_identity=False, environment="
         raise ValueError("This pipeline targets only the verified dev Registry hostname" if environment == "dev"
                          else "Registry hostname does not match staging")
     config = values.setdefault("registry", {})
-    if environment in OAN_ENVIRONMENTS and not fresh:
-        if chart_pin is None:
-            reconcile_dev(values, before)
-        else:
-            reconcile_dev(values, before, chart_pin)
-    # Some installed dev gateways are in the release manifest but absent from
-    # saved values. Carry them into rc.544's owning values instead of falling
-    # back to "internal"; validate still requires the whole route unchanged.
-    if environment in OAN_ENVIRONMENTS and not fresh:
+    if environment == "dev":
+        # The optional in-release dashboard has its own image lifecycle.
+        retain_dashboard(values, old)
+    elif environment == "staging" and not fresh:
+        reconcile_dev(values, before, chart_pin)
+        # Preserve the existing staging routes until that environment is migrated.
         for suffix, path in {
             "staff-portal-ui": ("staffUi",),
             "staff-portal-api": ("staffApi",),
@@ -363,14 +366,20 @@ def prepare(values, before, registry, tag, migrate_identity=False, environment="
         values.setdefault('analytics', {})['image'] = {
             'repository': image_repository(root, 'db-seed', images),
             'tag': images['db-seed']['tag'] + '@' + images['db-seed']['digest']}
-    # rc.544's chart omits AWE worker variables previously added by OAN. Carry
-    # their exact literals/Secret refs forward, without capturing Secret data.
+    # Some installed workers use additional AWE credentials. Keep their Secret
+    # references, and let the chart and environment own the ordinary AWE settings.
     worker = old.get(("Deployment", RELEASE + "-celery-worker"), {})
     for container in envs(worker).values():
         for name, item in container.items():
-            if name.startswith("REGISTRY_CELERY_WORKERS_AWE_"):
-                target = "envVarsFrom" if "valueFrom" in item else "envVars"
-                config["celeryWorker"].setdefault(target, {})[name] = item.get("valueFrom", item.get("value"))
+            if not name.startswith("REGISTRY_CELERY_WORKERS_AWE_"):
+                continue
+            reference = item.get("valueFrom", {})
+            if environment == "dev" and "secretKeyRef" not in reference:
+                continue
+            target = "envVarsFrom" if reference else "envVars"
+            other = "envVars" if reference else "envVarsFrom"
+            if environment == "staging" or name not in config["celeryWorker"].get(other, {}):
+                config["celeryWorker"].setdefault(target, {}).setdefault(name, reference or item.get("value"))
     # Sample farmers on New Dev only, as Crop and Livestock load theirs there (their samples reference these farmers);
     # staging loads them only with its LOAD_SAMPLE_DATA build option. The loader skips farmers already present and
     # never fails the upgrade.
@@ -400,16 +409,16 @@ def prepare(values, before, registry, tag, migrate_identity=False, environment="
     merge(values, location_overlay(environment))
     merge(values, outgestion_overlay(environment))
     merge(values, object_store_overlay(environment))
-    # Saved values pin MINIO_ENDPOINT per workload, which wins over global.minioHost; pin the reviewed host the same way.
+    # An explicit workload endpoint takes precedence over global.minioHost.
     for component, (_, suffix, _) in COMPONENTS.items():
         for name, value in object_store_env(suffix, environment).items():
             config[component].setdefault("envVars", {})[name] = value
             config[component].get("envVarsFrom", {}).pop(name, None)
-    if environment in OAN_ENVIRONMENTS:
+    if environment == "staging":
         for name, value in partner_api_search_env().items():
             config["partnerApi"].setdefault("envVars", {})[name] = value
             config["partnerApi"].get("envVarsFrom", {}).pop(name, None)
-    if environment in OAN_ENVIRONMENTS:
+    if environment == "staging":
         for component, (_, suffix, _) in COMPONENTS.items():
             for name, value in reference_env(suffix).items():
                 config[component].setdefault("envVars", {})[name] = value
@@ -424,7 +433,42 @@ def prepare(values, before, registry, tag, migrate_identity=False, environment="
     return values
 
 
-def validate(before, after, registry, tag, migrate_identity=False, environment="dev", images=None, fresh=False):
+NOTIFICATION_ENV = {
+    "staffUi": ("NOTIFICATION_BACKEND_URL", "NOTIFICATION_WEBSOCKET_URL"),
+    **dict.fromkeys(("staffApi", "partnerApi", "celeryWorker", "celeryBeat"),
+                    ("NOTIFICATION_ENABLED", "NOTIFICATION_PROVIDER_URL")),
+}
+
+
+def validate_notifications(new, values):
+    for component, names in NOTIFICATION_ENV.items():
+        kind, suffix, _ = COMPONENTS[component]
+        [variables] = envs(new[(kind, RELEASE + "-" + suffix)], include_init=False).values()
+        configured = values["registry"][component]["envVars"]
+        for name in names:
+            if variables.get(name) != env_entry(name, configured[name]):
+                raise ValueError(f"New Dev notification setting did not render: {suffix}/{name}")
+
+
+def configurable_dev_env(key, container, name, previous, current, settings, workload):
+    if key[0] != "Deployment" or container not in {c["name"] for c in pod(workload)["containers"]}:
+        return False
+    component = next((component for component, (kind, suffix, _) in COMPONENTS.items()
+                      if key == (kind, RELEASE + "-" + suffix)), None)
+    if component is None:
+        return False
+    if name in NOTIFICATION_ENV.get(component, ()):
+        return True  # checked against the prepared configuration below
+    if "valueFrom" in previous or (current is not None and "valueFrom" in current):
+        return False
+    if re.search(r"(?:^|_)(?:DB|DBNAME|DATABASE|PASSWORD|SECRET|CREDENTIAL|TOKEN|KEY)(?:_|$)", name):
+        return False
+    if name.startswith("REGISTRY_CELERY_WORKERS_AWE_"):
+        return name in settings["registry"].get(component, {}).get("envVars", {}) and bool(current and current.get("value"))
+    return True
+
+
+def validate(before, after, registry, tag, migrate_identity=False, environment="dev", images=None, fresh=False, values=None):
     root = image_root(registry, tag)
     old, new = index(before, environment), index(after, environment)
     for key, previous in old.items():
@@ -459,7 +503,11 @@ def validate(before, after, registry, tag, migrate_identity=False, environment="
                         raise ValueError(f'Existing init image changed: {key}/{name}')
             for container, variables in old_env.items():
                 for name, value in variables.items():
-                    if new_env.get(container, {}).get(name) != value:
+                    candidate = new_env.get(container, {}).get(name)
+                    if candidate != value:
+                        if environment == "dev" and values is not None and configurable_dev_env(
+                                key, container, name, value, candidate, values, current):
+                            continue
                         suffix = key[1].removeprefix(RELEASE + "-")
                         approved = dict(identity_env(suffix, environment) if migrate_identity or environment == "staging" else master_data_env(suffix, environment))
                         approved.update(location_env(suffix, environment))
@@ -500,6 +548,8 @@ def validate(before, after, registry, tag, migrate_identity=False, environment="
             images[component]["tag"] + "@" + images[component]["digest"] if images else tag)
         if pod(new[key])["containers"][0]["image"] != expected:
             raise ValueError(f"Wrong commit image: {key}")
+    if environment == "dev" and values is not None:
+        validate_notifications(new, values)
     public = new.get(("Deployment", RELEASE + "-staff-portal-ui-public"))
     if public:
         expected = image_repository(root, "staff-ui", images) + ":" + (
@@ -737,7 +787,8 @@ def main():
     elif action in ("validate", "validate-fresh"):
         fresh = action == "validate-fresh"
         validate([] if fresh else documents(args[0]), documents(args[1]), os.environ["ECR_REGISTRY"], os.environ["IMAGE_TAG"],
-                 migrate_identity, environment, images, fresh=fresh)
+                 migrate_identity, environment, images, fresh=fresh,
+                 values=load(os.environ["OAN_VALUES_FILE"]) if environment == "dev" else None)
     else:
         raise ValueError("Unknown deployment action")
     print(f"PASS: {environment} deployment {action}")

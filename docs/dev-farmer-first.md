@@ -12,7 +12,7 @@ deploy. `DELIVERY_ACTION` stays only to choose the rare rebuild:
 
 | Action | Effect |
 | --- | --- |
-| `deploy` (default) | `ci/deploy/deploy-dev.sh` upgrades the existing release with this build's images and the chart pinned in `ci/deploy/oan-chart.json`. Values come from the live release; private values stay out of artifacts. If the upgrade or its hooks fail, Helm puts the previous revision back (`--atomic`), the build fails, and the next build starts from the working release. A rollback restores the chart and values, not data that hooks wrote to a database. |
+| `deploy` (default) | `ci/deploy/deploy-dev.sh` upgrades the existing release with this build's images and the chart pinned in `ci/deploy/oan-chart.json`. Helm uses the chart defaults, the checksum-pinned New Dev values from oan-helm, and the reviewed overlays in this repo. The installed manifest is used for safety checks, existing AWE Secret references, and the independently released dashboard API image. If the upgrade or its hooks fail, Helm puts the previous revision back (`--atomic`), the build fails, and the next build starts from the working release. A rollback restores the chart and values, not data that hooks wrote to a database. |
 | `fresh-install` | `ci/deploy/fresh-install-dev.sh` rebuilds the dev environment from an empty database. Deliberate only. |
 
 A branch-index build, or one started before this change, resolves an empty or
@@ -70,7 +70,7 @@ whenever the metadata, schema or seed changes in a way an upgrade cannot carry.
 `fresh-install` is the standard OpenG2P first install of the pinned chart, done
 again, through Jenkins, and in this order:
 
-1. Read the live release (values, manifest) and prepare the install values with
+1. Read the live manifest and prepare the install values from the pinned New Dev configuration with
    this build's images, exactly as `deploy` would.
 2. Archive `farmer_registry` and `farmer_registry_idgen` from a Job in the
    `farmer` namespace (the Jenkins account cannot reach Commons pods; the

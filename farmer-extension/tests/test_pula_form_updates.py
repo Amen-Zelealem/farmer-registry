@@ -1,6 +1,8 @@
 """Pula updates to a farmer still on a draft or pending form: saved on the form (pula_ingest.py)."""
+import asyncio
 from datetime import date, datetime
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -44,12 +46,51 @@ def test_an_update_names_its_farmer_by_functional_record_id_or_pula_id():
 
 
 def test_the_registered_path_still_needs_the_farmer_id():
-    from unittest.mock import MagicMock
-
     session = MagicMock()
     with pytest.raises(ValueError, match="functional_record_id names the registered farmer"):
         sections.G2PDciFarmerUpdateEnricherService().enrich(record(), session)
     session.execute.assert_not_called()
+
+
+def test_registered_pula_update_uses_the_validated_farmer_id(monkeypatch):
+    from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
+
+    from openg2p_registry_farmer_extension.ingestion_pipeline import worker_token
+
+    farmer = SimpleNamespace(internal_record_id="farmer-1", pula_id="ET-1")
+    section = SimpleNamespace(register_id=pula_ingest.FARMER_REGISTER_ID,
+                              section_register_id=pula_ingest.FARMER_REGISTER_ID,
+                              section_id="farmer_personal_details")
+    session = AsyncMock()
+    found = MagicMock()
+    found.scalars.return_value.all.return_value = [farmer]
+    tab = MagicMock()
+    tab.scalar.return_value = "personal"
+    session.execute.side_effect = [found, tab]
+    session.get.return_value = section
+    monkeypatch.setattr(pula_ingest, "check_coded_values", AsyncMock())
+    monkeypatch.setattr(pula_ingest, "_refuse_pending", AsyncMock())
+    monkeypatch.setattr(worker_token, "service_token", AsyncMock(return_value="test-token"))
+    create = AsyncMock(return_value=SimpleNamespace(change_request_id="change-1"))
+    monkeypatch.setattr(G2PRegisterChangeRequestService, "get_component",
+                        lambda: SimpleNamespace(create_change_request=create))
+
+    payload = record(functional_record_id=" FR-0000000001 ")
+    assert pula_ingest.registered_update(payload)
+    assert asyncio.run(pula_ingest.save_change_request(payload, session, "partner", "msg")) == "change-1"
+    lookup = session.execute.await_args_list[0].args[0]
+    assert "FR-0000000001" in lookup.compile().params.values()
+    assert create.await_args.args[0].internal_record_id == "farmer-1"
+
+
+def test_registered_pula_update_refuses_legacy_id_before_lookup():
+    payload = record(functional_record_id="FR-000000000001")
+    assert pula_ingest.registered_update(payload)
+    assert not pula_ingest.form_update(payload)
+    session = AsyncMock()
+    with pytest.raises(pula_ingest.InvalidPulaUpdate, match="exactly 10 digits"):
+        asyncio.run(pula_ingest.save_change_request(payload, session, "partner", "msg"))
+    assert session.mock_calls == []
 
 
 def test_values_become_column_values():

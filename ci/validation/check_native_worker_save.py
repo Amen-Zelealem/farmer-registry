@@ -260,7 +260,13 @@ def probe(host, mode):
         BaseORMModel.metadata.create_all(Engine.get_engine())
         print(json.dumps({"native_worker_ddl": "PASS", "tables": len(BaseORMModel.metadata.tables)}), flush=True)
     else:
-        asyncio.run(save_probe(Engine, task))
+        from check_native_farmer_outgestion import check_farmer_outgestion
+
+        async def check_worker():
+            await save_probe(Engine, task)
+            await check_farmer_outgestion(Engine, ROOT)
+
+        asyncio.run(check_worker())
 
 
 def permitted_ci(platform, environment):

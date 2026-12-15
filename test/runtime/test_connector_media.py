@@ -213,7 +213,7 @@ class WebsubContentTests(unittest.TestCase):
         return IngestionService.__new__(IngestionService)
 
     def test_websub_content_string_is_read_before_data_path(self):
-        notice = {"event_type": "farmer-registry.farmer-profile.changed.v1", "farmer_id": "FR-000000000000"}
+        notice = {"event_type": "farmer-registry.farmer-profile.changed.v1", "farmer_id": "FR-0000000000"}
         raw = {"hub.topic": "farmer-registry.farmer-profile.changed.v1", "hub.content": json.dumps(notice)}
         svc = self.service()
         self.assertEqual(svc._extract_envelope(self.Connector(websub_content_envelope=True), raw), notice)

@@ -41,7 +41,7 @@ guard() {
     evidence_args+=(-v "$IDENTITY_EVIDENCE_FILE:/identity-evidence.json:ro" -e IDENTITY_EVIDENCE_FILE=/identity-evidence.json)
   fi
   docker run --rm --network none --user "$(id -u):$(id -g)" \
-    -e ECR_REGISTRY -e IMAGE_TAG -e SOURCE_COMMIT -e OAN_CHART_ARCHIVE -e OAN_BUILT_CHART_PIN "${evidence_args[@]}" \
+    -e OAN_VALUES_FILE -e ECR_REGISTRY -e IMAGE_TAG -e SOURCE_COMMIT -e OAN_CHART_ARCHIVE -e OAN_BUILT_CHART_PIN "${evidence_args[@]}" \
     -v "$PWD:/repo:ro" -v "$STATE:$STATE" \
     "oan-ci/validation:$IMAGE_TAG" python "${GUARD_SCRIPT:-ci/deploy/deployment.py}" "$@"
 }
@@ -73,7 +73,7 @@ fi
 helm status "$HELM_RELEASE" -n "$HELM_NAMESPACE" -o json > "$STATE/status.json"
 guard status "$STATE/status.json"
 MODE=$(guard upgrade-mode "$STATE/status.json")
-UPGRADE_FLAGS=(--wait --wait-for-jobs --timeout 20m)
+UPGRADE_FLAGS=(--reset-values --wait --wait-for-jobs --timeout 20m)
 if [[ "$MODE" == normal && "$DELIVERY_ENVIRONMENT" == dev ]]; then
   UPGRADE_FLAGS+=(--atomic)
 elif [[ "$MODE" != normal ]]; then
@@ -81,14 +81,19 @@ elif [[ "$MODE" != normal ]]; then
 else
   echo 'Staging promotion keeps automatic Helm rollback disabled across schema migrations.'
 fi
-helm get values "$HELM_RELEASE" -n "$HELM_NAMESPACE" -o json > "$STATE/values.json"
 helm get manifest "$HELM_RELEASE" -n "$HELM_NAMESPACE" > "$STATE/before.yaml"
 # Helm stores hook ConfigMaps separately. Include their existing identities
 # rather than treating them as unreviewed new persistent resources.
 printf '\n---\n' >> "$STATE/before.yaml"
 helm get hooks "$HELM_RELEASE" -n "$HELM_NAMESPACE" >> "$STATE/before.yaml"
 if [[ "$DELIVERY_ENVIRONMENT" == staging ]]; then
+  helm get values "$HELM_RELEASE" -n "$HELM_NAMESPACE" -o json > "$STATE/values.json"
   GUARD_SCRIPT=ci/deploy/staging.py guard cutover "$STATE/status.json" "$STATE/values.json" "$STATE/before.yaml"
+  ENVIRONMENT_VALUES="$STATE/values.json"
+else
+  ENVIRONMENT_VALUES="$STATE/environment-values.yaml"
+  source ci/deploy/dev-values.sh
+  fetch_dev_values "$ENVIRONMENT_VALUES"
 fi
 CHART="$STATE/oan-farmer.tgz"
 if [[ -n "${BUILT_CHART_DIR:-}" ]]; then
@@ -100,7 +105,7 @@ else
 fi
 GUARD_SCRIPT=ci/deploy/oan_chart.py guard verify "$CHART"
 export OAN_CHART_ARCHIVE="$CHART"
-guard prepare "$STATE/values.json" "$STATE/before.yaml" "$STATE/values.yaml"
+guard prepare "$ENVIRONMENT_VALUES" "$STATE/before.yaml" "$STATE/values.yaml"
 
 # This gate includes all 36 intake/register/history coordinate columns and the
 # document-history field. Migrations remain explicit backed-up operator actions.

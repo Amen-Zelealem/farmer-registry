@@ -66,12 +66,11 @@ remote() {
 
 GUARD_SCRIPT=ci/deploy/oan_chart.py guard require-deployable dev
 
-# 1. The live release supplies the install values: the same chart, the same
-#    environment values, this build's images. Nothing is installed from chart
-#    defaults.
+# 1. Prepare the reviewed New Dev values and this build's images before any backup or removal.
+source ci/deploy/dev-values.sh
+fetch_dev_values "$STATE/environment-values.yaml"
 helm status "$HELM_RELEASE" -n "$HELM_NAMESPACE" -o json > "$STATE/status.json"
 guard status "$STATE/status.json"
-helm get values "$HELM_RELEASE" -n "$HELM_NAMESPACE" -o json > "$STATE/values.json"
 helm get manifest "$HELM_RELEASE" -n "$HELM_NAMESPACE" > "$STATE/before.yaml"
 printf '\n---\n' >> "$STATE/before.yaml"
 helm get hooks "$HELM_RELEASE" -n "$HELM_NAMESPACE" >> "$STATE/before.yaml"
@@ -87,7 +86,7 @@ else
 fi
 GUARD_SCRIPT=ci/deploy/oan_chart.py guard verify "$CHART"
 export OAN_CHART_ARCHIVE="$CHART"
-guard prepare "$STATE/values.json" "$STATE/before.yaml" "$STATE/values.yaml"
+guard prepare "$STATE/environment-values.yaml" "$STATE/before.yaml" "$STATE/values.yaml"
 helm lint "$CHART" --strict -f "$STATE/values.yaml" > "$STATE/lint.log"
 export OAN_VALUES_FILE="$STATE/values.yaml" OAN_CHART_ONLY=false
 helm template "$HELM_RELEASE" "$CHART" -n "$HELM_NAMESPACE" -f "$STATE/values.yaml" \

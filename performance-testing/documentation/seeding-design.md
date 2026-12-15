@@ -97,7 +97,9 @@ computes each of these itself:
   `id_scheme.py` synthesizes ids directly instead, using the same prefix
   scheme as production (`HH-` Household, `FR-` Farmer, `DEFAULT-` everything
   else — from `g2p_id_generator_service.py`) with a simple per-mnemonic
-  counter standing in for the real allocator's sequence.
+  counter standing in for the real allocator's sequence. Farmer IDs have
+  exactly ten digits after `FR-`, including leading zeroes. Seeding fails
+  if the Farmer counter exceeds 9,999,999,999.
 - **`internal_record_id`** — production's default is a client-side Python
   `uuid4()` (not a DB default), so the generator just does the same thing.
 - **`record_name`** — replicates each table's `construct_record_name()` field

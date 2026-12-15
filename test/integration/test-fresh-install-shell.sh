@@ -11,11 +11,19 @@ cat > "$TEST_ROOT/bin/docker" <<'MOCK'
 #!/bin/sh
 printf 'docker %s\n' "$*" >> "$CALLS"
 case "$*" in
+  *'oan_chart.py values-url dev'*) printf 'https://approved.example/farmer.yaml %s\n' "$(printf '%s' 'reviewed configuration' | sha256sum | cut -d ' ' -f 1)" ;;
   *'oan_chart.py url'*) printf 'https://approved.example/chart.tgz\n' ;;
 esac
 MOCK
 cat > "$TEST_ROOT/bin/curl" <<'MOCK'
 #!/bin/sh
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = --output ]; then
+    shift
+    printf '%s' "${TEST_VALUES_CONTENT-reviewed configuration}" > "$1"
+  fi
+  shift
+done
 exit 0
 MOCK
 cat > "$TEST_ROOT/bin/helm" <<'MOCK'
@@ -78,7 +86,8 @@ test "$archive" -lt "$uninstall" && test "$uninstall" -lt "$drop" && test "$drop
 grep -q 'DROP DATABASE IF EXISTS "farmer_registry_idgen" WITH (FORCE)' "$CALLS"
 grep -q 'helm install .*--wait --wait-for-jobs --timeout 30m --post-renderer ci/deploy/oan-renderer.sh' "$CALLS"
 grep -q 'docker .*oan_chart.py require-deployable dev' "$CALLS"
-grep -q 'docker .*deployment.py prepare ' "$CALLS"
+grep -q 'docker .*deployment.py prepare .*/environment-values.yaml ' "$CALLS"
+if grep -q '^helm get values ' "$CALLS"; then exit 1; fi
 if grep -q '^helm upgrade' "$CALLS"; then echo 'Fresh install must not upgrade'; exit 1; fi
 echo "PASS: archive, uninstall, drop, install in order"
 

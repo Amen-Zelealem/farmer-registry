@@ -29,7 +29,9 @@ _logger = logging.getLogger("oan-nidp-lookup")
 
 IDENTITY = "farmer_identity"
 PERSONAL = "farmer_personal_details"
-PHOTO = "farmer_photo"
+# The photo travels in the identity row: the photo is shown in the data migration related fields,
+# which are not on the form ingestion saves to (odk/transform.py).
+PHOTO = IDENTITY
 HOUSEHOLD = "household_information"
 MEMBERS = "hh_members"
 

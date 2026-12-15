@@ -47,9 +47,10 @@ BEGIN
   SELECT string_agg(s.section_id, ', ') INTO found
   FROM "public"."g2p_register_sections" s
   JOIN (VALUES
-    ('farmer_lands', ARRAY['land_id', 'land_ownership_type', 'land_size', 'unit', 'area_in_hectare', 'soil_fertility',
-        'current_land_use', 'farming_type', 'year_of_acquisition', 'means_of_acquisition', 'land_kebele',
-        'certificate_storage_id', 'remark', 'nrlais_status', 'nrlais_checked_at', 'shape_type',
+    -- Lands and the intake farm inputs: the ODK form's order first.
+    ('farmer_lands', ARRAY['land_ownership_type', 'land_kebele', 'land_id', 'land_size', 'unit', 'area_in_hectare',
+        'certificate_storage_id', 'soil_fertility', 'current_land_use', 'farming_type', 'year_of_acquisition',
+        'means_of_acquisition', 'remark', 'nrlais_status', 'nrlais_checked_at', 'shape_type',
         'shape_coordinates_json', 'internal_record_id']),
     ('farmer_farm_inputs', ARRAY['fertilizer_use', 'amount_fertilizer_utilized',
         'pesticide_use', 'amount_pesticide_utilized', 'insecticide_use', 'amount_insecticide_utilized',
@@ -58,9 +59,9 @@ BEGIN
         'livestock_water_sources']),
     ('farmer_farm_inputs_intake', ARRAY['fertilizer_use', 'amount_fertilizer_utilized',
         'pesticide_use', 'amount_pesticide_utilized', 'insecticide_use', 'amount_insecticide_utilized',
-        'improved_seed_use', 'amount_improved_seed_utilized', 'water_sources', 'irrigation_type',
+        'improved_seed_use', 'amount_improved_seed_utilized',
         'access_to_machinery', 'machinery_types', 'access_to_finance', 'finance_access_types',
-        'livestock_water_sources']),
+        'water_sources', 'irrigation_type', 'livestock_water_sources']),
     ('farmer_phones', ARRAY['is_own_phone', 'phone_type', 'phone_number', 'phone_e164', 'country_code', 'is_primary'])
   ) e(section_id, expected) ON e.section_id = s.section_id
   WHERE (SELECT array_agg(c ->> 'column-key' ORDER BY ord)

@@ -7,11 +7,13 @@ unchecked ID (fayda_recheck.py) and the NRLAIS lookup of submitted intakes' land
 (land_recheck.py), are added beside them: registered in the worker, scheduled by beat.
 """
 from .fayda_recheck import install as install_fayda_recheck
+from .farmer_notice_publish import install as install_farmer_notice_publisher
 from .fr_id_republish import install as install_fr_id_republish
 from .land_recheck import install as install_land_recheck
 from .runtime import install
 
 install()
+install_farmer_notice_publisher()
 install_fr_id_republish()
 install_fayda_recheck()
 install_land_recheck()

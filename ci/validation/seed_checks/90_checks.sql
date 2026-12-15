@@ -682,14 +682,12 @@ BEGIN
   -- Nothing else is required: a field is mandatory where the ODK form (farmer_profile 2.4.4)
   -- makes it so and the web can say it the same way, always or by a "require" rule on an answer of
   -- the same section or row; plus Gen1's names, a crop, a livestock row's type and number, a phone
-  -- row's number and type, the parent link and the land unit (and the area of upstream's unused land
-  -- section farmer_farm_farm_details_section_01).
+  -- row's number and type, the parent link and the land unit.
   SELECT string_agg(DISTINCT s.section_id || '.' || COALESCE(w->>'widget-id', w->>'column-key'), ', ') INTO found
   FROM public.g2p_register_sections s,
     jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-required" == true)') w
   WHERE COALESCE(w->>'widget-id', w->>'column-key') NOT IN
     ('first_name', 'middle_name', 'last_name', 'link_internal_record_id', 'land_ownership_type', 'unit',
-     'land_size',
      'commodity', 'livestock_type', 'head_count', 'phone_number', 'phone_type', 'consent_form',
      'is_household_head', 'is_psnp_user', 'has_national_id',
      'knows_exact_birth_date', 'farmer_geo_hierarchy', 'language_spoken', 'gender',

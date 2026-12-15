@@ -143,7 +143,9 @@ def _add(rules: Rules, register_id: str, field: str | None, widget: dict, column
     options = _options(widget)
     if options:
         found["options"] = options
-    if column and widget.get("widget-required") is True and widget.get("widget") != "parent-lookup"             and not _conditional(widget):
+    # A parent lookup links the row; a parent-lookup *variant* (such as the land kebele) is a field like any other.
+    lookup = widget.get("widget") == "parent-lookup" and not widget.get("widget-variant")
+    if column and widget.get("widget-required") is True and not lookup             and not _conditional(widget):
         found["required"] = True
     if not found:
         return

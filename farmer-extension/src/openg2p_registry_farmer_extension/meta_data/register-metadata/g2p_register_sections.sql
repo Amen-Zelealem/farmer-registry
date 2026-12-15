@@ -2595,7 +2595,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "widget-label": "land_size",
          "widget-readonly": false,
-         "widget-required": true,
+         "widget-required": false,
          "widget-data-path": "land_size",
          "widget-data-format": {
           "textAlign": "right",
@@ -4730,14 +4730,22 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         },
         {
-         "widget": "text",
+         "widget": "parent-lookup",
          "column-key": "land_kebele",
          "widget-type": "input",
          "widget-label": "land_kebele",
          "widget-readonly": false,
          "widget-data-path": "land_kebele",
          "widget-data-validation": {"maxLength": 100},
-         "widget-required": true
+         "widget-required": true,
+         "widget-variant": "oan-land-kebele",
+         "oan-geo-source": {
+          "type": "api",
+          "method": "POST",
+          "service": "master-data",
+          "levelsEndpoint": "get-all-g2p-geo-levels",
+          "valuesEndpoint": "geo-level-values"
+         }
         },
         {
          "widget": "text",

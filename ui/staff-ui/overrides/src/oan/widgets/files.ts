@@ -16,7 +16,7 @@ const readAsBase64 = (file: File): Promise<string> =>
     new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-        reader.onerror = () => reject(reader.error);
+        reader.onerror = () => reject(new Error(reader.error?.message ?? 'The file could not be read'));
         reader.readAsDataURL(file);
     });
 

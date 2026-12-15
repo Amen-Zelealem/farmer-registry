@@ -42,7 +42,7 @@ const readAsDataUrl = (blob: Blob): Promise<string> =>
     new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error);
+        reader.onerror = () => reject(new Error(reader.error?.message ?? 'The file could not be read'));
         reader.readAsDataURL(blob);
     });
 

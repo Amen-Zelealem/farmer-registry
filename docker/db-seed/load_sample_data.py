@@ -22,9 +22,9 @@ The data:
   samples/farms.json, in the openg2p-data checkout this image carries;
 - each person's profile photo is the pack's samples/photos/<individual_id>.webp.
   It goes in the way the staff portal does it: the image is uploaded through the
-  staff API's document route and the farmer_photo section saves the document id
+  staff API's document route and the farmer_identity section saves the document id
   (record_image_document_id), which the approval and ingest carry to the farmer's
-  register row. A person without a photo file is registered without one.
+  register row (the form has no photo section of its own). A person without a photo file is registered without one.
 
 Staff accounts sign in as in the staff portal (staff IAM, then the Keycloak
 login form, then IAM's callback), with the sample users' password the chart
@@ -74,7 +74,7 @@ FARMER_SECTIONS = (
     "farmer_household_lookup", "farmer_identity", "farmer_personal_details", "farmer_phones",
     "farmer_socio_economic_health", *HOUSEHOLD_SECTIONS, "farmer_location", "farmer_lands",
     "farmer_crops_intake", "farmer_farm_inputs_intake", "farmer_livestock_intake", "farmer_membership",
-    "farmer_documents", "farmer_photo",
+    "farmer_documents",
 )
 SAMPLE_PDF = (
     b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
@@ -266,7 +266,6 @@ def plan(people: list[dict], households: list[dict], farms: dict, geo: Geography
                 **farm_sections(m, farm, farmer_id, new_id),
                 "farmer_documents": [{"internal_record_id": farmer_id,
                                       "identity_document_type": farmer.get("identity_document_type")}],
-                "farmer_photo": [{"internal_record_id": farmer_id}],
             }
             intakes.append({
                 "individual_id": m["individual_id"], "name": words(first, middle, last),
@@ -487,13 +486,13 @@ class Loader:
                 rows = [{**rows[0], "link_internal_record_id": household_id}]
             documents = self.submitter.upload_identity_document(intake["individual_id"]) \
                 if section == "farmer_documents" else []
-            if section == "farmer_photo":
+            if section == "farmer_identity":
                 photo = photo_path(intake["individual_id"])
                 if photo is None:
                     log(f"    no profile photo for {intake['individual_id']} in the pack; registering without one")
-                    continue
-                documents = self.submitter.upload_photo(intake["individual_id"], photo.read_bytes())
-                rows = [{**rows[0], "record_image_document_id": documents[0]["document_id"]}]
+                else:
+                    documents = self.submitter.upload_photo(intake["individual_id"], photo.read_bytes())
+                    rows = [{**rows[0], "record_image_document_id": documents[0]["document_id"]}]
             saved = self.submitter.post("/intake-form-data/save_intake_form_submission", {
                 "submission_id": submission_id, "section_id": section, "section_payload": rows,
                 "section_register_id": self.section_registers[section], "form_id": self.form_id,

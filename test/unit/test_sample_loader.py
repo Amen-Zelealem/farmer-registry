@@ -402,22 +402,22 @@ def submitting(loader, tmp_path, monkeypatch, with_photo=True):
     return run_
 
 
-def test_the_farmer_photo_section_is_planned_for_the_farmer(loader):
+def test_the_photo_travels_in_the_identity_section_the_form_has_no_photo_section(loader):
     for intake in plan(loader):
-        assert intake["sections"]["farmer_photo"] == [{"internal_record_id": intake["farmer_id"]}]
-    assert loader.FARMER_SECTIONS[-1] == "farmer_photo" and loader.PHOTO_LABEL == "profile image"
+        assert "farmer_photo" not in intake["sections"]
+    assert "farmer_photo" not in loader.FARMER_SECTIONS and loader.PHOTO_LABEL == "profile image"
 
 
-def test_the_photo_is_uploaded_as_webp_and_saved_with_its_document_id_before_finalize(loader, tmp_path, monkeypatch):
+def test_the_photo_is_uploaded_as_webp_and_saved_with_the_identity_before_finalize(loader, tmp_path, monkeypatch):
     run_ = submitting(loader, tmp_path, monkeypatch)
     intake = plan(loader)[0]
     assert run_.submit(intake, None) == "sub-1"
     assert run_.submitter.uploads == [("ETH-IND-0001", b"RIFF....WEBPVP8 ")]
-    photo = [p for p in run_.submitter.saved if p["section_id"] == "farmer_photo"]
-    assert len(photo) == 1
-    assert photo[0]["section_payload"] == [{"internal_record_id": intake["farmer_id"],
-                                            "record_image_document_id": "photo-ETH-IND-0001"}]
-    assert photo[0]["documents"] == [{"document_id": "photo-ETH-IND-0001", "label": "profile image"}]
+    identity = [p for p in run_.submitter.saved if p["section_id"] == "farmer_identity"]
+    assert len(identity) == 1
+    assert identity[0]["section_payload"][0]["internal_record_id"] == intake["farmer_id"]
+    assert identity[0]["section_payload"][0]["record_image_document_id"] == "photo-ETH-IND-0001"
+    assert identity[0]["documents"] == [{"document_id": "photo-ETH-IND-0001", "label": "profile image"}]
     assert run_.submitter.calls[-1].endswith("finalize_intake_form_submission")
 
 
@@ -425,7 +425,8 @@ def test_a_person_without_a_photo_file_is_registered_without_one(loader, tmp_pat
     run_ = submitting(loader, tmp_path, monkeypatch, with_photo=False)
     assert run_.submit(plan(loader)[0], None) == "sub-1"
     assert run_.submitter.uploads == []
-    assert "farmer_photo" not in [p["section_id"] for p in run_.submitter.saved]
+    identity = [p for p in run_.submitter.saved if p["section_id"] == "farmer_identity"][0]
+    assert "record_image_document_id" not in identity["section_payload"][0] and identity["documents"] == []
     assert run_.submitter.calls[-1].endswith("finalize_intake_form_submission")
 
 

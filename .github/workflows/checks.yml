@@ -42,7 +42,7 @@ jobs:
             if curl --fail --silent http://127.0.0.1:49216/pm/health >/dev/null; then break; fi
             sleep 1
           done
-          python -m pytest -q -p no:cacheprovider farmer-extension/tests/test_partner_signature_http.py test/unit/test_reporting_geography.py test/unit/test_sample_approver_password.py
+          python -m pytest -q -p no:cacheprovider farmer-extension/tests/test_partner_signature_http.py test/unit/test_reporting_geography.py test/unit/test_sample_approver_password.py test/unit/test_sample_sections_in_seed.py
 
 
   chart:

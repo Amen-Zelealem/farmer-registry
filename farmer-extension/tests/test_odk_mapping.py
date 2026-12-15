@@ -53,7 +53,7 @@ def test_prepared_sections_render_as_native_json_with_mds_codes_and_exact_roster
     assert crop['commodity'] == 'wheat' and crop['season'] == 'SEASON_MEHER'
     # The crop belongs to the farmer (no parent link); its land is not recorded.
     assert 'land_id' not in crop and 'link_internal_record_id' not in crop
-    assert sections['farmer_identity'][0]['oan_documents'] == {'farmer_identity':{'identity_document_1':'stored-identity-document'}}
+    assert sections['farmer_documents'][0]['oan_documents'] == {'farmer_documents':{'identity_document_1':'stored-identity-document'}}
 
 
 def test_the_fayda_id_and_the_rid_are_stored_without_spaces():

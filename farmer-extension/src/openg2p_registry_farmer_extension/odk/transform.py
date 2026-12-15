@@ -420,8 +420,7 @@ def intake_sections(d):
         "primary_commodity":code(membership.get("primary_commodity"),CROPS,"CROP_")})]
     doc = national.get("identity_document") or national.get("identity_document_image")
     doc_type = code(national.get("identity_document_type"))
-    output[SECTIONS[1]][0].update(clean({"identity_document_type":doc_type}))
+    output[SECTIONS[14]] = [clean({"identity_document_type":doc_type})]
     if doc:
-        output[SECTIONS[1]][0]["oan_documents"] = {SECTIONS[1]:{"identity_document_1":doc}}
-    output[SECTIONS[14]] = [{}]
+        output[SECTIONS[14]][0]["oan_documents"] = {SECTIONS[14]:{"identity_document_1":doc}}
     return output

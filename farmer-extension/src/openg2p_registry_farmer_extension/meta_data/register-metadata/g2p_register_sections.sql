@@ -4506,6 +4506,10 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          {
           "action": "show",
           "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_household_head", "value": false, "operator": "equals"}
+         },
+         {
+          "action": "require",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.link_internal_record_id", "operator": "notEmpty"}
          }
         ]
        }
@@ -4655,85 +4659,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         ]
        },
        "widget-data-validation": {"pattern": "^[0-9]{29}$", "patternMessage": "Enter the 29-digit RID, digits only."}
-      },
-      {
-       "widget": "select",
-       "widget-id": "identity_document_type",
-       "widget-type": "input",
-       "widget-label": "identity_document_type",
-       "widget-readonly": false,
-       "widget-required": true,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.identity_document_type",
-       "widget-data-source": {
-        "type": "api",
-        "method": "POST",
-        "params": {"attribute_id": "IDENTITY_DOCUMENT_TYPE"},
-        "service": "attributes",
-        "endpoint": "values",
-        "labelKey": "value_display",
-        "valueKey": "value_code"
-       }
-      },
-      {
-       "widget": "file",
-       "widget-id": "identity_document_1",
-       "widget-type": "input",
-       "widget-label": "identity_document_1",
-       "widget-variant": "oan-documents",
-       "widget-required": true,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_1",
-       "widget-data-options": {
-        "slots": [
-         "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_1",
-         "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_2",
-         "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_3",
-         "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_4",
-         "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_5"
-        ],
-        "title": "identity_document",
-        "accept": ".pdf,.jpg,.jpeg,.png",
-        "maxSize": 2097152
-       }
-      },
-      {
-       "widget": "file",
-       "widget-id": "identity_document_2",
-       "widget-type": "input",
-       "widget-label": "identity_document_2",
-       "widget-variant": "oan-document-slot",
-       "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_2",
-       "widget-data-options": {"accept": ".pdf,.jpg,.jpeg,.png", "maxSize": 2097152}
-      },
-      {
-       "widget": "file",
-       "widget-id": "identity_document_3",
-       "widget-type": "input",
-       "widget-label": "identity_document_3",
-       "widget-variant": "oan-document-slot",
-       "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_3",
-       "widget-data-options": {"accept": ".pdf,.jpg,.jpeg,.png", "maxSize": 2097152}
-      },
-      {
-       "widget": "file",
-       "widget-id": "identity_document_4",
-       "widget-type": "input",
-       "widget-label": "identity_document_4",
-       "widget-variant": "oan-document-slot",
-       "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_4",
-       "widget-data-options": {"accept": ".pdf,.jpg,.jpeg,.png", "maxSize": 2097152}
-      },
-      {
-       "widget": "file",
-       "widget-id": "identity_document_5",
-       "widget-type": "input",
-       "widget-label": "identity_document_5",
-       "widget-variant": "oan-document-slot",
-       "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_5",
-       "widget-data-options": {"accept": ".pdf,.jpg,.jpeg,.png", "maxSize": 2097152}
       }
      ],
      "panel-id": "farmer_identity_col_1",
@@ -6148,7 +6073,11 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "actions": [
          {
           "action": "show",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_language", "operator": "notEmpty"}
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken", "operator": "equals", "value": "Other"}
+         },
+         {
+          "action": "require",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken", "operator": "equals", "value": "Other"}
          }
         ]
        },
@@ -6539,7 +6468,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-type": "input",
        "widget-label": "disabled",
        "widget-readonly": false,
-       "widget-required": true,
+       "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.disabled",
        "widget-data-format": {"layout": "horizontal"},
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
@@ -6566,10 +6495,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          {
           "action": "show",
           "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.disabled", "value": true, "operator": "equals"}
-         },
-         {
-          "action": "require",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.disabled", "operator": "equals", "value": true}
          }
         ]
        }
@@ -6596,10 +6521,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          {
           "action": "show",
           "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.disabled", "value": true, "operator": "equals"}
-         },
-         {
-          "action": "require",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.disabled", "operator": "equals", "value": true}
          }
         ]
        }
@@ -6861,6 +6782,85 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
    "panels": [
     {
      "widgets": [
+      {
+       "widget": "select",
+       "widget-id": "identity_document_type",
+       "widget-type": "input",
+       "widget-label": "identity_document_type",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.identity_document_type",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"attribute_id": "IDENTITY_DOCUMENT_TYPE"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       }
+      },
+      {
+       "widget": "file",
+       "widget-id": "identity_document_1",
+       "widget-type": "input",
+       "widget-label": "identity_document_1",
+       "widget-variant": "oan-documents",
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_1",
+       "widget-data-options": {
+        "slots": [
+         "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_1",
+         "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_2",
+         "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_3",
+         "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_4",
+         "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_5"
+        ],
+        "title": "identity_document",
+        "accept": ".pdf,.jpg,.jpeg,.png",
+        "maxSize": 2097152
+       }
+      },
+      {
+       "widget": "file",
+       "widget-id": "identity_document_2",
+       "widget-type": "input",
+       "widget-label": "identity_document_2",
+       "widget-variant": "oan-document-slot",
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_2",
+       "widget-data-options": {"accept": ".pdf,.jpg,.jpeg,.png", "maxSize": 2097152}
+      },
+      {
+       "widget": "file",
+       "widget-id": "identity_document_3",
+       "widget-type": "input",
+       "widget-label": "identity_document_3",
+       "widget-variant": "oan-document-slot",
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_3",
+       "widget-data-options": {"accept": ".pdf,.jpg,.jpeg,.png", "maxSize": 2097152}
+      },
+      {
+       "widget": "file",
+       "widget-id": "identity_document_4",
+       "widget-type": "input",
+       "widget-label": "identity_document_4",
+       "widget-variant": "oan-document-slot",
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_4",
+       "widget-data-options": {"accept": ".pdf,.jpg,.jpeg,.png", "maxSize": 2097152}
+      },
+      {
+       "widget": "file",
+       "widget-id": "identity_document_5",
+       "widget-type": "input",
+       "widget-label": "identity_document_5",
+       "widget-variant": "oan-document-slot",
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.documents.identity_document_5",
+       "widget-data-options": {"accept": ".pdf,.jpg,.jpeg,.png", "maxSize": 2097152}
+      },
       {
        "widget": "select",
        "widget-id": "bank_document_type",

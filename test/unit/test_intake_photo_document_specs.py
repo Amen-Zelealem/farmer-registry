@@ -29,8 +29,7 @@ def test_land_certificate_metadata_limits():
 
 
 def test_farmer_documents_max_size():
-    slots = [w for section in ("farmer_identity", "farmer_documents") for w in _widgets(section)
-             if (w.get("widget-data-options") or {}).get("maxSize")]
+    slots = [w for w in _widgets("farmer_documents") if (w.get("widget-data-options") or {}).get("maxSize")]
 
     assert len(slots) == 30  # five of each of six kinds
     for slot in slots:

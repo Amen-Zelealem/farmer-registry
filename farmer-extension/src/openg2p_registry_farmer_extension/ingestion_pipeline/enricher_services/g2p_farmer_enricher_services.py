@@ -120,6 +120,11 @@ def prepare_sections(raw, household_of):
                   if row.get("record_image_document_id")), None)
     if photo is not None:
         identity["record_image_document_id"] = photo
+    # Likewise the email address: the Email section is not on the intake forms either.
+    for row in sections.pop("farmer_email", []):
+        for key in ("email", "emails"):
+            if row.get(key) not in (None, ""):
+                identity.setdefault(key, row[key])
     return sections, source
 
 

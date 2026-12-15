@@ -202,8 +202,8 @@ BEGIN
     ('farmer_household_lookup', 'is_household_head'),
     ('household_information', 'number_of_male_members'),
     ('household_information', 'number_of_female_members'),
-    ('farmer_identity', 'identity_document_1'),
-    ('farmer_identity', 'identity_document_type'),
+    ('farmer_documents', 'identity_document_1'),
+    ('farmer_documents', 'identity_document_type'),
     ('farmer_phones', 'phone_number'),
     ('farmer_email', 'email'),
     ('farmer_identity', 'foundational_id'),
@@ -252,7 +252,7 @@ BEGIN
                ('farmer_membership'), ('farmer_lands'), ('farmer_livestock_intake'),
                ('farmer_farm_inputs_intake'), ('farmer_consent'),
                ('household_information'), ('farmer_location'), ('farmer_crops_intake'),
-               ('farmer_phones'), ('farmer_email'), ('farmer_documents'),
+               ('farmer_phones'), ('farmer_documents'),
                ('farmer_data_migration')) e(section_id)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" t WHERE t.section_id = e.section_id);
   IF missing IS NOT NULL THEN
@@ -674,7 +674,7 @@ BEGIN
     RAISE EXCEPTION 'Fields every farmer must have are not required in the section metadata: %', found;
   END IF;
 
-  -- Nothing else is required: a field is mandatory where the live ODK form (farmer_profile 2.4.6)
+  -- Nothing else is required: a field is mandatory where the ODK form (farmer_profile 2.4.4)
   -- makes it so and the web can say it the same way, always or by a "require" rule on an answer of
   -- the same section or row; plus Gen1's names, a crop, a livestock row's type and number, a phone
   -- row's number and type, the parent link and the land unit (and the area of upstream's unused land
@@ -686,9 +686,9 @@ BEGIN
     ('first_name', 'middle_name', 'last_name', 'link_internal_record_id', 'land_ownership_type', 'unit',
      'land_size',
      'commodity', 'livestock_type', 'head_count', 'phone_number', 'phone_type', 'consent_form',
-     'is_household_head', 'is_psnp_user', 'has_national_id', 'identity_document_type', 'identity_document_1',
+     'is_household_head', 'is_psnp_user', 'has_national_id',
      'knows_exact_birth_date', 'farmer_geo_hierarchy', 'language_spoken', 'gender',
-     'farming_type', 'disabled', 'marital_status', 'education_level', 'income_sources', 'land_kebele',
+     'farming_type', 'marital_status', 'education_level', 'income_sources', 'land_kebele',
      'access_to_finance');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields that the ODK form does not require are required in the section metadata: %', found;
@@ -697,8 +697,9 @@ BEGIN
   FROM public.g2p_register_sections s,
     jsonb_path_query(s.section_ui_schema, 'lax $.** ? (exists(@."widget-data-options".actions[*] ? (@.action == "require")))') w
   WHERE COALESCE(w->>'widget-id', w->>'column-key') NOT IN
-    ('foundational_id', 'rid', 'birth_date', 'estimated_age', 'disability_type', 'disability_severity',
-     'source_of_income_other', 'finance_access_types', 'land_id', 'land_size');
+    ('foundational_id', 'rid', 'birth_date', 'estimated_age',
+     'source_of_income_other', 'finance_access_types', 'land_id', 'land_size', 'relationship_to_household_head',
+     'other_language');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields with a "require" rule that the ODK form has no counterpart for: %', found;
   END IF;

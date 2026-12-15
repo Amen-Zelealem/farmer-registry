@@ -90,7 +90,8 @@ PEOPLE = [person(1, "ETH-HH-001", "SELF", "502628318720"),
 HOUSEHOLDS = [{"household_id": "ETH-HH-001", "head_individual_id": "ETH-IND-0001", "geo_pcode": "ET01010102"},
               {"household_id": "ETH-HH-002", "head_individual_id": "ETH-IND-0003", "geo_pcode": "ET01010102"}]
 FARMER = {"grandfathers_name": "Assefa", "language_spoken": "TIGRINYA", "identity_document_type": "FAYDA",
-          "income_sources": ["SOI_CROP_PRODUCTION"], "phone_type": "PRIMARY", "is_farmer": True}
+          "income_sources": ["SOI_CROP_PRODUCTION"], "phone_type": "PRIMARY", "is_farmer": True,
+          "is_psnp_user": False}
 FARMS = {
     "ETH-IND-0001": {
         "individual_id": "ETH-IND-0001", "farmer": FARMER,
@@ -131,7 +132,7 @@ def test_each_person_is_one_farmer_intake_heads_first_with_their_household(loade
         ("502628318720", True, None), ("721996394985", False, "CHILD")]
     assert all(m["link_internal_record_id"] == head["household_id"] for m in members)
     assert child["household_id"] is None and child["sections"]["farmer_household_lookup"] == [
-        {"internal_record_id": child["farmer_id"], "is_household_head": False}]
+        {"internal_record_id": child["farmer_id"], "is_household_head": False, "is_psnp_user": False}]
 
 
 def test_the_farmer_sections_carry_the_person_and_their_farm(loader):

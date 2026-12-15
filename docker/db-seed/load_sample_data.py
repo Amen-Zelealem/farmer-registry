@@ -71,7 +71,7 @@ LOCAL_NAME_FIELDS = ("first_name_local", "middle_name_local", "last_name_local")
 HOUSEHOLD_SECTIONS = ("household_information", "household_household_household_member_section_02")
 # Sections of the farmer form, in the order the staff portal saves them.
 FARMER_SECTIONS = (
-    "farmer_household_lookup", "farmer_identity", "farmer_personal_details", "farmer_phones",
+    "farmer_consent", "farmer_household_lookup", "farmer_identity", "farmer_personal_details", "farmer_phones",
     "farmer_socio_economic_health", *HOUSEHOLD_SECTIONS, "farmer_location", "farmer_lands",
     "farmer_crops_intake", "farmer_farm_inputs_intake", "farmer_livestock_intake", "farmer_membership",
     "farmer_documents",
@@ -238,7 +238,9 @@ def plan(people: list[dict], households: list[dict], farms: dict, geo: Geography
             farmer_id = new_id()
             phone = local_phone(m)
             sections: dict[str, list[dict]] = {
-                "farmer_household_lookup": [{"internal_record_id": farmer_id, "is_household_head": m is head}],
+                "farmer_consent": [{"internal_record_id": farmer_id, "consent_form": True}],
+                "farmer_household_lookup": [{"internal_record_id": farmer_id, "is_household_head": m is head,
+                                             "is_psnp_user": farmer.get("is_psnp_user")}],
                 "farmer_identity": [{"internal_record_id": farmer_id, "has_national_id": bool(m.get("national_id")),
                                      "foundational_id": m.get("national_id")}],
                 "farmer_personal_details": [{"internal_record_id": farmer_id, "first_name": first,
@@ -246,6 +248,7 @@ def plan(people: list[dict], households: list[dict], farms: dict, geo: Geography
                                              "language_spoken": farmer.get("language_spoken"),
                                              **{key: farmer[key] for key in LOCAL_NAME_FIELDS if farmer.get(key)},
                                              "gender": m.get("gender"), "birth_date": m.get("birth_date"),
+                                             "knows_exact_birth_date": bool(m.get("birth_date")),
                                              "marital_status": m.get("marital_status"),
                                              "education_level": m.get("education_level")}],
                 "farmer_phones": [{"internal_record_id": new_id(), "link_internal_record_id": farmer_id,
@@ -254,7 +257,7 @@ def plan(people: list[dict], households: list[dict], farms: dict, geo: Geography
                                    "is_primary": True}] if phone else [],
                 "farmer_socio_economic_health": [{
                     "internal_record_id": farmer_id, "disabled": str(m.get("disability_status") or "no").lower() != "no",
-                    "income_sources": farmer.get("income_sources"), "is_psnp_user": farmer.get("is_psnp_user"),
+                    "income_sources": farmer.get("income_sources"),
                     "is_farmer": farmer.get("is_farmer"), "farming_type": farmer.get("farming_type"),
                 }],
                 "farmer_location": [{

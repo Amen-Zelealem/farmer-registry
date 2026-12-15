@@ -76,6 +76,25 @@ registry:
       gateway:
         host: 'farmer-registry.{{ .Values.global.baseDomain }}'
   staffApi:
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-staff-api 1.2.2 (docker/staff-api/Dockerfile in
+    # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
+    # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
+    # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
+    # pin (appVersion) changes.
+    command: ["sh", "-c"]
+    args:
+      - >-
+        python3 -m openg2p_registry_staff_api.main migrate &&
+        exec ${STAFF_PORTAL_WORKER_TYPE} "openg2p_registry_staff_api.main:app" --workers ${STAFF_PORTAL_NO_OF_WORKERS}
+        --worker-class uvicorn.workers.UvicornWorker --bind ${STAFF_PORTAL_HOST}:${STAFF_PORTAL_PORT}
+    # Wait until the app user can create tables in the app database, not only until the server answers. The grants come
+    # from the postgres-init Job, which runs alongside this pod. PGPASSWORD is mapped from the pod's own secret env.
+    postgresCheckerInit:
+      args:
+        - -c
+        - |-
+          export PGPASSWORD="${REGISTRY_STAFF_PORTAL_API_DB_PASSWORD}"
+          until [ "$(psql -h "${REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME}" -p "${REGISTRY_STAFF_PORTAL_API_DB_PORT:-5432}" -U "${REGISTRY_STAFF_PORTAL_API_DB_USERNAME}" -d "${REGISTRY_STAFF_PORTAL_API_DB_DBNAME:-registrydb}" -tAc "select has_schema_privilege(current_user,'public','CREATE')")" = t ]; do sleep 3; done
     image:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/staff-api
       tag: 262e0d949a99@sha256:f918c5cad9b80f811708c15a679b8c9a5b53dfe78d8579db8a20c217fe9e3bb0
@@ -110,6 +129,25 @@ registry:
       gateway:
         host: 'staff-farmer.{{ .Values.global.baseDomain }}'
   partnerApi:
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-partner-api 1.2.2 (docker/partner-api/Dockerfile in
+    # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
+    # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
+    # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
+    # pin (appVersion) changes.
+    command: ["sh", "-c"]
+    args:
+      - >-
+        python3 -m openg2p_registry_partner_api.main migrate &&
+        exec ${PARTNER_WORKER_TYPE} "openg2p_registry_partner_api.main:app" --workers ${PARTNER_NO_OF_WORKERS}
+        --worker-class uvicorn.workers.UvicornWorker --bind ${PARTNER_HOST}:${PARTNER_PORT}
+    # Wait until the app user can create tables in the app database, not only until the server answers. The grants come
+    # from the postgres-init Job, which runs alongside this pod. PGPASSWORD is mapped from the pod's own secret env.
+    postgresCheckerInit:
+      args:
+        - -c
+        - |-
+          export PGPASSWORD="${REGISTRY_PARTNER_API_DB_PASSWORD}"
+          until [ "$(psql -h "${REGISTRY_PARTNER_API_DB_HOSTNAME}" -p "${REGISTRY_PARTNER_API_DB_PORT:-5432}" -U "${REGISTRY_PARTNER_API_DB_USERNAME}" -d "${REGISTRY_PARTNER_API_DB_DBNAME:-registrydb}" -tAc "select has_schema_privilege(current_user,'public','CREATE')")" = t ]; do sleep 3; done
     image:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/partner-api
       tag: 262e0d949a99@sha256:c650ba8b7e50bda7def4d3b8aa0c7e9399d498bb55676000e86af50342d8dff3

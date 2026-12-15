@@ -6,14 +6,14 @@ import pytest
 from test_jenkins_deployment import ECR, TAG, deployment, release  # noqa: F401,F811  pytest fixture
 
 
-def test_prepare_repairs_saved_dev_routes_and_approved_service_binding(release):  # noqa: F811
+def test_prepare_applies_reviewed_dev_routes_and_service_binding(release):  # noqa: F811
     reference = {"secretKeyRef": {"name": "existing-client", "key": "client_secret"}}
     values = {"global": {"registryHostname": "farmer-registry.development.oanstaging.com"},
               "registry": {"staffApi": {"envVars": {
                   "REGISTRY_STAFF_PORTAL_API_MASTER_DATA_API_URL": "http://wrong-namespace",
                   "REGISTRY_STAFF_PORTAL_API_MASTER_DATA_CLIENT_ID": "existing-client"},
                   "envVarsFrom": {"REGISTRY_STAFF_PORTAL_API_MASTER_DATA_CLIENT_SECRET": reference,
-                                  "REGISTRY_STAFF_PORTAL_API_DB_PASSWORD": reference}}}}
+                                  "REGISTRY_STAFF_PORTAL_API_DB_PASSWORD": {"secretKeyRef": {"name": "config-db", "key": "password"}}}}}}
     previous = copy.deepcopy(values)
     prepared = deployment.prepare(values, release[0], ECR, TAG)
     staff = prepared["registry"]["staffApi"]
@@ -22,9 +22,9 @@ def test_prepare_repairs_saved_dev_routes_and_approved_service_binding(release):
     assert staff["envVars"]["REGISTRY_STAFF_PORTAL_API_MASTER_DATA_CLIENT_ID"] == "farmer-registry-staff-portal"
     assert staff["envVarsFrom"]["REGISTRY_STAFF_PORTAL_API_MASTER_DATA_CLIENT_SECRET"] == {
         "secretKeyRef": {"name": "farmer-registry-staff-portal", "key": "client_secret", "optional": False}}
-    # Installed Secret wiring takes precedence over stale saved values.
+    # The manifest is a validation baseline and cannot replace configured Secret references.
     assert staff['envVarsFrom']['REGISTRY_STAFF_PORTAL_API_DB_PASSWORD'] == {
-        'secretKeyRef': {'name': 'farmer-registry', 'key': 'farmer-registry-db-user'}}
+        'secretKeyRef': {'name': 'config-db', 'key': 'password'}}
     assert values == previous
     assert "keycloakBaseUrl" not in prepared["global"]
     assert deployment.location_overlay("staging-legacy") == {}

@@ -234,47 +234,25 @@ def test_registry_provenance_rejects_wrong_or_missing_image_digest(tmp_path, mon
         deployment.registry_provenance(ECR, "abcdef012345", commit)
 
 
-def test_prepare_retains_values_and_worker_awe_secrets(release):
+def test_prepare_uses_dev_config_and_keeps_awe_secret_refs_and_dashboard_image(release):
     values = {"global": {"registryHostname": "registry.farmer-dev.oanstaging.com"},
               "dashboardApi": {"image": {"tag": "existing"}},
-              "registry": {"staffUi": {"envVars": {"COOKIE_DOMAIN": ".qa.oanstaging.com"}}}}
+              "registry": {"staffUi": {"envVars": {"COOKIE_DOMAIN": ".development.oanstaging.com"}},
+                           "celeryWorker": {"envVars": {"REGISTRY_CELERY_WORKERS_AWE_BASE_URL": "http://reviewed-awe"}}}}
     result = deployment.prepare(values, release[0], ECR, TAG)
-    assert "celeryWorker" not in values["registry"], "Must not mutate source values"
+    assert "envVarsFrom" not in values["registry"]["celeryWorker"], "Must not mutate source values"
     worker = result["registry"]["celeryWorker"]
-    assert worker["envVars"]["REGISTRY_CELERY_WORKERS_AWE_BASE_URL"] == "http://commons-services-awe"
+    assert worker["envVars"]["REGISTRY_CELERY_WORKERS_AWE_BASE_URL"] == "http://reviewed-awe"
     assert worker["envVarsFrom"]["REGISTRY_CELERY_WORKERS_AWE_CLIENT_SECRET"]["secretKeyRef"]["key"] == "client_secret"
     assert result['dashboardApi']['image'] == {'repository': 'independent/dashboard', 'tag': 'existing', 'digest': None}
-    assert result["registry"]["staffUi"]["envVars"]["COOKIE_DOMAIN"] == ".qa.oanstaging.com"
+    assert result["registry"]["staffUi"]["envVars"]["COOKIE_DOMAIN"] == ".development.oanstaging.com"
     assert result["registry"]["dbSeed"]["loadSampleData"] is True  # sample farmers on New Dev, as Crop and Livestock
     assert result["registry"]["dbSeed"]["loadImages"] is False
     assert result["registry"]["sanity"]["runE2e"] is False
     assert result["analytics"]["reportingViews"]["generate"] is False
 
 
-def test_prepare_keeps_the_partner_api_dci_settings_the_chart_adds(release, monkeypatch):
-    # Installed workloads lack the new DCI settings, so reconcile_dev nulls them in both maps.
-    monkeypatch.setattr(deployment, "reconcile_dev", lambda values, before, *a: values["registry"].setdefault("partnerApi", {}).update(
-        envVars={"REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS": None}, envVarsFrom={"REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS": None}))
-    values = {"global": {"registryHostname": "registry.farmer-dev.oanstaging.com"}}
-    partner = deployment.prepare(values, release[0], ECR, TAG)["registry"]["partnerApi"]
-    assert json.loads(partner["envVars"]["REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS"])["FID"] == "functional_record_id"
-    assert json.loads(partner["envVars"]["REGISTRY_PARTNER_API_DCI_ALLOWED_SEARCH_FIELDS"])
-    assert "REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS" not in partner["envVarsFrom"]
-
-
 REFERENCE = "REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT"
-
-
-def test_prepare_sets_the_reference_format_the_chart_adds(release, monkeypatch):
-    # The installed workloads lack it, or carry it empty, so reconcile_dev would keep it that way.
-    monkeypatch.setattr(deployment, "reconcile_dev", lambda values, before, *a: [
-        values["registry"].setdefault(component, {}).update(envVars={REFERENCE: None}, envVarsFrom={REFERENCE: None})
-        for component in ("staffApi", "partnerApi", "celeryWorker")])
-    values = {"global": {"registryHostname": "registry.farmer-dev.oanstaging.com"}}
-    registry = deployment.prepare(values, release[0], ECR, TAG)["registry"]
-    for component in ("staffApi", "partnerApi", "celeryWorker"):
-        assert registry[component]["envVars"][REFERENCE] == "{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}"
-        assert REFERENCE not in registry[component]["envVarsFrom"]
 
 
 @pytest.mark.parametrize("suffix", ["staff-portal-api", "partner-api", "celery-worker"])
@@ -303,34 +281,41 @@ def test_wrong_environment_is_rejected(release):
         deployment.prepare({"global": {"registryHostname": "registry.production.example"}}, release[0], ECR, TAG)
 
 
-def test_prepare_retains_installed_dev_gateways_missing_from_saved_values(release):
-    before = copy.deepcopy(release[0])
-    routes = [("staff-portal-ui", ("staffUi",)), ("staff-portal-api", ("staffApi",)),
-              ("partner-api", ("partnerApi",)), ("id-generator", ("idgenerator", "idGenerator"))]
-    before[:] = [doc for doc in before if doc["kind"] != "VirtualService"]
-    for suffix, _ in routes:
-        before.append({"kind": "VirtualService", "metadata": {"name": "farmer-registry-" + suffix},
-                       "spec": {"hosts": [suffix + ".development.example"],
-                                "gateways": ["istio-system/development"]}})
-    values = {"global": {"registryHostname": "farmer-registry.development.oanstaging.com"}}
-    original = copy.deepcopy(values)
+def test_dev_configuration_replaces_installed_notification_values(release):
+    before, after = release
+    stale = {"NOTIFICATION_ENABLED": "true", "NOTIFICATION_PROVIDER_URL": "http://old-notifier"}
+    values = {"global": {"registryHostname": "farmer-registry.development.oanstaging.com"},
+              "registry": {component: {"envVars": dict.fromkeys(names, "")}
+                           for component, names in deployment.NOTIFICATION_ENV.items()}}
+    for component, names in deployment.NOTIFICATION_ENV.items():
+        kind, suffix, _ = deployment.COMPONENTS[component]
+        configured = values["registry"][component]["envVars"]
+        if "NOTIFICATION_ENABLED" in configured:
+            configured["NOTIFICATION_ENABLED"] = "false"
+        previous = deployment.index(before)[(kind, deployment.RELEASE + "-" + suffix)]
+        current = deployment.index(after)[(kind, deployment.RELEASE + "-" + suffix)]
+        deployment.pod(previous)["containers"][0]["env"].extend(
+            deployment.env_entry(name, stale.get(name, "http://old-notifier")) for name in names)
+        deployment.pod(current)["containers"][0]["env"].extend(
+            deployment.env_entry(name, configured[name]) for name in names)
+    old_staff = deployment.pod(before[0])["containers"][0]["env"]
+    old_staff.append(deployment.env_entry("OBSOLETE_OVERRIDE", "old"))
     prepared = deployment.prepare(values, before, ECR, TAG)
-    for _, path in routes:
-        target = prepared["registry"]
-        for part in path:
-            target = target[part]
-        assert target["istio"]["virtualservice"]["gateway"] == "istio-system/development"
-    assert values == original
+    assert prepared["registry"]["staffApi"]["envVars"]["NOTIFICATION_ENABLED"] == "false"
+    assert prepared["registry"]["staffApi"]["envVars"]["NOTIFICATION_PROVIDER_URL"] == ""
+    assert "OBSOLETE_OVERRIDE" not in prepared["registry"]["staffApi"]["envVars"]
+    deployment.validate(before, after, ECR, TAG, values=prepared)
+    staff = deployment.pod(after[0])["containers"][0]["env"]
+    next(entry for entry in staff if entry["name"] == "NOTIFICATION_ENABLED")["value"] = "true"
+    with pytest.raises(ValueError, match="notification setting did not render"):
+        deployment.validate(before, after, ECR, TAG, values=prepared)
 
 
-@pytest.mark.parametrize("gateways", [[], ["first", "second"], [None], [""], None, "mesh"])
-def test_prepare_rejects_unrepresentable_installed_gateway(release, gateways):
-    before, _ = release
-    route = next(doc for doc in before if doc["kind"] == "VirtualService")
-    route["spec"]["gateways"] = gateways
-    values = {"global": {"registryHostname": "farmer-registry.development.oanstaging.com"}}
-    with pytest.raises(ValueError, match="Installed gateway cannot be represented"):
-        deployment.prepare(values, before, ECR, TAG)
+def test_dev_gateway_comes_from_configuration(release):
+    values = {"global": {"registryHostname": "farmer-registry.development.oanstaging.com"},
+              "registry": {"staffUi": {"istio": {"virtualservice": {"gateway": "istio-system/development"}}}}}
+    prepared = deployment.prepare(values, release[0], ECR, TAG)
+    assert prepared["registry"]["staffUi"]["istio"]["virtualservice"]["gateway"] == "istio-system/development"
 
 
 def test_dashboard_removal_is_rejected(release):
@@ -346,7 +331,7 @@ def test_db_or_secret_change_is_rejected(release, variable):
     env = deployment.pod(after[0])["containers"][0]["env"]
     next(e for e in env if e["name"] == variable)["value"] = "unexpected"
     with pytest.raises(ValueError, match="environment/Secret"):
-        deployment.validate(before, after, ECR, TAG)
+        deployment.validate(before, after, ECR, TAG, values={"registry": {}})
 
 
 def test_worker_awe_omission_is_rejected(release):

@@ -111,6 +111,16 @@ def test_deployment_requires_the_dev_pin_for_dev(monkeypatch):
         oan_chart.require_deployable('dev')
 
 
+def test_new_dev_values_pin_applies_to_built_charts(tmp_path, monkeypatch):
+    pinned = oan_chart.values_url("dev")
+    built_pin = tmp_path / "pin.json"
+    built_pin.write_text('{"version": "1.0.5-develop.1"}', encoding="utf-8")
+    monkeypatch.setenv("OAN_BUILT_CHART_PIN", str(built_pin))
+    assert oan_chart.profile("dev")["version"] == "1.0.5-develop.1"
+    assert oan_chart.values_url("dev") == pinned
+    assert pinned[0].endswith("/environments/dev/values/farmer.yaml")
+
+
 def test_staging_pin_is_the_dev_chart_made_for_staging():
     dev, staging = oan_chart.profile('dev'), oan_chart.profile('staging')
     assert (staging['environment'], staging['namespace'], staging['release']) == ('staging', 'farmer', 'farmer-registry')

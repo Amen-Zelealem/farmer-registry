@@ -584,6 +584,70 @@ def test_submit_waits_when_master_data_cannot_check_the_farmer_s_codes(monkeypat
     assert "Reference choices are unavailable" in error.value.message
 
 
+def _submit_with_household(monkeypatch, farmer_is_head, member_rows):
+    """Run Submit's check on a farmer who holds a new household and these members, with the
+    checks that need Master Data or other farmers' records answering "nothing wrong"."""
+    import sys
+    import types
+
+    from openg2p_registry_farmer_extension.register_domain import models, services
+    from openg2p_registry_farmer_extension.register_domain.services import (
+        coded_values,
+        form_integrity,
+    )
+
+    async def load():
+        return {}, {}, {}
+
+    async def unique(*args, **kwargs):
+        return None
+
+    async def checked(records, say, register="Farmer"):
+        return [], False
+
+    for name in ("openg2p_registry_extensions", "openg2p_registry_extensions.register_domain"):
+        monkeypatch.setitem(sys.modules, name, sys.modules.get(name) or types.ModuleType(name))
+    monkeypatch.setitem(sys.modules, "openg2p_registry_extensions.register_domain.models", models)
+    monkeypatch.setattr(services, "_load", load)
+    monkeypatch.setattr(form_integrity, "check_fayda_id_unique", unique)
+    monkeypatch.setattr(form_integrity, "check_rid_unique", unique)
+    monkeypatch.setattr(coded_values, "stored_value_check", checked)
+    farmer = models.G2PIntakeFormFarmer(
+        internal_record_id="f-1", submission_id="s-1", is_household_head=farmer_is_head,
+        link_internal_record_id="hh-1", first_name="Abebe", last_name="Tadesse", birth_date="1980-03-15",
+        gender="MALE")
+    household = models.G2PIntakeFormHousehold(internal_record_id="hh-1", submission_id="s-1",
+                                              household_head="Abebe Tadesse")
+    members = [models.G2PIntakeFormHouseholdMember(submission_id="s-1", **row) for row in member_rows]
+    session = _Rows([farmer], [household], members)
+    _run(hi.check_farmer_submission("s-1", session, submission=SimpleNamespace(), required=[]))
+
+
+_FARMER_ROW = {"first_name": "Abebe", "last_name": "Tadesse", "birth_date": "1980-03-15", "gender": "MALE"}
+_SPOUSE_ROW = {"first_name": "Almaz", "last_name": "Tadesse", "birth_date": "1984-07-02", "gender": "FEMALE"}
+
+
+def test_submit_refuses_a_second_member_marked_as_head_when_the_farmer_answered_yes(monkeypatch):
+    members = [{**_FARMER_ROW, "is_head": False}, {**_SPOUSE_ROW, "is_head": True}]
+    with pytest.raises(G2PRegistryException) as error:
+        _submit_with_household(monkeypatch, True, members)
+    assert "Almaz Tadesse is marked as the head" in error.value.message
+    assert "Mark only Abebe Tadesse as the head" in error.value.message
+
+
+def test_submit_refuses_the_farmer_s_own_row_marked_as_head_when_the_farmer_answered_no(monkeypatch):
+    members = [{**_FARMER_ROW, "is_head": True}, {**_SPOUSE_ROW, "is_head": False}]
+    with pytest.raises(G2PRegistryException) as error:
+        _submit_with_household(monkeypatch, False, members)
+    assert "Abebe Tadesse is marked as the head" in error.value.message
+    assert "answered No to Household Head" in error.value.message
+
+
+def test_submit_accepts_members_without_a_head_when_the_farmer_answered_no(monkeypatch):
+    members = [{**_FARMER_ROW, "is_head": False}, {**_SPOUSE_ROW, "is_head": False}]
+    _submit_with_household(monkeypatch, False, members)  # no refusal
+
+
 def test_submit_checks_again_a_code_saved_while_master_data_was_down(monkeypatch):
     """Outage, a save with a code not on the list (not checked then), recovery, Submit: refused."""
     import sys

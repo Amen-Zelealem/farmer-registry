@@ -31,6 +31,8 @@ from .salvage import salvage
 from .upstream_messages import MDS_UNAVAILABLE, reword
 
 FARMER_REGISTER_MNEMONIC = "Farmer"
+# Written by ingestion only (save_intake_form_submission).
+PROVENANCE_FIELDS = frozenset({"import_source", "odk_instance_id"})
 # The errors a rule raises for an answer (validation_error, core's parent link).
 _REFUSALS = {G2PRegistryErrorCodes.REQUEST_VALIDATION_ERROR.value[1], G2PRegistryErrorCodes.INVALID_REQUEST.value[1]}
 
@@ -253,6 +255,14 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
     and the required fields of every registry's form (required_fields.py, ahead
     of the platform's service so its save check runs before the platform's; the
     approval guard stays first, test_direct_approval.py)."""
+
+    async def save_intake_form_submission(self, *args, section_payload, **kwargs):
+        """The staff portal's save. Where a record came from is ingestion's to
+        write (it saves with its own session): no section shows these fields, so
+        a change request refuses them, and this save drops them."""
+        rows = [{key: value for key, value in (row or {}).items() if key not in PROVENANCE_FIELDS}
+                for row in section_payload or []]
+        return await super().save_intake_form_submission(*args, section_payload=rows, **kwargs)
 
     async def finalize_submission_with_session(self, submission_id: str, session, *args, **kwargs):
         submission = await self._get_submission_or_error(submission_id, session)
@@ -518,6 +528,10 @@ async def check_farmer_submission(submission_id: str, session, submission=None, 
             problems.extend(wrong)
             if unchecked:
                 problems.append(_Say(messages).text("upstream_mds_unavailable", MDS_UNAVAILABLE))
+        if farmer is not None and households:
+            # The head ticked among a new household's members agrees with the
+            # farmer's Household Head answer.
+            problems.extend(member_head_problems(farmers, members, messages))
         if farmer is not None and as_bool(farmer.is_household_head):
             household = households[0] if households else None
             if household is not None and farmer.link_internal_record_id in (None, "", household.internal_record_id):

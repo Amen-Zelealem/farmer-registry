@@ -245,5 +245,96 @@ class PulaDocumentTests(unittest.TestCase):
         self.assertNotIn('from ...odk', text)
 
 
+def update(**overrides):
+    value = {'functional_record_id': 'FR-0000000001', 'import_source': 'PULA', 'section': 'farmer_phones',
+             'sections': {'farmer_phones': [{'phone_number': '911000001', 'phone_type': 'primary'}]}}
+    value.update(overrides)
+    return value
+
+
+class UpdateSectionsTests(unittest.TestCase):
+    """G2PDciFarmerUpdateEnricherService: one section of one registered farmer, from any source."""
+
+    def test_registered_update_refuses_legacy_id_before_lookup(self):
+        from unittest.mock import MagicMock
+
+        session = MagicMock()
+        with self.assertRaisesRegex(ValueError, 'exactly 10 digits'):
+            sections.G2PDciFarmerUpdateEnricherService().enrich(
+                update(functional_record_id='FR-000000000001', pula_id='ET-1'), session)
+        self.assertEqual(session.mock_calls, [])
+
+    def test_registered_update_targets_the_matching_farmer(self):
+        from unittest.mock import MagicMock
+
+        session = MagicMock()
+        session.execute.return_value.scalars.return_value.all.return_value = ['farmer-1']
+        session.execute.return_value.all.return_value = [('phone-1', '911000001')]
+        result = sections.G2PDciFarmerUpdateEnricherService().enrich(update(), session)
+        lookup = session.execute.call_args_list[0].args[0]
+        self.assertIn('FR-0000000001', lookup.compile().params.values())
+        self.assertEqual(result['oan_intake_sections']['farmer_phones'][0]['internal_record_id'], 'phone-1')
+
+    def test_one_section_named_by_section(self):
+        name, rows, source = sections.prepare_update(update())
+        self.assertEqual((name, source), ('farmer_phones', 'PULA'))
+        self.assertEqual(rows, [{'phone_number': '911000001', 'phone_type': 'primary'}])
+        for bad in (update(section='farmer_email'),
+                    update(sections={'farmer_phones': [{}], 'farmer_email': [{}]}),
+                    update(sections={})):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'section'):
+                sections.prepare_update(bad)
+
+    def test_every_update_source_and_only_those(self):
+        for source in ('PULA', 'NIDP', 'NRLAIS', 'pula'):
+            self.assertEqual(sections.prepare_update(update(import_source=source))[2], source.upper())
+        for source in (None, '', 'ODK', 'OTHER'):
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, 'import_source'):
+                sections.prepare_update(update(import_source=source))
+
+    def test_household_and_land_children_are_not_updated_here(self):
+        for name in ('farmer_household_lookup', 'household_information', 'hh_members',
+                     'farmer_crops_intake', 'g2p_anything'):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'may change'):
+                sections.prepare_update(update(section=name, sections={name: [{}]}))
+
+    def test_ids_and_actions_are_set_here_not_by_the_partner(self):
+        value = update(sections={'farmer_phones': [{'phone_number': '9', 'internal_record_id': 'someone-elses',
+                                                    'link_internal_record_id': 'x', 'edit_action': 'DELETE'}]})
+        (row,) = sections.prepare_update(value)[1]
+        self.assertEqual(row, {'phone_number': '9'})
+
+    def test_a_known_phone_is_changed_and_a_new_one_added(self):
+        rows = sections.match_child_rows('farmer_phones', [{'phone_number': '911'}, {'phone_number': '922'}],
+                                         'FARMER', {'911': 'PHONE-1'})
+        self.assertEqual(rows[0], {'phone_number': '911', 'internal_record_id': 'PHONE-1', 'edit_action': 'UPDATE'})
+        self.assertEqual((rows[1]['edit_action'], rows[1]['link_internal_record_id']), ('ADD', 'FARMER'))
+        self.assertNotIn(rows[1]['internal_record_id'], ('PHONE-1', 'FARMER'))
+
+    def test_lands_match_on_land_id_and_a_land_without_one_is_added(self):
+        rows = sections.match_child_rows('farmer_lands', [{'land_id': 'A'}, {'land_size': 1}], 'F', {'A': 'LAND-A'})
+        self.assertEqual((rows[0]['internal_record_id'], rows[0]['edit_action']), ('LAND-A', 'UPDATE'))
+        self.assertEqual(rows[1]['edit_action'], 'ADD')
+
+    def test_a_phone_needs_its_number_and_a_value_is_given_once(self):
+        with self.assertRaisesRegex(ValueError, 'phone_number'):
+            sections.match_child_rows('farmer_phones', [{'phone_type': 'primary'}], 'F', {})
+        with self.assertRaisesRegex(ValueError, 'twice'):
+            sections.match_child_rows('farmer_lands', [{'land_id': 'A'}, {'land_id': 'A'}], 'F', {})
+
+    def test_actors_match_the_ingest_services(self):
+        from openg2p_registry_farmer_extension.ingestion_pipeline.nidp_ingest import NIDP_ACTOR
+        from openg2p_registry_farmer_extension.ingestion_pipeline.nrlais_ingest import NRLAIS_ACTOR
+        self.assertEqual(sections.SOURCE_ACTORS['NIDP'], NIDP_ACTOR)
+        self.assertEqual(sections.SOURCE_ACTORS['NRLAIS'], NRLAIS_ACTOR)
+
+    def test_a_dci_update_record_goes_on_unchanged(self):
+        from unittest.mock import MagicMock
+
+        record = {'identifier': [{'identifier_type': 'FAN', 'identifier_value': '1000000000000001'}]}
+        session = MagicMock()
+        self.assertIs(sections.G2PDciFarmerUpdateEnricherService().enrich(record, session), record)
+        session.execute.assert_not_called()
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,14 +1,13 @@
-"""Publish a farmer again once it has its functional id, when its first notice went out without it.
+"""Publish a farmer once its first outgestion snapshot has been given a Farmer ID.
 
 Upstream gap (registry-platform): the intake ingest worker inserts a register row with the
 placeholder functional_record_id "TEMP-<hex>", queues the id allocation and fans out
 outgestion from that row at once. The functional-id allocation worker later writes the FR- id
-on the live row, but never fans out again. So every farmer's first notice carries TEMP-, and
-the Crop and Livestock receivers refuse it (they accept only an FR- Farmer ID). Only a
-later approved change, which fans out from the live row, sends the FR- id.
+on the live row, but never fans out again. The first snapshot therefore carries TEMP-,
+which is suppressed by the Farmer notice publisher.
 
 This task closes that gap without touching platform code or tables directly. It finds Farmer
-rows whose live functional id is FR- while every outgestion snapshot of them carries TEMP-,
+rows whose live functional id has ten digits after FR- and whose earlier snapshot carries TEMP-,
 and fans out once more from the live row through the platform's fanout_outgest_rows, with the
 JSON-safe hierarchy the extension's own paths use (outgest_json.fanout_outgest_rows_json).
 The platform's transformation and publish workers then send the notice as usual.
@@ -17,8 +16,8 @@ The platform keys an outgestion payload by "<source id>:<register id>:<internal 
 There is no change request behind a re-publish, so the source id is a re-publish id,
 "republish-fr-id:<internal record id>", passed in change_request_id (the payload tables have no
 foreign key on it). That id names the farmer only once, so a farmer is re-published at most once.
-The notice's event_id carries the functional id (see the templates), so the FR- notice never
-shares an event id with the TEMP- one, and a receiver that drops known event ids keeps it.
+The notice's event_id carries the functional id (see the templates), so the FR- notice also
+has a distinct event id from TEMP- notices sent by earlier releases.
 
 The worker registers the task, and the beat producer schedules it on the worker queue. Both
 processes import this module through CELERY_IMPORTS (worker.py).
@@ -26,6 +25,7 @@ processes import this module through CELERY_IMPORTS (worker.py).
 
 import asyncio
 import logging
+import re
 import sys
 from datetime import UTC, datetime, timedelta
 
@@ -41,6 +41,11 @@ SCAN_DAYS = 30
 FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 SOURCE_PREFIX = "republish-fr-id:"
 CHANGED_BY = "system:republish-fr-id"
+FARMER_ID_PATTERN = r"^FR-[0-9]{10}$"
+
+
+def is_publishable_farmer_id(value: object) -> bool:
+    return isinstance(value, str) and re.fullmatch(FARMER_ID_PATTERN, value) is not None
 
 # Farmers with an FR- id now whose every snapshot carries TEMP-, and no re-publish payload yet.
 # Random order: a farmer whose fan-out keeps failing (logged as a warning on every run) never
@@ -48,7 +53,7 @@ CHANGED_BY = "system:republish-fr-id"
 PENDING_SQL = """
 SELECT f.internal_record_id
 FROM g2p_register_farmers f
-WHERE f.functional_record_id LIKE 'FR-%'
+WHERE f.functional_record_id ~ :farmer_id_pattern
   AND EXISTS (
     SELECT 1 FROM outgoing_raw_data o
     JOIN outgoing_raw_data_payloads p ON p.payload_id = o.payload_id
@@ -79,7 +84,8 @@ def payload_id(internal_record_id: str, register_id: str = FARMER_REGISTER_ID) -
 
 def pending_params(limit: int = BATCH_SIZE, now: datetime | None = None) -> dict:
     since = (now or datetime.now(UTC).replace(tzinfo=None)) - timedelta(days=SCAN_DAYS)
-    return {"register_id": FARMER_REGISTER_ID, "prefix": SOURCE_PREFIX, "limit": limit, "since": since}
+    return {"register_id": FARMER_REGISTER_ID, "prefix": SOURCE_PREFIX, "limit": limit, "since": since,
+            "farmer_id_pattern": FARMER_ID_PATTERN}
 
 
 def add_schedule(beat_app, worker_queue: str) -> None:
@@ -141,6 +147,8 @@ async def _republish(session_maker, fanout=None, queries=None) -> int:
         definition = await queries.definition(session)
         for internal_record_id in ids:
             row = await queries.farmer(session, internal_record_id)
+            if not is_publishable_farmer_id(getattr(row, "functional_record_id", None)):
+                continue
             try:
                 await fanout(
                     definition, row, session,

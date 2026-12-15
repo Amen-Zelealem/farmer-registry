@@ -32,3 +32,13 @@ SET "context_field_names" = ((CASE WHEN json_typeof("context_field_names"::json)
 WHERE "policy_key" IN ('registry.intake_form.farmer.default', 'registry.change_request.farmer.default')
   AND NOT ((CASE WHEN json_typeof("context_field_names"::json) = 'array'
                  THEN "context_field_names"::jsonb ELSE '[]'::jsonb END) ? 'import_source');
+
+-- 61_partner_auto_approve.sql reads change_source (awe_change_source.py): add it to the farmer
+-- change requests' context fields, keeping any other field listed. A no-op once it is there.
+UPDATE "public"."g2p_registry_awe_policy_configurations"
+SET "context_field_names" = ((CASE WHEN json_typeof("context_field_names"::json) = 'array'
+                                   THEN "context_field_names"::jsonb ELSE '[]'::jsonb END)
+                             || '["change_source"]'::jsonb)::json
+WHERE "policy_key" = 'registry.change_request.farmer.default'
+  AND NOT ((CASE WHEN json_typeof("context_field_names"::json) = 'array'
+                 THEN "context_field_names"::jsonb ELSE '[]'::jsonb END) ? 'change_source');

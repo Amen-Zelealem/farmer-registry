@@ -1039,7 +1039,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "knows_exact_birth_date": "Knows the exact date of birth",
  "commodities_past_two_years": "Commodities produced in the past two years",
  "livestock_types_owned": "Livestock types owned",
- "relationship_to_household_head": "Relationship to the household head",
  "farmer_reference_id": "Reference ID Section",
  "import_source": "Import source",
  "farmer_gps_location": "Farmer Location Information",

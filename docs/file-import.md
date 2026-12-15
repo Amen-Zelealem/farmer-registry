@@ -80,7 +80,7 @@ the resulting intakes needs the usual approval roles; an upload approves nothing
 
 ## For staff: preparing and uploading a file
 
-1. Download the template workbook from
+1. Download the template workbook: **Download sample file** in the **Import from file** dialog, or from
    [oan.closedroominc.qzz.io/import-templates/](https://oan.closedroominc.qzz.io/import-templates/). The link is
    also in the **Farmer intake** import configuration's description (Configuration → Register → File Import).
 2. Fill one farmer per row on the **Farmer intake** sheet. Keep the header row as it is.
@@ -133,7 +133,7 @@ openg2p-data commit the registry seeds, so a code the workbook offers is a code 
 - A blank cell means "not given".
 - Numbers use a decimal point and no thousands separator. Dates are `YYYY-MM-DD`; a time after the date, as Excel
   writes it, is dropped.
-- Never put a Farmer ID in the file. The platform generates it on approval, and the template ignores any such column.
+- Never put a Farmer ID in the file. The platform generates it on approval as `FR-` followed by ten digits, and the template ignores any such column.
 
 ## Farmer intake column reference
 
@@ -258,7 +258,8 @@ LIMIT 50;
 |---|---|---|
 | **Farmer intake** is not offered under Import from file | The import configuration row is missing because this release's db-seed has not run | Redeploy the Farmer registry through Jenkins; the seed upserts the row |
 | File `FAILED` with an error about the sender or partner | The `Staff Portal` sender is not an active partner in Partner Management | Have the partner created in Commons Partner Management (shared with Crop and Livestock) and upload again |
-| File `FAILED` with an error reading the file | Unsupported format, a CSV that is not UTF-8, or the data not on the first sheet | Save from the template as `.xlsx`, data on the first sheet |
+| Upload refused: "cannot be imported", "is not an Excel workbook", "is not UTF-8 text" or "the largest file" | The file is not an `.xlsx` or UTF-8 `.csv` made from the template, or is over the size limit | Save from the template as `.xlsx` (or UTF-8 `.csv`); split a large file |
+| File `FAILED` with an error reading the file | The data not on the first sheet, or a file the worker cannot parse | Save from the template as `.xlsx`, data on the first sheet |
 | Rows `FAILED` at transformation with `column … must be …` | A value the template refuses | Fix that column in those rows and upload only the fixed rows |
 | Rows `FAILED` at transformation with a missing-template error | The template document is not in the templates bucket | Redeploy; the seed uploads `farmer_file_import_intake.j2` |
 | Every intake is a draft | A field every farmer must have is empty in the file | Complete the fields named in the remarks and submit |
@@ -323,9 +324,13 @@ new `import-templates/farmer_intake_import_template.xlsx` there when the change 
 ## Limits, security and personal data
 
 - **Formats.** The platform reads `.csv`, `.tsv`, `.xlsx`, `.xls`, `.json`, `.jsonl` and `.xml`. The Farmer template
-  maps flat rows, so use `.xlsx` or `.csv`.
-- **File size.** Keep files to a few thousand rows. The worker processes rows one at a time, and a smaller file is
-  easier to correct when some rows fail.
+  maps flat rows, so the upload accepts only `.xlsx` and `.csv`. The file is checked before it is stored
+  (`import_file_upload.py`): the extension, and that the content matches it (an Excel workbook, or UTF-8 text for a
+  CSV). An image, a PDF or a renamed file is refused at once with a message naming the allowed formats.
+- **File size.** At most 5 MB per file (`REGISTRY_EXTENSIONS_IMPORT_FILE_UPLOAD_MAX_BYTES`; the allowed extensions
+  are `REGISTRY_EXTENSIONS_IMPORT_FILE_UPLOAD_ALLOWED_EXTENSIONS`). A larger file is refused with its size and the
+  limit. Keep files to a few thousand rows: the worker processes rows one at a time, and a smaller file is easier to
+  correct when some rows fail.
 - **One farmer per row.** Multi-record sections (crops, livestock, extra household members, more than one land) are
   added in the staff portal.
 - **No direct register writes.** An upload can only create intakes; approval rules, deduplication and Farmer ID

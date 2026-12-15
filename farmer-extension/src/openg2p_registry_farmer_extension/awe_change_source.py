@@ -1,0 +1,50 @@
+"""Where a change request comes from, in its AWE context: change_source.
+
+AWE decides a stage's skip_if on the request's context alone, which holds the section and the
+change's own fields, not who made the change. 61_partner_auto_approve.sql skips every stage of
+an NRLAIS land change and of an NIDP profile change, so AWE approves it at once
+(all_stages_skipped), keeps it in its history, and calls the registry back, which approves the
+change request as it does an officer's decision.
+
+change_source is set only by the registry's own code, around its own create_change_request
+call (marked), never from the change request's fields: a Staff API caller chooses created_by
+and source_partner_id (sender_app_mnemonic), so those cannot say where a change came from.
+- NRLAIS: NrlaisIngestService._create_change_request, for NRLAIS's signed message
+  (nrlais_ingest.py) and the Lands table's Validate (land_validate.py), whose values the
+  registry looked up in NRLAIS itself;
+- NIDP: nidp_ingest.apply_result, for the dedup service's signed Fayda result.
+"""
+import contextvars
+from contextlib import contextmanager
+
+CONTEXT_FIELD = "change_source"
+_source: contextvars.ContextVar[str | None] = contextvars.ContextVar("oan_change_source", default=None)
+
+
+@contextmanager
+def marked(source: str):
+    """Change requests created inside this block carry change_source `source`."""
+    token = _source.set(source)
+    try:
+        yield
+    finally:
+        _source.reset(token)
+
+
+def install() -> None:
+    """Add change_source to the context of a marked change request's approval request."""
+    from openg2p_registry_core.services.g2p_awe_integration_service import G2PAweIntegrationService
+
+    original = G2PAweIntegrationService.start_change_request_workflow
+    if getattr(original, "_oan_change_source", False):
+        return
+
+    async def start_change_request_workflow(self, session, change_request, change_payload, **kwargs):
+        source = _source.get()
+        if source:
+            # Only the context is built from this list (policy context_field_names).
+            change_payload = [*(change_payload or []), {CONTEXT_FIELD: source}]
+        return await original(self, session, change_request, change_payload, **kwargs)
+
+    start_change_request_workflow._oan_change_source = True
+    G2PAweIntegrationService.start_change_request_workflow = start_change_request_workflow

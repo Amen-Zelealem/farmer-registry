@@ -6,6 +6,26 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Added
+
+- Intakes entered in the staff UI get the NRLAIS and Fayda lookups the Partner API's enrichers give: the Celery
+  worker looks up in NRLAIS the lands of submitted intakes with no NRLAIS answer and saves the answer on the form
+  (`land_recheck.py`), and the Fayda recheck also takes submitted intakes whose Fayda ID was never checked
+  (`fayda_recheck.py`).
+- A Pula update to a registered farmer (named by `functional_record_id`) is made a change request by the Partner
+  API at once (`pula_ingest.py`), as NRLAIS's and NIDP's are: one change request of all the section's rows,
+  created by Pula Integration, with its AWE workflow started. A phone or land the farmer has is changed and any
+  other is added. The platform's change request worker kept only the first row, as "system", with no workflow.
+
+### Changed
+
+- NRLAIS land changes and NIDP Fayda profile changes to a registered farmer, and the Lands table's Validate, are
+  approved by AWE itself: every stage skips for these by their `change_source` and section (`awe_change_source.py`,
+  `awe_meta_data/61_partner_auto_approve.sql`), so each is approved at once and kept in AWE's history. The
+  `nrlais-approver` and `nidp-approver` accounts' rules are gone, as are `REGISTRY_EXTENSIONS_PARTNER_UPDATE_MODE`
+  and its per-source settings.
+- The dedup service's Fayda result for a farmer still on a draft or pending form is saved on the form (`nidp_ingest.save_on_form`), as NRLAIS and Pula updates are; the answer is `intake-form:<submission id>`.
+
 ### Removed
 
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
@@ -24,12 +44,13 @@ the git log and the pull requests.
 - Form, tab, register and screen-text definitions are written once, as rows, in `meta_data/register-metadata/` and `registry_languages.sql`. The 34 patch files that rewrote them after seeding are gone. A seeded database is unchanged.
 ### Added
 
+- Farmer record: the Fayda ID verification card is back on the Farmer tab, after the identity.
 - Staff portal roles approve through the workflow engine: Data Validator (change requests) or Intake Validator
   (intake) at stage 1 and Data Supervisor at stage 2, as AWE role rules on the staff portal client
   (`awe_meta_data/70_staff_role_approvers.sql`). Before, only the named officers and `admin` were ever assigned an
   approval task, so a Data Supervisor saw no Approve or Reject buttons.
 - ODK and Pula intakes look their lands up in NRLAIS directly; a land NRLAIS gives no answer for goes to the land service (`POST /v1/lookups`). Off until `OAN_NRLAIS_BASE_URL` and `OAN_NRLAIS_API_KEY` are set on the Celery worker.
-- Lands table: a Validate button re-checks a land in NRLAIS. A land on a form gets the values at once; a land of the register gets a change request that the land service's NRLAIS approver approves once NRLAIS confirms the values.
+- Lands table: a Validate button re-checks a land in NRLAIS. A land on a form gets the values at once; a land of the register gets a change request that AWE approves at once.
 - Guard tests for contracts between files that nothing checks at runtime (#342, #343, #344):
   - base model columns match the platform pin;
   - every seed INSERT has ON CONFLICT;

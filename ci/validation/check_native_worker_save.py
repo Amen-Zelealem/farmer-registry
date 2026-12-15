@@ -265,7 +265,13 @@ def probe(host, mode):
         BaseORMModel.metadata.create_all(Engine.get_engine())
         print(json.dumps({"native_worker_ddl": "PASS", "tables": len(BaseORMModel.metadata.tables)}), flush=True)
     else:
-        asyncio.run(save_probe(Engine, task))
+        from check_native_farmer_outgestion import check_farmer_outgestion
+
+        async def check_worker():
+            await save_probe(Engine, task)
+            await check_farmer_outgestion(Engine, ROOT)
+
+        asyncio.run(check_worker())
 
 
 def permitted_ci(platform, environment):
@@ -341,7 +347,8 @@ def run():
         for ident in reversed(owned):
             try:
                 actual = command("docker", "inspect", ident, "--format", '{{.Id}} {{index .Config.Labels "oan.native-worker-save.owner"}}')
-                assert actual == ident + " " + suffix, "Owned container identity mismatch"
+                if actual != ident + " " + suffix:
+                    raise RuntimeError("Owned container identity mismatch")
                 command("docker", "rm", "--force", ident)
             except (AssertionError, RuntimeError, OSError, subprocess.SubprocessError) as error:
                 failures.append(type(error).__name__)

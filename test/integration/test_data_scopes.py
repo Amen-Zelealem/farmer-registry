@@ -39,7 +39,7 @@ LOAN_PROFILE_GRANT = [
     "farmer_identifiers", "personal_details", "household_location", "land", "land_location", "main_crops"]
 
 FARMER = {
-    "internal_record_id": "i-1", "functional_record_id": "FR-000000000123", "foundational_id": "1234567890123456",
+    "internal_record_id": "i-1", "functional_record_id": "FR-0000000123", "foundational_id": "1234567890123456",
     "first_name": "Abebe", "middle_name": "K", "last_name": "Bekele", "gender": "Male", "birth_date": "1980-01-01",
     "phone_numbers": [{"number": "+251911000000"}], "has_personal_phone": True, "disabled": True,
     "disability_type": "VISUAL", "main_crops": ["teff"], "latitude": 9.1, "longitude": 38.7,
@@ -147,7 +147,7 @@ def test_a_farmer_record_renders_only_the_consented_scopes(published):
     # query reads it), name, sex, birth date, household place, parcels, main crops.
     person = record["farmer_personal_details"]
     identifiers = {i["identifier_type"]: i["identifier_value"] for i in person["member_identifier"]}
-    assert identifiers == {"UIN": "1234567890123456", "FARMER_ID": "FR-000000000123"}
+    assert identifiers == {"UIN": "1234567890123456", "FARMER_ID": "FR-0000000123"}
     assert person["demographic_info"]["name"]["given_name"] == "Abebe"
     assert person["demographic_info"]["sex"] == "male" and person["demographic_info"]["birth_date"] == "1980-01-01"
     assert record["family_details"]["place"]["name"] == "Sheno"

@@ -47,8 +47,10 @@ OAN widget for that variant and upstream's header for everything else.
 Following OpenG2P's review of the previous registry:
 
 - Identifiers are attributes of the farmer, not a table or a section: the Fayda
-  FIN is upstream's `foundational_id`, beside `rid`, `odk_farmer_id` and
-  `pula_id` and the Gen 1 `psut` in personal identification; it is typed on the intake form and
+  ID is the 16-digit FAN, held in upstream's `foundational_id`, beside `rid`,
+  `odk_farmer_id`, `pula_id` and the Gen 1 `psut` in personal identification.
+  The 12-digit FIN is kept in `fin` for migrated data only: Ethiopia follows the
+  FAN, and `fin` is on no screen. The Fayda ID is typed on the intake form and
   verified on the record with the platform's `id-authentication` widget (see
   [Fayda verification](#fayda-verification-of-the-record)). Offline ODK identity
   evidence follows the separate unverified intake approval path. A household
@@ -56,9 +58,8 @@ Following OpenG2P's review of the previous registry:
 - Location stays on the farmer tab.
 - The farmer's `search_text` holds only what a user types to find a farmer: its
   ids and its names in each language (`derived.FARMER_SEARCH_FIELDS`).
-- Dates are entered and stored in the Gregorian calendar with the registry's
-  own date widget, as OpenG2P does (its ODK forms show Ethiopian dates and
-  still record the Gregorian one). Each register lists the dates that keep an
+- Staff enter dates on the registry's own date widget in the Ethiopian calendar;
+  the stored value is the Gregorian date (ODK forms do the same). Each register lists the dates that keep an
   Ethiopian calendar twin (`ethiopic_dates` in `services/derivations.py`), and
   the domain service derives the twin on every way in: birth dates, planting
   dates and livestock count dates.
@@ -83,7 +84,7 @@ registry is the source (`meta_data/registry-outbound-messages-templates/`, templ
 | What | How |
 |---|---|
 | Lookup | the signed, consent-checked DCI search on the partner API. Its response is the farmer extension's own template plus a `farmer_reference` block: every Farmer-tab field except the Fayda verification, the documents and the staff who created or approved the record (identity and other IDs, names in English and the farmer's own language, personal, socio-economic and health details, all phone numbers, email, address, map pin and location), and the photo as its bytes with a SHA-256 (`register_domain/services/dci_photo.py`). Its approval time is the latest approval of the farmer or of one of its phone numbers. `templates/farmer_dci_search_response.j2` is upstream's template unchanged with the block as its last object; `test/unit/test_dci_search_response.py` fails when upstream's template changes until it is copied in again. A Consent Manager policy with scope `farmer_reference` releases that block only; `meta_data/data-scopes/farmer_reference.json` lists its fields |
-| Search keys | a partner (Crop, Livestock, or a system outside OpenG2P) finds a farmer by any ID it has: `FARMER_ID` or `FID` (Farmer ID, `functional_record_id`, every farmer has one), `UIN` / `FAN` / `FIN` (Fayda ID, `foundational_id`, optional) or `RID` (Fayda registration ID, `rid`, optional), as an `idtype-value` query or an `expression` (`$or` for "any of these IDs"). The types are set in the Helm values (`REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS`, `..._DCI_ALLOWED_SEARCH_FIELDS`), not left to the platform defaults. The record's `identifier` lists send each ID the person has under the same type, so a receiver can search again with any of them; the farmer's Farmer ID is sent as `FARMER_ID` (OpenG2P's G2P-5719) and a household member's own ID as `FID`; a farmer without a Fayda ID is never sent with the Farmer ID labelled `UIN` (`test/unit/test_dci_identifiers.py`) |
+| Search keys | a partner (Crop, Livestock, or a system outside OpenG2P) finds a farmer by any ID it has: `FARMER_ID` or `FID` (Farmer ID, `functional_record_id`, every farmer has one), `UIN` / `FAN` (Fayda ID, `foundational_id`, optional; the type name `FIN` reads the same column, not `fin`) or `RID` (Fayda registration ID, `rid`, optional), as an `idtype-value` query or an `expression` (`$or` for "any of these IDs"). The types are set in the Helm values (`REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS`, `..._DCI_ALLOWED_SEARCH_FIELDS`), not left to the platform defaults. The record's `identifier` lists send each ID the person has under the same type, so a receiver can search again with any of them; the farmer's Farmer ID is sent as `FARMER_ID` (OpenG2P's G2P-5719) and a household member's own ID as `FID`; a farmer without a Fayda ID is never sent with the Farmer ID labelled `UIN` (`test/unit/test_dci_identifiers.py`) |
 | Change notice | outgestion publishes `farmer-registry.farmer-profile.changed.v1` (event id, farmer id, FAN and FIN when the farmer has them; no personal details) to the WebSub topic of the same name (Kafka `farmer_registry_farmer_profile_changed_v1`) on every approved farmer change; receivers fetch the details through the lookup |
 | Seed | `LOAD_TEMPLATES=true` uploads both templates (`farmer_dci_search_response.j2`, `farmer_registry_farmer_profile_changed_v1.j2`); the Farmer register's `outgest_applicable` is on |
 
@@ -137,7 +138,7 @@ slot; a saved document keeps its slot, since it is stored under that label.
 
 ### Fayda verification of the record
 
-The farmer's Fayda ID (FIN, 12 digits, or FAN, 16 digits) is typed on the
+The farmer's Fayda ID (the 16-digit FAN) is typed on the
 intake form (`foundational_id`, shown when the farmer has a national ID);
 approval is the control, as for every other value. The record is then verified
 with the platform's own `id-authentication` widget, in the *Fayda verification*
@@ -145,12 +146,12 @@ section of the farmer tab (`register-metadata/g2p_register_sections.sql`): it st
 registrant authentication for the record (`authenticate_registrant`, provider
 `esignet`), opens the eSignet sign-in, and core completes it on
 `/registrant-auth/callback`: it checks that the person who signed in has the
-record's FIN (the eSignet `individual_id`), keeps the `g2p_registrant_authentications`
+record's Fayda ID (the eSignet `individual_id`), keeps the `g2p_registrant_authentications`
 row, and writes the outcome on the record. Core writes that outcome only for a
 register whose model carries its `G2PRegisterAuthentication` mixin, so OAN's
 Farmer model does (`register_domain/models`): `last_authentication_status`,
 `last_authenticated_at`, `authentication_expiry_at`, which the widget shows and
-the name, gender, birth date and FIN widgets lock on `SUCCESS`
+the name, gender, birth date and Fayda ID widgets lock on `SUCCESS`
 (`register-metadata/g2p_register_sections.sql`). Nothing of this is OAN code: the widget, the
 endpoints and the checks are the platform's.
 
@@ -162,7 +163,7 @@ the matching eSignet client are deployment data, provisioned by the chart's
 `registrantAuth` hook (oan-helm, `docs/registry-esignet-onboarding.md`), never
 seed data. With `private_key_jwt` the key must be the PEM text, not DER. The
 adapter must be `esignet`, not `default_oidc`: only the eSignet adapter reads
-userinfo and compares `individual_id` with the FIN. Core keeps the sign-in
+userinfo and compares `individual_id` with the Fayda ID. Core keeps the sign-in
 transactions in Redis, so the staff API needs
 `REGISTRY_CORE_REGISTRANT_AUTH_REDIS_URL`.
 
@@ -243,7 +244,7 @@ name; these map:
 | land `total_land_area`, `land_certificate`, `certficate_provided`, `ownership_type` | land `land_size` (unit `HECTARE`), `certificate_storage_id`, `certificate_provided`, `land_ownership_type` |
 | crop `crop`, `collected_gc`, `illness_type` | crop `commodity`, `planted_date`, `disease_type` |
 | livestock `number_of_livestock`, `collected_gc`, `illness_type` | livestock `head_count`, `collected_date`, `disease_type` |
-| reg ids (Fayda FIN, RID, ODK farmer and member ack ids) | `foundational_id`, `rid`, `odk_farmer_id`, `odk_member_id` |
+| reg ids (Fayda FAN and FIN, RID, ODK farmer and member ack ids) | `foundational_id`, `fin`, `rid`, `odk_farmer_id`, `odk_member_id` |
 | `farmer_id`, `rejection_reason`, `state`, `rec_import_source`, `odk_instance_id` | `functional_record_id`, `record_status_reason`, `legacy_state`, `import_source`, `odk_instance_id` |
 | legacy OAN (Gen1) `father_*_name`, `is_duplicated`, member `certificate_*`, `woreda_level_value_id` | the same names; `woreda_level_value_id` is in `geo_code_hierarchy_json` |
 
@@ -301,6 +302,23 @@ Submit waits until the codes can be checked. A few codes the rules depend on sta
 (`Head`, `owner`/`tenant`/`hybrid`, `livestock_farming`/`mixed_farming`, `other`): renaming one of
 those in Master Data needs a code change and a data migration.
 
+## Partner updates approved by AWE
+
+An update to a registered farmer from NRLAIS or the NIDP dedup service is a change request that
+AWE approves itself, so it is kept in AWE's history with no officer task. `awe_change_source.py`
+adds `change_source` to the request's context from what the registry set on the change request,
+and `awe_meta_data/61_partner_auto_approve.sql` skips every stage of the farmer change-request
+policy for:
+
+| `change_source` | Set for | Sections |
+|---|---|---|
+| `NRLAIS` | the land service's messages, and **Validate** on a land | `farmer_lands` |
+| `NIDP` | the dedup service's Fayda results | `farmer_personal_details`, `farmer_identity`, `farmer_header`, `farmer_photo` |
+
+AWE approves the request (`all_stages_skipped`) and calls the registry back, which approves the
+change request. Any other change, staff changes included, goes to the officers. A farmer still on
+a draft or pending form is updated on the form, whose own approval covers it.
+
 ## Seed data lives in openg2p-data
 
 The db-seed image carries configuration only. The OAN theme (palette, background images,
@@ -336,9 +354,25 @@ up as above, then saves the answer the way the land service's NRLAIS messages ar
 
 - a land on a form still draft or awaiting approval: on the form, whose approval covers it;
 - a land of the register: a change request in the staff user's name from source
-  `oan-land-validate`. The land service's NRLAIS approver approves it after it has looked the land
-  up in NRLAIS itself and found the same values (its `LAND_SVC_VALIDATE_SOURCE_IDS`); otherwise
-  it waits for an officer.
+  `oan-land-validate`. AWE approves it at once and keeps it in its history, as it does the land
+  service's NRLAIS messages (`awe_change_source.py`, `awe_meta_data/61_partner_auto_approve.sql`).
 
 No answer changes nothing. The staff API needs the same `OAN_LAND_LOOKUP_*` and `OAN_NRLAIS_*`
 settings as the Celery worker.
+
+### Intakes entered in the staff UI
+
+The staff API runs no enricher, so an intake entered and submitted in the staff UI reaches approval
+without the NRLAIS and Fayda lookups. Two tasks scheduled by beat on the Celery worker pick these
+intakes up (`worker.py`):
+
+- `land_recheck.py`, every minute: lands of forms submitted and awaiting approval, with a Land ID,
+  size and unit and no `nrlais_status` (`oan_land_enrichment_candidates`, record status `FINAL`).
+  Each is looked up as Validate does, and a found or not-found answer is saved on the form
+  (`NrlaisIngestService._save_on_form`). No answer, or Master Data down, is asked again after
+  5 minutes, then twice as long each time, up to 6 hours. A land approved meanwhile is left to the
+  land service. Off unless `OAN_LAND_LOOKUP_ENABLED`.
+- `fayda_recheck.py`, every 30 seconds: farmers whose Fayda ID changed (`ID_CHANGED`), and intakes
+  submitted and awaiting approval with a FAN, FIN or RID and no `fayda_response`. NIDP is asked as on
+  arrival (`nidp_lookup.py`); anything not verified is left to the dedup service. Off unless
+  `OAN_NIDP_LOOKUP_ENABLED`.

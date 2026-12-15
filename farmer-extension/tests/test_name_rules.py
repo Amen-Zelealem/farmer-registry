@@ -191,3 +191,23 @@ def test_the_form_and_the_odk_form_apply_the_same_amharic_rule():
     checks = (Path(__file__).parents[2] / "ci/validation/seed_checks/90_checks.sql").read_text(encoding="utf-8")
     assert "'Use Amharic (Ethiopic script) letters only, with single spaces between words.'" in checks
     assert "OR E'\\u135D' ~ (w #>> '{widget-data-validation,pattern}')" in checks
+
+
+@pytest.mark.parametrize("field", ["primary_cooperative_name", "cooperative_union_name"])
+def test_cooperative_names_take_letters_only(field):
+    """The cooperative and union names carry the same letters-only rule as a person's name."""
+    found = []
+    for section in definitions.sections().values():
+        stack = [section["section_ui_schema"]]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, dict):
+                if str(node.get("widget-data-path", "")).endswith("." + field):
+                    found.append(node.get("widget-data-validation") or {})
+                stack.extend(node.values())
+            elif isinstance(node, list):
+                stack.extend(node)
+    assert found and all(v.get("pattern") == PATTERN for v in found)
+    assert re.search(PATTERN, "Selam Farmers Cooperative")
+    for value in ("563464", "665+6565", ""):
+        assert re.search(PATTERN, value) is None

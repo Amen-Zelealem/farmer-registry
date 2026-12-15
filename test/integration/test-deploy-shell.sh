@@ -10,12 +10,20 @@ printf '%s\n' "$*" >> "$GUARD_CALLS"
 case "$*" in
   *'oan_chart.py require-deployable '*) exit "${TEST_PROMOTION_EXIT:-0}" ;;
   *upgrade-mode*) printf '%s\n' "$TEST_MODE" ;;
+  *'oan_chart.py values-url dev'*) printf 'https://approved.example/farmer.yaml %s\n' "$(printf '%s' 'reviewed configuration' | sha256sum | cut -d ' ' -f 1)" ;;
   *'oan_chart.py url'*) printf 'https://approved.example/chart.tgz\n' ;;
   *'oan_chart.py verify '*) exit "${TEST_VERIFY_EXIT:-0}" ;;
 esac
 MOCK
 cat > "$TEST_ROOT/bin/curl" <<'MOCK'
 #!/bin/sh
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = --output ]; then
+    shift
+    printf '%s' "${TEST_VALUES_CONTENT-reviewed configuration}" > "$1"
+  fi
+  shift
+done
 exit "${TEST_DOWNLOAD_EXIT:-0}"
 MOCK
 cat > "$TEST_ROOT/bin/helm" <<'MOCK'
@@ -59,11 +67,13 @@ for TEST_MODE in normal recovery; do
     package=$(printf '%s' "$upgrade" | cut -d ' ' -f3)
     test "$lint" = "$package" && test "$render" = "$package"
     case "$package" in */oan-farmer.tgz) ;; *) exit 1 ;; esac
+    grep -q ' prepare .*/environment-values.yaml ' "$GUARD_CALLS"
+    if grep -q '^get values ' "$HELM_CALLS"; then exit 1; fi
     if grep -Eq '^dependency |^repo ' "$HELM_CALLS"; then exit 1; fi
     grep -q '^template .*--post-renderer ci/deploy/oan-renderer.sh' "$HELM_CALLS"
     printf '%s' "$upgrade" | grep -q -- '--post-renderer ci/deploy/oan-renderer.sh'
     case "$upgrade" in
-      *'--wait --wait-for-jobs --timeout 20m'*) ;;
+      *'--reset-values --wait --wait-for-jobs --timeout 20m'*) ;;
       *) echo 'Missing readiness flags'; exit 1 ;;
     esac
     case "$TEST_MODE:$upgrade" in
@@ -92,9 +102,9 @@ for TEST_MODE in normal recovery; do
 done
 done
 export TEST_UPGRADE_EXIT=0 TEST_MODE=normal APPLY_COMMONS_IDENTITY=false
-for gate in promotion download verify; do
-  export TEST_DOWNLOAD_EXIT=0 TEST_VERIFY_EXIT=0 TEST_PROMOTION_EXIT=0
-  case "$gate" in promotion) export TEST_PROMOTION_EXIT=1 ;; download) export TEST_DOWNLOAD_EXIT=1 ;; verify) export TEST_VERIFY_EXIT=1 ;; esac
+for gate in promotion download checksum verify; do
+  export TEST_DOWNLOAD_EXIT=0 TEST_VERIFY_EXIT=0 TEST_PROMOTION_EXIT=0 TEST_VALUES_CONTENT="reviewed configuration"
+  case "$gate" in promotion) export TEST_PROMOTION_EXIT=1 ;; download) export TEST_DOWNLOAD_EXIT=1 ;; checksum) export TEST_VALUES_CONTENT="modified" ;; verify) export TEST_VERIFY_EXIT=1 ;; esac
   : > "$HELM_CALLS"
   if bash ci/deploy/deploy-dev.sh > "$TEST_ROOT/output" 2>&1; then
     echo 'Failed OAN package gate was accepted'; exit 1

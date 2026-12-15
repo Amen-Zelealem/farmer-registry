@@ -108,16 +108,46 @@ function pickedAnotherHousehold(values: Values, head: Row | undefined): boolean 
 }
 
 /**
+ * The index of `own`, the row that was the farmer's when last seen: the same saved
+ * record (internal_record_id), or for a row not saved yet the same person key. -1 when
+ * there is none, or `own` is not known. A member row carries no link to the farmer's
+ * record, so the farmer's row is remembered while it matches (farmerOwnRow).
+ */
+function ownRowIndex(rows: Row[], own: Row | null): number {
+    if (!own) return -1;
+    const id = typeof own.internal_record_id === 'string' && own.internal_record_id ? own.internal_record_id : null;
+    const key = personKey(own);
+    return rows.findIndex((row) => live(row) && (id ? row.internal_record_id === id : !!key && personKey(row) === key));
+}
+
+/**
+ * The row to remember as the farmer's: the row that matches the farmer now, else the
+ * remembered row while it is still in the list, else none. Unchanged while the farmer
+ * has no first and last name (being typed).
+ */
+export function farmerOwnRow(values: Values, rows: Row[], previous: Row | null): Row | null {
+    const farmer = farmerHeadRow(values);
+    if (!farmer) return previous;
+    let index = farmerRowIndex(rows, farmer);
+    if (index < 0) index = ownRowIndex(rows, previous);
+    return index >= 0 ? rows[index] : null;
+}
+
+/**
  * The members rows with the farmer's head row in place, or null when they are
  * already right. Nothing changes while the Household Head answer or the
- * farmer's names are missing.
+ * farmer's names are missing. `own` is the farmer's row as remembered by farmerOwnRow.
  */
-export function rowsWithFarmerHead(values: Values, rows: Row[]): Row[] | null {
+export function rowsWithFarmerHead(values: Values, rows: Row[], own: Row | null = null): Row[] | null {
     const answer = farmerValue(values, 'is_household_head');
     if (answer === null || answer === undefined || answer === '') return null;
     const farmer = farmerHeadRow(values);
     if (!farmer) return null;
-    const index = farmerRowIndex(rows, farmer);
+    let index = farmerRowIndex(rows, farmer);
+    // The farmer's own row, found earlier, after the farmer's names or birth date were
+    // edited: the same row, not a new member. Only that row; any other head row (another
+    // person, or the head of a picked household) is never taken.
+    if (index < 0 && isTrue(answer)) index = ownRowIndex(rows, own);
     const picked = pickedAnotherHousehold(values, rows[index]);
     if (isTrue(answer) && !picked) {
         if (index < 0) return [{ ...farmer, edit_action: 'ADD' }, ...rows];
@@ -154,13 +184,19 @@ export function onIntakeForm(root: ParentNode): boolean {
 export function installFarmerHead(root: ParentNode, store: Store): () => void {
     if (typeof store.subscribe !== 'function') return () => undefined;
     let writing = false;
+    // The farmer's row, remembered while it matches the farmer, so that it is still
+    // the farmer's row after the farmer's names or birth date are edited.
+    let own: Row | null = null;
     const sync = () => {
-        if (writing || !onIntakeForm(root)) return;
+        if (writing) return;
         const path = widgetConfig(MEMBERS_WIDGET)?.['widget-data-path'];
         if (typeof path !== 'string') return;
         const values = store.getState().widget.values;
         const raw = getWidgetValue(values, path as never, MEMBERS_WIDGET);
-        const next = rowsWithFarmerHead(values, Array.isArray(raw) ? (raw as Row[]) : []);
+        const rows = Array.isArray(raw) ? (raw as Row[]) : [];
+        own = farmerOwnRow(values, rows, own);
+        if (!onIntakeForm(root)) return;
+        const next = rowsWithFarmerHead(values, rows, own);
         if (!next) return;
         writing = true;
         try {
@@ -168,6 +204,7 @@ export function installFarmerHead(root: ParentNode, store: Store): () => void {
         } finally {
             writing = false;
         }
+        own = farmerOwnRow(values, next, own);
     };
     const unsubscribe = store.subscribe(sync);
     // Mounting the table changes nothing in the store: sync when it appears.

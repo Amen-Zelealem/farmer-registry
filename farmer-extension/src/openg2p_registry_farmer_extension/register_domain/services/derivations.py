@@ -380,9 +380,25 @@ def _land_record(record: dict) -> None:
         record["certificate_provided"] = not is_blank(record.get("certificate_storage_id"))
 
 
+async def _name_kebele(record: dict) -> None:
+    """A land's kebele sent as a Master Data unit id (the ODK form's answer) is
+    kept as the unit's name, as Gen 1 shows it. A typed name, or a unit Master
+    Data does not know, is left as sent."""
+    value = str(record.get("land_kebele") or "").strip()
+    # Unit ids are long; a kebele's own name may be a short number.
+    if not (value.isdigit() and len(value) >= 8):
+        return
+    location = {"geo_lowest_level_value_id": value}
+    await _locate(location)
+    units = (location.get("geo_code_hierarchy_json") or {}).get("hierarchy") or []
+    if units and str(units[-1].get("level_mnemonic")).lower() == "kebele":
+        record["land_kebele"] = units[-1]["level_value_mnemonic"]
+
+
 class LandDerivations(Derivations):
     async def derive(self, records: list[dict]) -> None:
         for record in records:
+            await _name_kebele(record)
             _land_record(record)
         await _save_pending_documents()
         await super().derive(records)

@@ -60,13 +60,13 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "family_female_members": (Integer, int),
         "family_children": (Integer, int),
         # The ODK form's other farmer questions: whether the farmer knows their exact date of birth
-        # (No: the age is asked instead), the commodities produced in the past two years and the
-        # livestock types owned (Master Data CROP_COMMODITY and LIVESTOCK_TYPE codes), and, for a
-        # farmer who is not the household head, their relationship to the head (RELATIONSHIP_TO_HEAD).
+        # (No: the age is asked instead), and the commodities produced in the past two years and the
+        # livestock types owned (Master Data CROP_COMMODITY and LIVESTOCK_TYPE codes).
         "knows_exact_birth_date": (Boolean, bool),
         "commodities_past_two_years": (JSON, list[str]),
         "livestock_types_owned": (JSON, list[str]),
-        "relationship_to_household_head": (String, str),
+        # A farmer who is not the head: how they are related to them (RELATIONSHIP_TO_HEAD).
+        "relationship_to_head": (String, str),
         # Ethiopian calendar twin of birth_date, derived from it.
         "birth_date_ec": (String, str),
         # A second, local or community language (LANGUAGE list).

@@ -199,7 +199,12 @@ def intake_sections(d):
     consent = True if str(consent or "").strip().lower() == "agree" else boolean(consent)
     output = {key: [] for key in SECTIONS}
     output[SECTIONS[3]] = [{}]
-    output[SECTIONS[0]] = [clean({"is_household_head":is_head,"link_internal_record_id":household_id})]
+    # A farmer joining a registered head's household says how they are related to them.
+    relationship_to_head = current("RELATIONSHIP_TO_HEAD",
+        code(questions.get("relationship_with_head"), RELATIONSHIP), code(personal.get("gender"), GENDER)) \
+        if household_id and is_head is False else None
+    output[SECTIONS[0]] = [clean({"is_household_head":is_head,"link_internal_record_id":household_id,
+        "relationship_to_head":relationship_to_head})]
     output[SECTIONS[1]] = [clean({"consent_form":consent,"foundational_id":fayda,"fin":fin,"rid":rid,
         "odk_farmer_id":reference,"has_national_id":boolean(national.get("national_id")),
         "import_source":"ODK", "odk_instance_id":(d.get("meta") or {}).get("instanceID") or d.get("__id"),
@@ -260,7 +265,9 @@ def intake_sections(d):
     # the farmer's own phone list marks its first number primary (derivations.py).
     if output[SECTIONS[4]] and not any(p["is_primary"] for p in output[SECTIONS[4]]):
         output[SECTIONS[4]][0]["is_primary"] = True
-    output[SECTIONS[5]] = [clean({"education_level":code(socio.get("education_level"),EDUCATION),
+    # Gen 1 marks every farmer it imports as a farmer; the form shows the farming type only then.
+    output[SECTIONS[5]] = [clean({"is_farmer":True,
+        "education_level":code(socio.get("education_level"),EDUCATION),
         "income_sources":codes(socio.get("income_source"),INCOME),
         "source_of_income":single(codes(socio.get("income_source"),INCOME)),
         "source_of_income_other":socio.get("other_income_source"),
@@ -378,8 +385,7 @@ def intake_sections(d):
     for crop in crop_rows:
         output[SECTIONS[10]].append(clean({"commodity":code(crop.get("crop_name_rep") or crop.get("crop_name"),CROPS,"CROP_"),
             "planted_date":day(crop.get("crop_date")),"season":code(crop.get("crop_season"),prefix="SEASON_"),
-            "water_sources":codes(crop.get("crop_water_source"),WATER),
-            "end_use":"FOOD_HUMAN_CONSUMPTION"}))
+            "water_sources":codes(crop.get("crop_water_source"),WATER)}))
     for farm_inputs in input_rows:
         record = {}
         for kind in ("fertilizer","pesticide","insecticide","improved_seed"):

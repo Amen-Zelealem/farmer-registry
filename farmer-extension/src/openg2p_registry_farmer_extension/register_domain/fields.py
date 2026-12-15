@@ -59,6 +59,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "family_male_members": (Integer, int),
         "family_female_members": (Integer, int),
         "family_children": (Integer, int),
+        # A farmer who is not the head: how they are related to them (RELATIONSHIP_TO_HEAD).
+        "relationship_to_head": (String, str),
         # Ethiopian calendar twin of birth_date, derived from it.
         "birth_date_ec": (String, str),
         # A second, local or community language (LANGUAGE list).

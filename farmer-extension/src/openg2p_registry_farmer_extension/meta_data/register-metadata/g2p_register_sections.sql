@@ -4341,6 +4341,32 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_household_head",
        "widget-data-format": {"layout": "horizontal"},
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
+      },
+      {
+       "widget": "select",
+       "widget-id": "relationship_to_head",
+       "widget-type": "input",
+       "widget-label": "relationship_to_the_head",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.relationship_to_head",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"attribute_id": "RELATIONSHIP_TO_HEAD"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       },
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "show",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_household_head", "value": false, "operator": "equals"}
+         }
+        ]
+       }
       }
      ],
      "panel-id": "household_lookup_inside_panel",

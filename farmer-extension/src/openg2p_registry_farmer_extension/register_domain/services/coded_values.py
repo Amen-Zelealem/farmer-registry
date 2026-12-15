@@ -42,6 +42,7 @@ CHOICES_BY_REGISTER = {
         "source_of_income": ("SOURCE_OF_INCOME", "source_of_income", "Source of income"),
         "disability_type": ("DISABILITY_DOMAIN", "disability_type", "Disability type"),
         "disability_severity": ("DISABILITY_SEVERITY", "disability_severity", "Disability severity"),
+        "relationship_to_head": ("RELATIONSHIP_TO_HEAD", "relationship_to_the_head", "Relationship to the head"),
     },
     "HouseholdMember": {
         "relationship_to_the_head": ("RELATIONSHIP_TO_HEAD", "relationship_to_the_head", "Relationship to the head"),

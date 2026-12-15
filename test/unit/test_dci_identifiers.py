@@ -45,19 +45,19 @@ def _farmer_lists(record):
 
 @pytest.mark.parametrize("name", ["openg2p_farmer_to_dci.json.j2", "farmer_dci_search_response.j2"])
 def test_a_farmer_with_every_id_is_sent_with_each_under_its_own_type(name):
-    record = _render(name, _farmer(foundational_id="1234567890123456", functional_record_id="FR-000000000123",
+    record = _render(name, _farmer(foundational_id="1234567890123456", functional_record_id="FR-0000000123",
                                    rid="12345678901234567890123456789"))
     for ids in _farmer_lists(record):
-        assert _types(ids) == [("UIN", "1234567890123456"), ("FARMER_ID", "FR-000000000123"),
+        assert _types(ids) == [("UIN", "1234567890123456"), ("FARMER_ID", "FR-0000000123"),
                                ("RID", "12345678901234567890123456789")]
         assert all(item["@type"] == "Identifier" for item in ids)
 
 
 @pytest.mark.parametrize("name", ["openg2p_farmer_to_dci.json.j2", "farmer_dci_search_response.j2"])
 def test_a_farmer_without_a_fayda_id_is_sent_with_the_farmer_id_never_as_uin(name):
-    record = _render(name, _farmer(foundational_id=None, functional_record_id="FR-000000000123"))
+    record = _render(name, _farmer(foundational_id=None, functional_record_id="FR-0000000123"))
     for ids in _farmer_lists(record):
-        assert _types(ids) == [("FARMER_ID", "FR-000000000123")]
+        assert _types(ids) == [("FARMER_ID", "FR-0000000123")]
 
 
 def test_a_blank_fayda_id_counts_as_none_and_a_temp_farmer_id_is_not_sent():
@@ -68,16 +68,16 @@ def test_a_blank_fayda_id_counts_as_none_and_a_temp_farmer_id_is_not_sent():
 def test_the_first_entry_keeps_the_value_it_always_had():
     # Before, the one entry held the Fayda ID, else the Farmer ID.
     with_fayda = _render("openg2p_farmer_to_dci.json.j2", _farmer(foundational_id="123456789012",
-                                                                  functional_record_id="FR-000000000123"))
-    without = _render("openg2p_farmer_to_dci.json.j2", _farmer(functional_record_id="FR-000000000123"))
+                                                                  functional_record_id="FR-0000000123"))
+    without = _render("openg2p_farmer_to_dci.json.j2", _farmer(functional_record_id="FR-0000000123"))
     assert _farmer_lists(with_fayda)[0][0]["identifier_value"] == "123456789012"
-    assert _farmer_lists(without)[0][0]["identifier_value"] == "FR-000000000123"
+    assert _farmer_lists(without)[0][0]["identifier_value"] == "FR-0000000123"
 
 
 def test_no_id_is_labelled_uin_unless_it_is_a_fayda_id():
-    text = json.dumps(_render("openg2p_farmer_to_dci.json.j2", _farmer(functional_record_id="FR-000000000123")))
+    text = json.dumps(_render("openg2p_farmer_to_dci.json.j2", _farmer(functional_record_id="FR-0000000123")))
     assert '"UIN"' not in text
-    members = _render("openg2p_farmer_to_dci.json.j2", _farmer(functional_record_id="FR-000000000123"))
+    members = _render("openg2p_farmer_to_dci.json.j2", _farmer(functional_record_id="FR-0000000123"))
     member_lists = [m["member_identifier"] for m in members["family_details"]["member_list"]]
     assert [("FID", "FR-000000000124")] in [_types(ids) for ids in member_lists]  # a member, by its own ID
 
@@ -128,7 +128,7 @@ def _fin(rendered):
 
 def test_a_received_record_takes_the_fayda_id_by_its_type_never_the_farmer_id():
     # What this registry sends now: the Farmer ID next to the Fayda ID, in either order.
-    ids = [{"identifier_type": "FARMER_ID", "identifier_value": "FR-000000000123"},
+    ids = [{"identifier_type": "FARMER_ID", "identifier_value": "FR-0000000123"},
            {"identifier_type": "RID", "identifier_value": "12345678901234567890123456789"},
            {"identifier_type": "UIN", "identifier_value": "1234 5678 9012 3456"}]
     members = [{"identifier_type": "FID", "identifier_value": "FR-000000000124"},
@@ -139,7 +139,7 @@ def test_a_received_record_takes_the_fayda_id_by_its_type_never_the_farmer_id():
 
 
 def test_a_received_record_without_a_fayda_id_has_none():
-    ids = [{"identifier_type": "FARMER_ID", "identifier_value": "FR-000000000123"}]
+    ids = [{"identifier_type": "FARMER_ID", "identifier_value": "FR-0000000123"}]
     assert _fayda(_inbound(ids, [{"identifier_type": "FID", "identifier_value": "FR-000000000124"}])) == ("", "")
 
 
@@ -161,10 +161,10 @@ def test_a_received_fan_and_fin_go_to_their_own_fields():
 @pytest.mark.parametrize("name", ["openg2p_farmer_to_dci.json.j2", "farmer_dci_search_response.j2"])
 def test_a_farmers_fin_is_not_listed_as_an_identifier(name):
     """Partners do not search by FIN, so it is not offered as an ID to search with."""
-    record = _render(name, _farmer(foundational_id="1234567890123456", functional_record_id="FR-000000000123",
+    record = _render(name, _farmer(foundational_id="1234567890123456", functional_record_id="FR-0000000123",
                                    fin="123456789012"))
     for ids in _farmer_lists(record):
-        assert _types(ids) == [("UIN", "1234567890123456"), ("FARMER_ID", "FR-000000000123")]
+        assert _types(ids) == [("UIN", "1234567890123456"), ("FARMER_ID", "FR-0000000123")]
 
 
 def test_partners_do_not_search_the_fin_column():

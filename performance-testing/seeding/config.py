@@ -61,6 +61,7 @@ ID_PREFIXES = {
     "Farmer": "FR-",
 }
 DEFAULT_ID_PREFIX = "DEFAULT-"
+FARMER_ID_WIDTH = 10
 
 # table_key -> (live tablename, history tablename, register_mnemonic)
 TABLE_NAMES = {

@@ -35,10 +35,10 @@ def test_oan_subclasses_fill_search_text_and_record_name_like_native_rows():
         cls = getattr(oan, name)
         for event_name in ('before_insert', 'before_update'):
             assert event.contains(cls, event_name, oan._populate_derived_columns)
-        row = cls(functional_record_id='FR-123456789012', foundational_id='502628318720',
+        row = cls(functional_record_id='FR-3456789012', foundational_id='502628318720',
                   first_name='Berhanu', middle_name='Abebe', last_name='Kebede')
         oan._populate_derived_columns(None, None, row)
-        for value in ('FR-123456789012', '502628318720', 'Berhanu', 'Abebe', 'Kebede'):
+        for value in ('FR-3456789012', '502628318720', 'Berhanu', 'Abebe', 'Kebede'):
             assert value in row.search_text
         assert row.record_name == 'Berhanu Abebe Kebede'
 

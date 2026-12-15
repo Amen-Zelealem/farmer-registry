@@ -133,7 +133,7 @@ openg2p-data commit the registry seeds, so a code the workbook offers is a code 
 - A blank cell means "not given".
 - Numbers use a decimal point and no thousands separator. Dates are `YYYY-MM-DD`; a time after the date, as Excel
   writes it, is dropped.
-- Never put a Farmer ID in the file. The platform generates it on approval, and the template ignores any such column.
+- Never put a Farmer ID in the file. The platform generates it on approval as `FR-` followed by ten digits, and the template ignores any such column.
 
 ## Farmer intake column reference
 

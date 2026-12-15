@@ -33,8 +33,14 @@ COPY --from=source /src/ui/staff-ui/package.json /src/ui/staff-ui/package-lock.j
 RUN sed -i 's#OpenG2P/notifications/raw/refs/heads/develop/#OpenG2P/notifications/raw/01c678abac3d4d8ede40e00645f1ba73246f741b/#g' \
       package.json package-lock.json
 RUN npm ci --no-audit --no-fund --loglevel=error
+# The library prints a multi-select's codes in table cells; see the script.
+COPY ui/staff-ui/scripts/patch-registry-widgets.mjs /tmp/
+RUN node /tmp/patch-registry-widgets.mjs node_modules/@openg2p/registry-widgets
 COPY --from=source /src/ui/staff-ui/ ./
 COPY ui/staff-ui/overrides/ ./
+# The sample files of the bulk uploads (Import from file -> Download sample file,
+# overrides/src/oan/intake/sampleFiles.ts), served from /import-templates/.
+COPY import-templates/farmer_intake_import_template.xlsx ./public/import-templates/
 RUN rm -f .gitkeep
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build

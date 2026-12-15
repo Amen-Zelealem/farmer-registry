@@ -28,14 +28,19 @@ expected=""
 current=""
 [[ -f "$stamp" ]] && current=$(tr -d '[:space:]' < "$stamp")
 
+# The same edit the image build makes (docker/staff-ui/Dockerfile); it skips a patched copy.
+patch_widgets() { node "$ui_root/scripts/patch-registry-widgets.mjs" "$modules/@openg2p/registry-widgets"; }
+
 if [[ -d "$modules" && -n "$expected" && "$current" == "$expected" ]]; then
     say "Dependencies already installed"
+    patch_widgets
     exit 0
 fi
 
 say "Installing dependencies…"
 ( cd "$app_dir" && npm ci --no-audit --no-fund --loglevel=error )
 say "Dependencies installed"
+patch_widgets
 if [[ -n "$expected" ]]; then
     printf '%s' "$expected" > "$stamp"
 fi

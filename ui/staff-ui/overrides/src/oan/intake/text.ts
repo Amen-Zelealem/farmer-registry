@@ -8,6 +8,7 @@ const ENGLISH: Record<string, string> = {
     oan_intake_add_one_row: 'add at least one row',
     oan_intake_one_field: '1 field needs attention',
     oan_intake_fields: 'fields need attention',
+    oan_download_sample_file: 'Download sample file',
 };
 
 type Translations = ((key: string) => string) & { has?: (key: string) => boolean };

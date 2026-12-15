@@ -107,7 +107,6 @@ def test_every_cluster_or_optional_stage_runs_for_develop_only():
     publication = pipeline.split("stage('Publish')", 1)[1].split("steps {", 1)[0]
     assert "branch 'develop'" in publication and "not { changeRequest() }" in publication
     assert "DELIVERY_ACTION" not in publication
-    assert "parameters {" not in pipeline and "params." not in pipeline
     assert "(env.COORDINATE_SERVICES ?: 'true') != 'false'" in pipeline
     assert "ci-output/native-worker-save/**" in pipeline
     assert "check_native_worker_save.py" in (ROOT / "ci/build/images.sh").read_text()
@@ -117,11 +116,26 @@ def test_every_cluster_or_optional_stage_runs_for_develop_only():
     assert "RESET_ACTION" not in pipeline
 
 
+def test_develop_registers_delivery_choice_without_requiring_a_parameter_value():
+    pipeline = (ROOT / "ci/pipelines/dev.groovy").read_text()
+    setup = pipeline.split("pipeline {", 1)[0]
+    assert "if (!operatorRun && env.BRANCH_NAME == 'develop' && !env.CHANGE_ID)" in setup
+    assert "properties([parameters([" in setup
+    assert "choice(name: 'DELIVERY_ACTION', choices: ['deploy', 'fresh-install']" in setup
+    assert "params." not in pipeline
+    assert "python3 ci/delivery.py action" in pipeline
+    operator = (ROOT / "ci/pipelines/operator.groovy").read_text()
+    assert "if (env.BRANCH_NAME == 'develop') {\n        delivery.call(true)" in operator
+
+
 def test_fresh_install_runs_only_its_own_script_with_the_backup_key():
     pipeline = (ROOT / "ci/pipelines/dev.groovy").read_text()
     deploy = pipeline.split("stage('Deploy (registry)')", 1)[1].split("stage('Build (services)')", 1)[0]
     fresh = deploy.split("if (env.DELIVERY_ACTION == 'fresh-install')", 1)[1].split("} else {", 1)[0]
     assert "farmer-new-dev-backup-ssh" in fresh and "ci/deploy/fresh-install-dev.sh" in fresh
+    assert fresh.index("ci/deploy/fresh-install-dev.sh") < fresh.index(
+        "LOAD_SAMPLE_DATA=true bash ci/deploy/sample-data-summary.sh"
+    )
     assert "deploy-dev.sh" not in fresh
     assert "ci/deploy/fresh-install-dev.sh" not in deploy.split("} else {", 1)[1]
 

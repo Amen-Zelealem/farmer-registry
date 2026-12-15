@@ -1041,6 +1041,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "livestock_types_owned": "Livestock types owned",
  "relationship_to_household_head": "Relationship to the household head",
  "farmer_reference_id": "Reference ID",
+ "import_source": "Import source",
  "farmer_gps_location": "GPS location",
  "farmer_lands": "Land records",
  "farmer_photo": "Farmer photo",

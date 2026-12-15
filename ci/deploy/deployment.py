@@ -16,6 +16,7 @@ from environments import OAN_ENVIRONMENTS, configuration, namespace
 import image_names
 
 RELEASE = "farmer-registry"
+EXPECTED_IMAGE_CHANGES = Path(__file__).with_name("expected-image-changes.json")
 # Exact verified Registry UI hostnames of the dev release. Keep installed
 # names valid during hostname migrations without rewriting the release's routes.
 DEV_HOSTNAMES = {
@@ -471,6 +472,12 @@ def configurable_dev_env(key, container, name, previous, current, settings, work
 def validate(before, after, registry, tag, migrate_identity=False, environment="dev", images=None, fresh=False, values=None):
     root = image_root(registry, tag)
     old, new = index(before, environment), index(after, environment)
+    expected_changes = []
+    if environment in OAN_ENVIRONMENTS and images:
+        try:
+            expected_changes = json.loads(EXPECTED_IMAGE_CHANGES.read_text(encoding="utf-8").strip() or "[]")
+        except FileNotFoundError:
+            pass
     for key, previous in old.items():
         # Hook/revision Jobs are short-lived. Persistent release resources must
         # all remain, including dashboard, PVCs, Services and ingress routes.
@@ -538,7 +545,17 @@ def validate(before, after, registry, tag, migrate_identity=False, environment="
                     previous_image = container.get('image', '')
                     # The installed release may still run the images of their names before eoan.
                     built = any(built_image(component, previous_image) for component in images)
-                    if not built and container.get('image') != current_images.get(container['name']):
+                    candidate_image = current_images.get(container['name'])
+                    if built or container.get('image') == candidate_image:
+                        continue
+                    if {
+                        'environment': environment,
+                        'kind': key[0],
+                        'name': key[1],
+                        'container': container['name'],
+                        'from': container.get('image'),
+                        'to': candidate_image,
+                    } not in expected_changes:
                         raise ValueError(f'Optional component image changed: {key}/{container["name"]}')
     for _, (kind, suffix, component) in COMPONENTS.items():
         key = (kind, RELEASE + "-" + suffix)

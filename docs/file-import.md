@@ -80,7 +80,7 @@ the resulting intakes needs the usual approval roles; an upload approves nothing
 
 ## For staff: preparing and uploading a file
 
-1. Download the template workbook from
+1. Download the template workbook: **Download sample file** in the **Import from file** dialog, or from
    [oan.closedroominc.qzz.io/import-templates/](https://oan.closedroominc.qzz.io/import-templates/). The link is
    also in the **Farmer intake** import configuration's description (Configuration → Register → File Import).
 2. Fill one farmer per row on the **Farmer intake** sheet. Keep the header row as it is.

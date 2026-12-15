@@ -35,6 +35,9 @@ RUN sed -i 's#OpenG2P/notifications/raw/refs/heads/develop/#OpenG2P/notification
 RUN npm ci --no-audit --no-fund --loglevel=error
 COPY --from=source /src/ui/staff-ui/ ./
 COPY ui/staff-ui/overrides/ ./
+# The sample files of the bulk uploads (Import from file -> Download sample file,
+# overrides/src/oan/intake/sampleFiles.ts), served from /import-templates/.
+COPY import-templates/farmer_intake_import_template.xlsx ./public/import-templates/
 RUN rm -f .gitkeep
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build

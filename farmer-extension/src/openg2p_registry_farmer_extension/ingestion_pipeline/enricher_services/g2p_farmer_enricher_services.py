@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from .. import IMPORTED_RECORDS_ACTOR, IMPORTED_RECORDS_DATA_MODEL, PULA_ACTOR, PULA_DATA_MODEL
 from ..documents import store_document, store_documents
+from ..farmer_id import FARMER_ID_FORMAT, is_farmer_id
 from ...land_lookup import enrich_lands, message_id_of
 from ...nidp_lookup import enrich_fayda, fayda_id_holder
 
@@ -288,11 +289,14 @@ class G2PDciFarmerUpdateEnricherService(G2PPayloadEnricherInterface):
         from ...register_domain.models import G2PRegisterFarmer, G2PRegisterFarmerPhone, G2PRegisterLand
 
         name, rows, source = prepare_update(deepcopy(data))
-        if not _ref(data.get("functional_record_id")):
+        functional_id = data.get("functional_record_id")
+        if not _ref(functional_id):
             # A farmer still on a form is updated by the Partner API itself (pula_ingest.py).
             raise ValueError("Update message: functional_record_id names the registered farmer")
+        if not is_farmer_id(functional_id):
+            raise ValueError(f"Update message: {FARMER_ID_FORMAT}")
         farmers = session.execute(select(G2PRegisterFarmer.internal_record_id).where(
-            G2PRegisterFarmer.functional_record_id == data["functional_record_id"],
+            G2PRegisterFarmer.functional_record_id == functional_id,
             G2PRegisterFarmer.record_status == "ACTIVE")).scalars().all()
         if len(farmers) != 1:
             raise ValueError("Farmer: no single active farmer has this functional_record_id")

@@ -31,51 +31,20 @@ class G2PScoreComputeServicePoverty(G2PScoreComputeInterface):
     async def compute_score(
         self,
         link_internal_record_id: str,
-        contributing_attribute_values: dict,
-        score_config: dict,
+        contributing_attribute_config: list[dict[str, Any]],
+        contributing_attribute_values: dict[str, Any],
     ) -> float:
-        """
-        Compute poverty score based on configured household attributes.
-        
-        Args:
-            link_internal_record_id: UUID of the subject register record
-            contributing_attribute_values: Dictionary containing attribute values
-                that feed into this score computation
-            score_config: Configuration dictionary containing weights and parameters
-                
-        Returns:
-            float: Computed poverty score (higher indicates more vulnerable)
-        """
-        _logger.info(
-            f"Computing poverty score for record {link_internal_record_id} "
-            f"with {len(contributing_attribute_values)} attributes"
-        )
+        """The sum of each configured attribute's value times its weight.
 
-        # The worker passes values for the score definition's configured
-        # contributing_attributes, and score_config contains matching weights.
-        weights = score_config.get(
-            "weights",
-            {
-                "size_of_group": 0.4,
-                "number_of_children": 0.6,
-            },
-        )
+        The rows come from g2p_register_score_contributing_attributes; a row
+        that requires computation reads its value from its own lookup table.
+        """
         score = 0.0
+        for attribute in contributing_attribute_config:
+            value = contributing_attribute_values.get(attribute["attribute_name"])
+            if attribute.get("attribute_computation_required"):
+                value = (attribute.get("attribute_computation_value") or {}).get(str(value))
+            score += self._to_number(value) * self._to_number(attribute.get("attribute_weightage"))
 
-        if "size_of_group" in contributing_attribute_values:
-            score += (
-                self._to_number(contributing_attribute_values.get("size_of_group"))
-                * weights.get("size_of_group", 0.0)
-            )
-
-        if "number_of_children" in contributing_attribute_values:
-            score += (
-                self._to_number(contributing_attribute_values.get("number_of_children"))
-                * weights.get("number_of_children", 0.0)
-            )
-
-        _logger.info(
-            f"Computed poverty score: {round(score, 4)} for record {link_internal_record_id}"
-        )
-
+        _logger.info("Computed poverty score %.4f for record %s", score, link_internal_record_id)
         return round(score, 4)

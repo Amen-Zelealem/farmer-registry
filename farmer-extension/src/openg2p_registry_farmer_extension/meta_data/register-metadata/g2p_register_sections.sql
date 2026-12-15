@@ -19,7 +19,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "imageUrl": "9055ab43-c85d-4833-bd00-ca657bb72644.record_image_url",
         "createdAt": "9055ab43-c85d-4833-bd00-ca657bb72644.created_at",
         "createdBy": "9055ab43-c85d-4833-bd00-ca657bb72644.created_by",
-        "functionalId": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.functional_record_id",
+        "functionalId": "9055ab43-c85d-4833-bd00-ca657bb72644.functional_record_id",
         "statusReason": "9055ab43-c85d-4833-bd00-ca657bb72644.record_status_reason",
         "lastApprovedAt": "9055ab43-c85d-4833-bd00-ca657bb72644.last_approved_at",
         "lastApprovedBy": "9055ab43-c85d-4833-bd00-ca657bb72644.last_approved_by"

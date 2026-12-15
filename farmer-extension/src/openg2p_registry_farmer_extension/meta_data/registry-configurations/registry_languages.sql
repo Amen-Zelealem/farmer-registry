@@ -1424,6 +1424,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "farmer_socio_economic_health": "Socio-economic and health",
  "hh_household_farmer_location": "Farmer location",
  "household_computation_scores": "Poverty score",
+ "POVERTY": "Poverty score",
  "household_household_location": "Location",
  "land_certificate_unavailable": "The certificate could not be opened. Try again later.",
  "representative_document_type": "Representative document type",

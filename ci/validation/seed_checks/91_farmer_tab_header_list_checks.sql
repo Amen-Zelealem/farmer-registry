@@ -5,6 +5,7 @@
 DO $$
 DECLARE
   f constant text := 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';
+  h constant text := '9055ab43-c85d-4833-bd00-ca657bb72644';
   found text;
 BEGIN
   -- Header: OAN's copy with captions of its own is on the Farmer tab, and
@@ -42,6 +43,28 @@ BEGIN
                     WHERE l.is_default AND COALESCE(l.domain_translation::jsonb ->> k.value, '') <> '');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Farmer header captions without text (87_zz_farmer_tab_text.sql): %', found;
+  END IF;
+
+  -- The Household summary uses the same Household ID as the register list.
+  IF NOT EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t
+                 JOIN "public"."g2p_register_sections" s
+                   ON s.register_id = t.register_id AND s.section_id = t.section_id
+                 WHERE t.register_id = h AND t.tab_id = 'household_household_tab'
+                   AND s.section_mnemonic = 'hh_header'
+                   AND s.section_ui_schema #>> '{panels,0,panels,0,widgets,0,widget-data-path,functionalId}'
+                       = h || '.functional_record_id') THEN
+    RAISE EXCEPTION 'Household header does not read the Household functional record ID';
+  END IF;
+
+  -- The score card translates the stored score type through the registry language.
+  SELECT string_agg(language_code, ', ' ORDER BY language_code) INTO found
+  FROM "public"."registry_languages"
+  WHERE domain_translation::jsonb ? 'household_computation_scores'
+    AND (NULLIF(btrim(domain_translation::jsonb ->> 'POVERTY'), '') IS NULL
+         OR domain_translation::jsonb ->> 'POVERTY'
+            IS DISTINCT FROM domain_translation::jsonb ->> 'household_computation_scores');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Poverty score card labels missing or inconsistent for languages: %', found;
   END IF;
 
   -- List: the six columns the portal shows first, then the rest.

@@ -56,6 +56,9 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "active": "Active",
  "cancel": "Cancel",
  "common": {
+  "error_404_title": "Page not found",
+  "error_404_subtitle": "Sorry, we could not find that page.",
+  "go_back": "Go back",
   "ok": "Ok",
   "edit": "Edit",
   "item": "Item",

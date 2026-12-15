@@ -9,7 +9,7 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { WidgetProvider, createWidgetStore, setValues, widgetRegistry } from '@openg2p/registry-widgets';
 import '../overrides/src/oan/widgets/register';
 import { FARMER, LAND_KEBELE_VARIANT, woredaOf } from '../overrides/src/oan/widgets/LandKebeleWidget';
@@ -89,7 +89,8 @@ describe('land kebele', () => {
 
     it('opens a saved name that is not in the list as Other', async () => {
         cell('Old Kebele Name');
-        expect(((await screen.findByRole('combobox')) as HTMLSelectElement).value).toBe('__other__');
+        const select = (await screen.findByRole('combobox')) as HTMLSelectElement;
+        await waitFor(() => expect(select.value).toBe('__other__'));
         expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Old Kebele Name');
     });
 

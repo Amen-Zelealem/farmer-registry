@@ -391,7 +391,7 @@ async def _name_kebele(record: dict) -> None:
     location = {"geo_lowest_level_value_id": value}
     await _locate(location)
     units = (location.get("geo_code_hierarchy_json") or {}).get("hierarchy") or []
-    if units and units[-1].get("level_mnemonic") == "KEBELE":
+    if units and str(units[-1].get("level_mnemonic")).lower() == "kebele":
         record["land_kebele"] = units[-1]["level_value_mnemonic"]
 
 

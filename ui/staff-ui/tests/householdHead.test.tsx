@@ -30,6 +30,14 @@ function form(farmer: Record<string, unknown>, rows: Record<string, unknown>[] =
 
 const spouse = { first_name: 'Almaz', last_name: 'Bekele', gender: 'FEMALE', is_head: false, relationship_to_the_head: 'SPOUSE' };
 
+function screen(intake: boolean) {
+    const root = document.createElement('div');
+    root.innerHTML = intake
+        ? '<div class="intake-form-accordion-content"><div data-widget-id="members_table"></div></div>'
+        : '<div class="registry-view"><div data-widget-id="members_table"></div></div>';
+    return root;
+}
+
 describe('the farmer as household head', () => {
     it('adds the farmer as the head on Yes, before the other members', () => {
         const rows = rowsWithFarmerHead(form({ is_household_head: true }, [spouse]), [spouse]);
@@ -51,6 +59,65 @@ describe('the farmer as household head', () => {
         const head = { ...rowsWithFarmerHead(form({ is_household_head: true }), [])![0], internal_record_id: 'm1', edit_action: 'NO_CHANGE' };
         const rows = rowsWithFarmerHead(form({ is_household_head: true, gender: 'FEMALE', middle_name: 'Alemu' }), [head]);
         expect(rows![0]).toMatchObject({ internal_record_id: 'm1', gender: 'FEMALE', middle_name: 'Alemu', edit_action: 'UPDATE' });
+    });
+
+    it('updates the farmer\'s own saved head row in place when the farmer\'s name changes, not a second head row', () => {
+        const head = { first_name: 'Abebe', last_name: 'Tadesse', birth_date: '1980-02-01', is_head: true, internal_record_id: 'm1', edit_action: 'NO_CHANGE' };
+        const edited = form({ is_household_head: true, last_name: 'Tadesse Bekele' });
+        const rows = rowsWithFarmerHead(edited, [head, spouse], head);
+        expect(rows).toHaveLength(2);
+        expect(rows![0]).toMatchObject({ internal_record_id: 'm1', last_name: 'Tadesse Bekele', edit_action: 'UPDATE' });
+    });
+
+    it('follows the farmer\'s row through name edits in a widget store (the duplicate member bug)', () => {
+        const head = { first_name: 'Abebe', last_name: 'Tadesse', birth_date: '1980-02-01', is_head: true, internal_record_id: 'm1', edit_action: 'NO_CHANGE' };
+        const store = createWidgetStore();
+        store.dispatch(setValues(form({ is_household_head: true }, [head, spouse])));
+        const remove = installFarmerHead(screen(true), store as never);
+        store.dispatch(setValues(form({ is_household_head: true, last_name: 'Tadesse Bekele' }, [head, spouse])));
+        const rows = getValueByPath(store.getState().widget.values, MEMBERS_PATH) as Record<string, unknown>[];
+        expect(rows).toHaveLength(2);
+        expect(rows[0]).toMatchObject({ internal_record_id: 'm1', last_name: 'Tadesse Bekele', edit_action: 'UPDATE' });
+        remove();
+    });
+
+    it('never overwrites another person\'s head row when the answer becomes Yes', () => {
+        const other = { first_name: 'Almaz', last_name: 'Bekele', birth_date: '1970-01-01', is_head: true, internal_record_id: 'm9', edit_action: 'NO_CHANGE' };
+        const rows = rowsWithFarmerHead(form({ is_household_head: true }), [other]);
+        expect(rows).toHaveLength(2);
+        expect(rows![0]).toMatchObject({ first_name: 'Abebe', edit_action: 'ADD' });
+        expect(rows![1]).toBe(other);
+        const store = createWidgetStore();
+        store.dispatch(setValues(form({ is_household_head: false }, [other])));
+        const remove = installFarmerHead(screen(true), store as never);
+        store.dispatch(setValues(form({ is_household_head: true }, [other])));
+        const stored = getValueByPath(store.getState().widget.values, MEMBERS_PATH) as Record<string, unknown>[];
+        expect(stored.find((row) => row.internal_record_id === 'm9')).toBe(other);
+        remove();
+    });
+
+    it('does not take a head row it never saw as the farmer\'s, even when the farmer\'s name was edited', () => {
+        const head = { first_name: 'Abebe', last_name: 'Tadesse', birth_date: '1980-02-01', is_head: true, internal_record_id: 'm1', edit_action: 'NO_CHANGE' };
+        const rows = rowsWithFarmerHead(form({ is_household_head: true, last_name: 'Tadesse Bekele' }), [head, spouse]);
+        expect(rows![0]).toMatchObject({ last_name: 'Tadesse Bekele', edit_action: 'ADD' });
+        expect(rows![1]).toBe(head);
+    });
+
+    it('never marks another household\'s head row DELETE when an existing household is picked on Yes', () => {
+        const other = { first_name: 'Almaz', last_name: 'Bekele', birth_date: '1970-01-01', is_head: true, internal_record_id: 'm9', link_internal_record_id: 'h2', edit_action: 'NO_CHANGE' };
+        const picked = form({ is_household_head: true, link_internal_record_id: 'h2' }, [other], { internal_record_id: 'h1' });
+        expect(rowsWithFarmerHead(picked, [other])).toBeNull();
+        expect(rowsWithFarmerHead(picked, [other], null)).toBeNull();
+        const store = createWidgetStore();
+        store.dispatch(setValues(picked));
+        const remove = installFarmerHead(screen(true), store as never);
+        expect(getValueByPath(store.getState().widget.values, MEMBERS_PATH)).toEqual([other]);
+        remove();
+    });
+
+    it('does not take another member\'s head row on No', () => {
+        const head = { first_name: 'Almaz', last_name: 'Bekele', birth_date: '1970-01-01', is_head: true, internal_record_id: 'm1', edit_action: 'NO_CHANGE' };
+        expect(rowsWithFarmerHead(form({ is_household_head: false }), [head])).toBeNull();
     });
 
     it('marks the farmer listed as an ordinary member as the head instead of adding a second row', () => {
@@ -104,14 +171,6 @@ describe('the farmer as household head', () => {
         const values = form({ is_household_head: true, link_internal_record_id: 'h2' }, [head], { internal_record_id: 'h1' });
         expect(rowsWithFarmerHead(values, [head])![0]).toMatchObject({ edit_action: 'DELETE' });
     });
-
-    function screen(intake: boolean) {
-        const root = document.createElement('div');
-        root.innerHTML = intake
-            ? '<div class="intake-form-accordion-content"><div data-widget-id="members_table"></div></div>'
-            : '<div class="registry-view"><div data-widget-id="members_table"></div></div>';
-        return root;
-    }
 
     it('keeps the farmer row in a widget store on the intake form', () => {
         const store = createWidgetStore();

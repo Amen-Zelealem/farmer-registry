@@ -243,6 +243,11 @@ registry:
     istio:
       virtualservice:
         gateway: istio-system/development
+# Publish each approved Farmer change with the farmer's details on farmer-registry.farmer-profile.v1.
+# No consent check applies to this topic: enable it only where the subscribers may receive the details.
+farmerProfileNotice:
+  enabled: false
+
 analytics:
   imagePullSecrets: []
   image:

@@ -283,8 +283,11 @@ def login_page_error(page: str) -> str:
     Keycloak's own theme puts it in kc-feedback-text; the staff-portal login theme in an element whose
     class includes "error" (for example "custom-message error").
     """
-    found = re.findall(r'class="[^"]*kc-feedback-text[^"]*"[^>]*>\s*([^<]+)', page)
-    found += re.findall(r'class="[^"]*\berror\b[^"]*"[^>]*>\s*([^<]+)', page)
+    # One pass over each element's class and text, then a test on the short class value: nested
+    # quantifiers over the whole page would run in more than linear time on hostile markup.
+    elements = re.findall(r'class="([^"]*)"[^>]*>([^<]*)', page)
+    found = [text for cls, text in elements if "kc-feedback-text" in cls]
+    found += [text for cls, text in elements if re.search(r"\berror\b", cls)]
     seen: list[str] = []
     for text in (html.unescape(t).strip() for t in found):
         if text and text not in seen:
@@ -322,7 +325,9 @@ class StaffSession:
         if status != 200:
             raise RuntimeError(f"staff IAM did not start a sign-in for {self.username} ({status})")
         status, _, body = self._open(opener, urllib.request.Request(json.loads(body)["redirectUrl"] + "&prompt=login"))
-        form = re.search(r'<form[^>]+id="kc-form-login"[^>]+action="([^"]+)"', body.decode("utf-8", "replace"))
+        form = next((action for tag in re.findall(r"<form\b[^>]*>", body.decode("utf-8", "replace"))
+                     if re.search(r'\bid="kc-form-login"', tag)
+                     for action in [re.search(r'\baction="([^"]+)"', tag)] if action), None)
         if status != 200 or not form:
             raise RuntimeError(f"no Keycloak login form for {self.username} ({status})")
         login = urllib.parse.urlencode({"username": self.username, "password": self._password, "credentialId": ""})

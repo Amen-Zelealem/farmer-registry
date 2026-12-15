@@ -336,7 +336,8 @@ def run():
         for ident in reversed(owned):
             try:
                 actual = command("docker", "inspect", ident, "--format", '{{.Id}} {{index .Config.Labels "oan.native-worker-save.owner"}}')
-                assert actual == ident + " " + suffix, "Owned container identity mismatch"
+                if actual != ident + " " + suffix:
+                    raise RuntimeError("Owned container identity mismatch")
                 command("docker", "rm", "--force", ident)
             except (AssertionError, RuntimeError, OSError, subprocess.SubprocessError) as error:
                 failures.append(type(error).__name__)

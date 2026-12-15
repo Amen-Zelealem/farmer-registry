@@ -3,10 +3,10 @@ import copy
 
 import pytest
 
-from test_jenkins_deployment import ECR, TAG, deployment, release
+from test_jenkins_deployment import ECR, TAG, deployment, release  # noqa: F401,F811  pytest fixture
 
 
-def test_prepare_repairs_saved_dev_routes_and_approved_service_binding(release):
+def test_prepare_repairs_saved_dev_routes_and_approved_service_binding(release):  # noqa: F811
     reference = {"secretKeyRef": {"name": "existing-client", "key": "client_secret"}}
     values = {"global": {"registryHostname": "farmer-registry.development.oanstaging.com"},
               "registry": {"staffApi": {"envVars": {
@@ -33,7 +33,7 @@ def test_prepare_repairs_saved_dev_routes_and_approved_service_binding(release):
     assert "development" not in str(staged)
 
 
-def test_guard_allows_only_reviewed_dev_route_changes(release):
+def test_guard_allows_only_reviewed_dev_route_changes(release):  # noqa: F811
     before, after = release
     entry = {"name": "REGISTRY_STAFF_PORTAL_API_MASTER_DATA_API_URL", "value": "http://old"}
     deployment.pod(before[0])["containers"][0]["env"].append(entry)
@@ -44,7 +44,7 @@ def test_guard_allows_only_reviewed_dev_route_changes(release):
         deployment.validate(before, after, ECR, TAG)
 
 
-def test_missing_ui_route_is_rejected(release):
+def test_missing_ui_route_is_rejected(release):  # noqa: F811
     before, after = release
     ui = next(d for d in after if d["kind"] == "Deployment" and d["metadata"]["name"].endswith("-staff-portal-ui"))
     deployment.pod(ui)["containers"][0]["env"] = []
@@ -53,7 +53,7 @@ def test_missing_ui_route_is_rejected(release):
 
 
 @pytest.mark.parametrize("failure", ["missing", "wrong"])
-def test_dev_promotion_requires_approved_service_binding(release, failure):
+def test_dev_promotion_requires_approved_service_binding(release, failure):  # noqa: F811
     before, after = release
     env = deployment.pod(after[0])["containers"][0]["env"]
     name = "REGISTRY_STAFF_PORTAL_API_MASTER_DATA_CLIENT_SECRET"
@@ -73,7 +73,7 @@ def test_dev_staff_ui_allows_the_location_map_hosts():
     assert "https://api.open-meteo.com" in env["CSP_SRC_CONNECT"].split()
 
 
-def test_dev_object_store_host_is_garage_and_csp_allows_it(release):
+def test_dev_object_store_host_is_garage_and_csp_allows_it(release):  # noqa: F811
     host = "garage.development.oanstaging.com"
     values = {"global": {"registryHostname": "farmer-registry.development.oanstaging.com",
                          "minioHost": "minio-farmer.development.oanstaging.com"}}
@@ -85,7 +85,7 @@ def test_dev_object_store_host_is_garage_and_csp_allows_it(release):
     assert deployment.object_store_overlay("staging-legacy") == {}
 
 
-def test_saved_per_workload_endpoint_is_replaced_by_the_garage_host(release):
+def test_saved_per_workload_endpoint_is_replaced_by_the_garage_host(release):  # noqa: F811
     host = "garage.development.oanstaging.com"
     values = {"global": {"registryHostname": "farmer-registry.development.oanstaging.com"},
               "registry": {"staffApi": {"envVars": {"REGISTRY_STAFF_PORTAL_API_MINIO_ENDPOINT": "minio-farmer.development.oanstaging.com"}},
@@ -97,7 +97,7 @@ def test_saved_per_workload_endpoint_is_replaced_by_the_garage_host(release):
     assert "REGISTRY_CELERY_WORKERS_MINIO_ENDPOINT" not in prepared["registry"]["celeryWorker"]["envVarsFrom"]
 
 
-def test_guard_allows_only_the_reviewed_object_store_host(release):
+def test_guard_allows_only_the_reviewed_object_store_host(release):  # noqa: F811
     before, after = release
     name = "REGISTRY_STAFF_PORTAL_API_MINIO_ENDPOINT"
     staff_before = next(d for d in before if d["kind"] == "Deployment" and d["metadata"]["name"].endswith("-staff-portal-api"))

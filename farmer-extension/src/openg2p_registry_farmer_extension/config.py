@@ -12,3 +12,8 @@ class Settings(CoreSettings):
     openapi_title: str = "OpenAgriNet Farmer Registry"
     openapi_description: str = "OpenAgriNet Farmer Registry API"
     openapi_version: str = __version__
+
+    # Bulk upload ("Import from file"): what the import template can be saved as,
+    # and the largest file accepted (import_file_upload.py).
+    import_file_upload_allowed_extensions: str = "xlsx,csv"
+    import_file_upload_max_bytes: int = 5 * 1024 * 1024

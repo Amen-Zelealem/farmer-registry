@@ -94,10 +94,11 @@ def land_rollup(lands: Iterable[tuple[str | None, float | None]]) -> dict:
         ownership = "hybrid"
     return {
         "total_plots": plots,
-        "total_land_area": round(total, 2),
-        "total_land_owned_area": round(owned, 2),
-        "total_land_rent_area": round(rented, 2),
-        "total_land_crop_sharing_area": round(shared, 2),
+        # 6 decimals, as area_in_hectare: a parcel of 0.899767 ha keeps all of them
+        "total_land_area": round(total, 6),
+        "total_land_owned_area": round(owned, 6),
+        "total_land_rent_area": round(rented, 6),
+        "total_land_crop_sharing_area": round(shared, 6),
         "land_ownership": ownership,
     }
 
@@ -197,7 +198,7 @@ def local_name_problems(record: dict) -> list[str]:
 
 # The farmer's email is one address typed in one box (email); core's contact
 # helper and the ODK transform use the emails list. The pattern is the one in
-# the farmer_email section's widget-data-validation (15_sections.sql).
+# the farmer_email section's widget-data-validation (register-metadata/g2p_register_sections.sql).
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+$")
 EMAIL_MAX_LENGTH = 254
 EMAIL_MESSAGE = "Email: enter an address like name@example.org"

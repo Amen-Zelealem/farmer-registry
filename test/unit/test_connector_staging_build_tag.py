@@ -2,7 +2,6 @@
 network). PLAN_ONLY=1 stops the script after it has written the image override, before oan-helm is fetched.
 Same cases as livestock's test/test_connector_staging_build_tag.py."""
 import io
-import json
 import os
 import shutil
 import stat

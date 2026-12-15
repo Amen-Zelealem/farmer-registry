@@ -80,6 +80,8 @@ registry:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/staff-api
       tag: 262e0d949a99@sha256:f918c5cad9b80f811708c15a679b8c9a5b53dfe78d8579db8a20c217fe9e3bb0
     envVars:
+      # Six random digits: the platform image's one digit collides when submissions arrive together.
+      REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}'
       REGISTRY_STAFF_PORTAL_API_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
       REGISTRY_CORE_REGISTRANT_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
       REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
@@ -112,6 +114,8 @@ registry:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/partner-api
       tag: 262e0d949a99@sha256:c650ba8b7e50bda7def4d3b8aa0c7e9399d498bb55676000e86af50342d8dff3
     envVars:
+      # Six random digits: the platform image's one digit collides when submissions arrive together.
+      REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}'
       REGISTRY_PARTNER_API_KEYMANAGER_API_BASE_URL: http://commons-services-keymanager.commons.svc.cluster.local/v1/keymanager
       REGISTRY_PARTNER_API_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
       REGISTRY_PARTNER_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
@@ -149,6 +153,8 @@ registry:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/celery
       tag: 262e0d949a99@sha256:f1ef7f4c5c60f9b0f7c54a726edcd094db511eb77b63b048d9aeec25e9386bd2
     envVars:
+      # Six random digits: the platform image's one digit collides when submissions arrive together.
+      REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}'
       REGISTRY_CELERY_WORKERS_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
       REGISTRY_CELERY_WORKERS_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
       REGISTRY_CELERY_WORKERS_MASTER_DATA_TOKEN_URL: 'https://keycloak.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token'

@@ -44,11 +44,12 @@
 --
 -- Areas are normalised to hectares
 -- --------------------------------
--- land_size is numeric (it was free text before 1.2; read through ::text so the
--- view builds on either) and unit is an enum, so the raw pair cannot be
+-- land_size is a float (free text before 1.2, numeric after; read through ::text
+-- so the view builds on any of them) and unit is an enum, so the raw pair cannot be
 -- summed. land_size_ha is the only column charts should aggregate; the raw pair is
--- carried alongside for drill-down. A non-numeric land_size yields NULL rather
--- than failing the refresh — bad data must not take the dashboards down.
+-- carried alongside for drill-down. A non-numeric land_size yields NULL, and a
+-- very large one is kept (land_size_ha has no fixed precision), rather than failing
+-- the refresh — bad data must not take the dashboards down.
 --
 -- Materialized, not plain views: the JSONB unpacking over a bulk-loaded register
 -- is far too slow to run per chart. Refresh after a load, LAND FIRST — fr_rpt_farmer
@@ -181,9 +182,9 @@ SELECT
     -- Raw pair kept for drill-down; land_size_ha is the only summable column.
     l.land_size::text                          AS land_size_raw,
     l.unit                                     AS land_size_unit,
-    (CASE
+    round(CASE
         WHEN l.land_size IS NULL THEN NULL
-        WHEN btrim(l.land_size::text) !~ '^[0-9]+(\.[0-9]+)?$' THEN NULL
+        WHEN btrim(l.land_size::text) !~ '^[0-9]+(\.[0-9]+)?(e[+-]?[0-9]+)?$' THEN NULL
         ELSE btrim(l.land_size::text)::numeric * CASE l.unit
             WHEN 'HECTARE'      THEN 1
             WHEN 'ACRE'         THEN 0.404686
@@ -193,7 +194,7 @@ SELECT
             WHEN 'SQUARE_YARD'  THEN 0.000083612736
             ELSE NULL
         END
-     END)::numeric(18,6)                       AS land_size_ha,
+     END, 6)                                   AS land_size_ha,
 
     COALESCE(s.livestock_record_count, 0)      AS livestock_record_count,
     COALESCE(s.livestock_head_total, 0)        AS livestock_head_total,

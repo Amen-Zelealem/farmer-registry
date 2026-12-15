@@ -10,7 +10,7 @@ INSERT INTO
 VALUES
     (
         'c4238735-e688-44b0-a4f4-2dfafe45c031',
-        'Farmer Registry',
+        'Farmer registry',
         NULL,
         NULL,
         '68721343-ea47-4675-94da-0437d688e9fe',

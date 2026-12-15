@@ -9,6 +9,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 
 from .domain_validation_utils import as_bool, as_int, fallback_record_name, parse_date, validation_error
+from .submission_household import share_submission_household
 from .utils.household_roster import (
     CHANGED_PERSON_KIND_FARMER,
     calculate_age,
@@ -142,4 +143,5 @@ class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
         )
 
     async def post_ingest(self, register_id: str, register_row, session: AsyncSession):
+        await share_submission_household(register_row, session)
         await recompute_household_for_ingested_row(session, register_row)

@@ -49,7 +49,7 @@ export function completedYears(birthDay: string, today: Date): number | null {
  * The server still checks the age against the birth date
  * (g2p_register_domain_service_farmer._validate_estimated_age).
  *
- * Section metadata (site-configuration/12_form_sections.sql):
+ * Section metadata (register-metadata/g2p_register_sections.sql):
  *   widget: "oan-age-from-birth-date"
  *   widget-data-path: {birthDate, age}  (the two fields' paths)
  */

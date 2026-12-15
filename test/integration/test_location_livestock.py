@@ -72,7 +72,7 @@ async def main():
     )
     from openg2p_registry_core.models import G2PIntakeFormSubmission
     from openg2p_registry_farmer_extension.register_domain.models import (
-        G2PIntakeFormFarmer, G2PIntakeFormLivestock,
+        G2PIntakeFormLivestock,
     )
     engine = create_async_engine("postgresql+asyncpg://postgres:fixture@farmer-qa-db/postgres")
     dbengine.set(engine)

@@ -74,11 +74,10 @@ def test_multiple_lands_never_guess_the_land_and_never_refuse_the_row():
     assert 'land_id' not in crop and crop['commodity']=='wheat'
 
 
-def test_legacy_numeric_geography_is_not_invented_and_existing_household_is_not_recreated():
-    data=example();data['basic_info']['locale_info']={'region':'4','woreda':'40801'}
+def test_existing_household_is_not_recreated():
+    data=example()
     data['matched_household_id']='approved-household'
     result=intake_sections(data)
-    assert result['farmer_location']==[{}]
     assert result['household_information']==[] and result['hh_members']==[]
     assert result['farmer_household_lookup'][0]['link_internal_record_id']=='approved-household'
 

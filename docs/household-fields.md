@@ -11,8 +11,8 @@ Crop or Livestock; they belong to the authoritative Farmer/Household domain.
 | `number_of_female_members` | Household live/history/intake schema | `household_information`, second layout row |
 
 The OAN sections replace the corresponding native bindings through
-`meta_data/20_layout.sql`; their fields are declared in `10_sections.sql` and
-`12_form_sections.sql`. The household information section remains on the native
+`meta_data/register-metadata/g2p_register_ui_tab_sections.sql`; their fields are declared in
+`g2p_register_sections.sql`. The household information section remains on the native
 Household form and the Farmer intake's new-household flow. A Farmer joining an
 approved existing household uses its native lookup; changing that household/head
 requires its own approved change rather than silently rewriting it.

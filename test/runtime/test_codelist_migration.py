@@ -3,7 +3,7 @@
 python test/runtime/test_codelist_migration.py
 Requires psycopg2 and PG* pointing to a database named oan_seed_test_*.
 
-meta_data/site-configuration/87_zz_codelist_codes.sql moves stored codes to the ETH-OAN pack's
+data_migrations/87_zz_codelist_codes.sql moves stored codes to the ETH-OAN pack's
 codes. This checks every shape a coded column holds (a text column, a JSON list and a JSON
 string from before the column became a list, and codes joined by commas), the change request payloads and the display
 text, and that a second run (the seed replays it on every deploy) changes nothing.
@@ -16,7 +16,7 @@ from pathlib import Path
 import psycopg2
 
 SQL = (Path(__file__).resolve().parents[2] / "farmer-extension/src/openg2p_registry_farmer_extension"
-       / "meta_data/site-configuration/87_zz_codelist_codes.sql")
+       / "data_migrations/87_zz_codelist_codes.sql")
 
 SCHEMA = """
 CREATE TABLE g2p_register_farmers (id int PRIMARY KEY, gender text, income_sources json, source_of_income text, search_text text);

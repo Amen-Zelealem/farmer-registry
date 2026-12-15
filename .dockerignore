@@ -7,3 +7,6 @@
 .ci-odk-transform.log
 
 /ci-output/
+
+# Local partner test keys (docker/local/make_partner_key.py)
+docker/local/keys/

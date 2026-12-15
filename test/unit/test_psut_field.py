@@ -1,7 +1,10 @@
 """PSUT, an ID type in Gen 1, is a free-text column shown read-only in the data migration related fields section."""
 
-import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "farmer-extension/tests"))
+import definitions  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 EXT = ROOT / "farmer-extension/src/openg2p_registry_farmer_extension"
@@ -16,16 +19,14 @@ def test_psut_is_a_100_character_column_of_farmer_only():
 
 
 def test_psut_widget_is_read_only_text_with_max_100_in_the_data_migration_section():
-    site = EXT / "meta_data/site-configuration"
-    assert '"widget-id": "psut"' not in (site / "12_form_sections.sql").read_text(encoding="utf-8")
-    sql = (site / "15_sections.sql").read_text(encoding="utf-8")
-    section = re.search(r"\('farmer_data_migration', .*?\)\s*(?:,|;|ON)", sql, re.S).group(0)
-    widget = re.search(r'\{[^{}]*"widget-id": "psut"[^{}]*\{[^{}]*\}\}', section).group(0)
-    assert f'"widget-data-path": "{FARMER}.psut"' in widget
-    assert '"widget": "text"' in widget and '"widget-readonly": true' in widget
-    assert '"maxLength": 100' in widget
+    holding = {key: w for key, row in definitions.sections().items()
+               for w in definitions.widgets(row["section_ui_schema"]) if w.get("widget-id") == "psut"}
+    assert list(holding) == ["farmer_data_migration"]
+    widget = holding["farmer_data_migration"]
+    assert widget["widget-data-path"] == f"{FARMER}.psut"
+    assert widget["widget"] == "text" and widget["widget-readonly"] is True
+    assert widget["widget-data-validation"]["maxLength"] == 100
 
 
 def test_psut_has_a_label():
-    for name in ("30_translations.sql", "80_label_casing.sql"):
-        assert '"psut": "PSUT"' in (EXT / "meta_data/site-configuration" / name).read_text(encoding="utf-8")
+    assert definitions.translations()["psut"] == "PSUT"

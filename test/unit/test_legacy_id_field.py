@@ -1,8 +1,11 @@
 """The Legacy ID is a column of both the Farmer and the Household register: an editable text box in the
 household information, and read only in the farmer's data migration related fields."""
 
-import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "farmer-extension/tests"))
+import definitions  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 EXT = ROOT / "farmer-extension/src/openg2p_registry_farmer_extension"
@@ -21,23 +24,22 @@ def test_legacy_id_is_a_column_of_farmer_and_household():
         assert '"legacy_id": (String, str)' in _fields_block(register), register
 
 
+def _widget(section_id, widget_id):
+    schema = definitions.section(section_id)["section_ui_schema"]
+    return next(w for w in definitions.widgets(schema) if w.get("widget-id") == widget_id)
+
+
 def test_legacy_id_widget_is_editable_text_in_the_household_section():
-    sql = (EXT / "meta_data/site-configuration/12_form_sections.sql").read_text(encoding="utf-8")
-    row = re.search(r"\('household_information', '[^']+', \d+, \d+,\s*'(\{[^']*\"widget-id\": \"legacy_id\"[^']*\})'\)", sql)
-    assert row
-    widget = row.group(1)
-    assert f'"widget-data-path": "{HOUSEHOLD}.legacy_id"' in widget
-    assert '"widget": "text"' in widget and '"widget-readonly": false' in widget
-    assert '"widget-required": false' in widget
-    assert f"{FARMER}.legacy_id" not in sql  # the farmer's is in the data migration section
+    widget = _widget("household_information", "legacy_id")
+    assert widget["widget-data-path"] == f"{HOUSEHOLD}.legacy_id"
+    assert widget["widget"] == "text" and widget["widget-readonly"] is False
+    assert widget["widget-required"] is False
 
 
 def test_the_farmers_legacy_id_is_read_only_in_the_data_migration_section():
-    sql = (EXT / "meta_data/site-configuration/15_sections.sql").read_text(encoding="utf-8")
-    section = re.search(r"\('farmer_data_migration', .*?\)\s*(?:,|;|ON)", sql, re.S).group(0)
-    widget = re.search(r'\{"widget": "text", "widget-id": "legacy_id"[^}]*\}', section).group(0)
-    assert f'"widget-data-path": "{FARMER}.legacy_id"' in widget and '"widget-readonly": true' in widget
+    widget = _widget("farmer_data_migration", "legacy_id")
+    assert widget["widget-data-path"] == f"{FARMER}.legacy_id" and widget["widget-readonly"] is True
 
 
 def test_legacy_id_has_a_label():
-    assert '"legacy_id": "Legacy ID"' in (EXT / "meta_data/site-configuration/30_translations.sql").read_text(encoding="utf-8")
+    assert definitions.translations()["legacy_id"] == "Legacy ID"

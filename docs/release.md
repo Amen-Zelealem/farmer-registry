@@ -28,7 +28,11 @@ it packages.
 2. **Merge `develop` into `staging`.** The staging build promotes the chart develop built from the same tree. It adds
    the rc tag to the same image digests, deploys to staging and publishes the rc chart. Nothing is rebuilt. See
    [merge through develop and staging](operations/merge-develop-staging.md).
-3. **Production.** Not defined yet ([deployment](deployment.md#production)).
+3. **Production.** Merge `staging` into `main` by pull request, with `ci/deploy/oan-chart-prod.json` set to the
+   staging rc that staging runs: its oan-helm commit and SHA-256, `sourceCommit` and `promotedFrom` from the
+   archive's `oan.org/source-commit` and `oan.org/promoted-from` annotations. Nothing is rebuilt. After release
+   approval, the operator job on `main` runs `prod-dry-run`, then `prod-deploy`. See
+   [deployment](deployment.md#production).
 
 Before step 2, add the changes to [CHANGELOG.md](../CHANGELOG.md) under a heading for the version being promoted.
 

@@ -210,6 +210,19 @@ def partner_api_search_env():
     return {name: value for name, value in env.items() if name.startswith("REGISTRY_PARTNER_API_DCI_")}
 
 
+def reference_env(suffix):
+    """The application reference format, as the chart's own values.yaml sets it.
+
+    The platform image's default ends in one random digit, so records created in the same second
+    collide. Pinned here for the reason partner_api_search_env gives: reconcile_dev would null it."""
+    component = {"staff-portal-api": "staffApi", "partner-api": "partnerApi", "celery-worker": "celeryWorker"}.get(suffix)
+    if component is None:
+        return {}
+    values = load(Path(__file__).resolve().parents[2] / "helm/openg2p-farmer-registry/values.yaml")
+    name = "REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT"
+    return {name: values["registry"][component]["envVars"][name]}
+
+
 def identity_overlay(environment="dev"):
     return load(Path(__file__).resolve().parents[2] / "helm/environments" / environment / "farmer-identity.yaml")
 
@@ -396,6 +409,11 @@ def prepare(values, before, registry, tag, migrate_identity=False, environment="
         for name, value in partner_api_search_env().items():
             config["partnerApi"].setdefault("envVars", {})[name] = value
             config["partnerApi"].get("envVarsFrom", {}).pop(name, None)
+    if environment in OAN_ENVIRONMENTS:
+        for component, (_, suffix, _) in COMPONENTS.items():
+            for name, value in reference_env(suffix).items():
+                config[component].setdefault("envVars", {})[name] = value
+                config[component].get("envVarsFrom", {}).pop(name, None)
     merge(values, registrant_auth_overlay(environment))
     merge(values, dci_signing_overlay(environment))
     merge(values, pull_secret_overlay(environment))
@@ -447,6 +465,7 @@ def validate(before, after, registry, tag, migrate_identity=False, environment="
                         approved.update(location_env(suffix, environment))
                         approved.update(outgestion_env(suffix, environment))
                         approved.update(object_store_env(suffix, environment))
+                        approved.update(reference_env(suffix))
                         if name not in approved or new_env.get(container, {}).get(name) != env_entry(name, approved[name]):
                             raise ValueError(f"Existing environment/Secret reference changed: {key[1]}/{container}/{name}")
             if pod(previous).get("imagePullSecrets", []) != pod(current).get("imagePullSecrets", []):

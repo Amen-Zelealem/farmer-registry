@@ -8,7 +8,7 @@
 > `farm_input_land_id` are ignored. A missing or unknown land answer never
 > refuses a row, so older forms that still send these answers keep working.
 > Existing rows were moved from their land to its farmer
-> (`meta_data/site-configuration/25_child_rows_to_farmer.sql`). The text below
+> (`data_migrations/25_child_rows_to_farmer.sql`). The text below
 > describes the earlier, land-linked design.
 
 The v3 candidate now adds `crop_land_id` inside each crop repeat,

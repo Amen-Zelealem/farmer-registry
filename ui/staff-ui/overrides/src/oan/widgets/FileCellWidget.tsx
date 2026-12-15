@@ -44,7 +44,7 @@ export function FileCellWidget({ config, value, onChange, onBlur, isEnabled = tr
     const [error, setError] = useState<string | null>(null);
     // A dialog table passes its columns to the widgets without
     // "widget-data-options", so the limits are also read from "oan-file-options"
-    // (site-configuration/93_tables_as_dialogs.sql copies them there).
+    // (the dialog tables in g2p_register_sections.sql carry them).
     const options = config['widget-data-options'] ?? config['oan-file-options'];
     const accept = options?.accept as string | undefined;
     const maxSize = Number(options?.maxSize ?? 0);

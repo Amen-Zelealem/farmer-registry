@@ -44,6 +44,13 @@ def verify(path, pin=None):
         child = read('charts/openg2p-registry/Chart.yaml')
         if child['name'] != dependency['name'] or child['version'] != pin['platformVersion']:
             raise ValueError('Incompatible packaged Registry dependency')
+        # A pin that names the source it was built from must match what the archive itself records, so the
+        # deployed chart traces to one farmer-registry commit and, for a staging rc, to the develop build it promoted.
+        annotations = chart.get('annotations') or {}
+        for field, annotation in (('sourceCommit', 'oan.org/source-commit'), ('promotedFrom', 'oan.org/promoted-from')):
+            if field in pin and annotations.get(annotation) != pin[field]:
+                raise ValueError('OAN chart %s does not match the pin: archive has %r, pin has %r'
+                                 % (annotation, annotations.get(annotation), pin[field]))
     return pin
 
 

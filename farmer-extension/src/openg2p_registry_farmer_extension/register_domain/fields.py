@@ -16,7 +16,7 @@ README's migration map names the column for each.
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Integer, Numeric, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, Integer, Numeric, String, Text
 
 # register mnemonic -> {field: (column type, python type)}
 OAN_FIELDS: dict[str, dict[str, tuple]] = {
@@ -53,6 +53,12 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "email": (String, str),
         # Productive Safety Net Programme beneficiary.
         "is_psnp_user": (Boolean, bool),
+        # The family the farmer reported (Gen 1's size_of_family and the three
+        # counts); the household's own counts are derived from its people.
+        "family_size": (Integer, int),
+        "family_male_members": (Integer, int),
+        "family_female_members": (Integer, int),
+        "family_children": (Integer, int),
         # Ethiopian calendar twin of birth_date, derived from it.
         "birth_date_ec": (String, str),
         # A second, local or community language (LANGUAGE list).
@@ -73,7 +79,7 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "odk_farmer_id": (String, str),
         "pula_id": (String, str),
         # The identifier the farmer had in an earlier system, carried over by the
-        # migration; shown read-only in the data migration section (15_sections.sql).
+        # migration; shown read-only in the data migration section (register-metadata/g2p_register_sections.sql).
         "legacy_id": (String, str),
         # The PSUT identifier the farmer had in Gen 1 (an ID type there), free
         # text of at most 100 characters, entered by staff. Optional.
@@ -87,12 +93,13 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "enumerator_longitude": (Numeric(10, 7), float),
         "enumerator_altitude": (Numeric(10, 2), float),
         "enumerator_accuracy": (Numeric(10, 2), float),
-        # Derived from the farmer's active lands, in hectares to 2 decimals (the
-        # farmer list shows the stored value as it is).
-        "total_land_area": (Numeric(16, 2), float),
-        "total_land_owned_area": (Numeric(16, 2), float),
-        "total_land_rent_area": (Numeric(16, 2), float),
-        "total_land_crop_sharing_area": (Numeric(16, 2), float),
+        # Derived from the farmer's active lands, in hectares rounded to 6 decimals
+        # (the farmer list shows the stored value as it is). Floats, like the land
+        # sizes they add up: a fixed numeric refused large sizes from earlier systems.
+        "total_land_area": (Float, float),
+        "total_land_owned_area": (Float, float),
+        "total_land_rent_area": (Float, float),
+        "total_land_crop_sharing_area": (Float, float),
         "land_ownership": (String, str),  # owner, tenant or hybrid
         # Derived for the farmer list: the number of active land parcels, and the
         # primary entry of phone_numbers.
@@ -119,7 +126,7 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "is_duplicated": (Boolean, bool),
         "legacy_state": (String, str),
         # Data migration related fields: set by the data migration and the integrations,
-        # never by staff; shown read-only in their own section (15_sections.sql).
+        # never by staff; shown read-only in their own section (register-metadata/g2p_register_sections.sql).
         # NRLAIS orphan flag of the parcel's first right holder (rights[0].party.isorphan),
         # set by the Land API service on an intake lookup; kept as the old Odoo registry
         # had it, not checked against the farmer.
@@ -141,13 +148,13 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # The farmer's Farmer ID in the previous registry (Gen1 res.partner.farmer_id), kept
         # as it was for reference: the Gen2 Farmer ID (functional_record_id) starts from it
         # but is the registry's to issue. Set by the migration, shown read-only in the data
-        # migration section (15_sections.sql).
+        # migration section (register-metadata/g2p_register_sections.sql).
         "legacy_farmer_id": (String, str),
         # Each Fayda identifier's status, description and expiry date, as the previous
         # registry kept them on the ID (g2p.reg.id: status, description, expiry_date): the
         # FAN's status and expiry date are above. Set by the migration and the integrations,
         # never by staff: the FAN's and the RID's are shown read-only in the data migration
-        # section (15_sections.sql); the FIN's are hidden, like the FIN itself.
+        # section (register-metadata/g2p_register_sections.sql); the FIN's are hidden, like the FIN itself.
         "foundational_id_description": (Text, str),
         "fin_status": (String, str),
         "fin_description": (Text, str),
@@ -162,7 +169,7 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "enrichment_status": (String, str),
         "enrichment_remark": (Text, str),
         # The kind of document uploaded in each documents category; the files
-        # are the record's documents (12_form_sections.sql).
+        # are the record's documents (register-metadata/g2p_register_sections.sql).
         "identity_document_type": (String, str),
         "land_document_type": (String, str),
         "farmer_document_type": (String, str),
@@ -170,7 +177,6 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "representative_document_type": (String, str),
         "other_document_purpose": (String, str),
         "other_document_name": (String, str),
-        "is_orphan": (Boolean, bool),
         # The outcome of the Fayda (eSignet) verification is core's: the
         # G2PRegisterAuthentication mixin on the Farmer model (models/).
     },
@@ -184,7 +190,7 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # The member's name in the farmer's language and in Amharic, as the
         # farmer's own (Farmer above), and the age when the birth date is not
         # known. Optional; shown in the members dialog only
-        # (14_member_names_and_age.sql).
+        # (register-metadata/g2p_register_sections.sql).
         "first_name_local": (String, str),
         "middle_name_local": (String, str),
         "last_name_local": (String, str),
@@ -207,13 +213,14 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "land_id": (String, str),  # farmer-assigned or external parcel identifier
         "remark": (Text, str),
         "land_kebele": (String, str),
-        # Derived: land_size in hectares, and whether a certificate is on file.
-        "area_in_hectare": (Numeric(16, 6), float),
+        # Derived: land_size in hectares (a float, like land_size), and whether a
+        # certificate is on file.
+        "area_in_hectare": (Float, float),
         "certificate_provided": (Boolean, bool),
         # The land checked against NRLAIS by the Land API service (intake lookup or change
         # request): valid or invalid, empty until checked, and when; always set together.
         # The land service's ledger is the source of truth: this is the copy staff see,
-        # read-only in the farmer's data migration related fields (15_sections.sql).
+        # read-only in the farmer's data migration related fields (register-metadata/g2p_register_sections.sql).
         "nrlais_status": (String, str),
         "nrlais_checked_at": (DateTime(timezone=True), datetime),
     },
@@ -256,7 +263,7 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # The farmer's has_personal_phone follows it (derivations.py).
         "is_own_phone": (Boolean, bool),
         # When the number was collected, as the previous registry had it: read-only in
-        # the farmer's data migration related fields (15_sections.sql).
+        # the farmer's data migration related fields (register-metadata/g2p_register_sections.sql).
         "date_collected": (Date, date),
     },
     "MembershipDetails": {

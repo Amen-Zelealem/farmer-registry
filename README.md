@@ -55,7 +55,7 @@ unverified until normal approval.
 For delivery tests, install `ci/validation/requirements.txt` and run
 `python -m pytest` (runs `test/unit`). Native extension and repeatable metadata checks
 run against the published runtime in CI. See [the documentation index](docs/README.md),
-[native ODK intake](docs/odk-native-intake.md) and
+[native ODK intake](docs/odk-native-intake.md), [the Pula intake contract](docs/pula-intake.md), [the ATI Imported Records intake contract](docs/imported-records-intake.md) and
 [dev delivery](docs/dev-farmer-first.md).
 
 CI / CD Build

@@ -21,17 +21,18 @@ from openg2p_registry_farmer_extension.register_domain.services.domain_validatio
     is_blank,
     validation_error,
 )
-from openg2p_registry_farmer_extension.register_domain.services.household_submission_validation import (
-    validate_household_roster,
-)
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from sqlalchemy import select
 
 from .direct_approval import DirectApprovalClosed
+from .review_reason import reason_to_return
 from .required_fields import RequiredFieldsMixin, held_back, hold_back, refused_fields, unattended
+from .salvage import salvage
 from .upstream_messages import MDS_UNAVAILABLE, reword
 
 FARMER_REGISTER_MNEMONIC = "Farmer"
+# Written by ingestion only (save_intake_form_submission).
+PROVENANCE_FIELDS = frozenset({"import_source", "odk_instance_id"})
 # The errors a rule raises for an answer (validation_error, core's parent link).
 _REFUSALS = {G2PRegistryErrorCodes.REQUEST_VALIDATION_ERROR.value[1], G2PRegistryErrorCodes.INVALID_REQUEST.value[1]}
 
@@ -245,11 +246,23 @@ async def clear_link(register_id: str, submission_id, session) -> None:
     await session.flush()
 
 
+class _Undo(Exception):
+    """Takes a trial save back (salvage.py)."""
+
+
 class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFieldsMixin, G2PFarmerIntakeFormDataService):
     """The farmer extension's intake service, with the farmer household check
     and the required fields of every registry's form (required_fields.py, ahead
     of the platform's service so its save check runs before the platform's; the
     approval guard stays first, test_direct_approval.py)."""
+
+    async def save_intake_form_submission(self, *args, section_payload, **kwargs):
+        """The staff portal's save. Where a record came from is ingestion's to
+        write (it saves with its own session): no section shows these fields, so
+        a change request refuses them, and this save drops them."""
+        rows = [{key: value for key, value in (row or {}).items() if key not in PROVENANCE_FIELDS}
+                for row in section_payload or []]
+        return await super().save_intake_form_submission(*args, section_payload=rows, **kwargs)
 
     async def finalize_submission_with_session(self, submission_id: str, session, *args, **kwargs):
         submission = await self._get_submission_or_error(submission_id, session)
@@ -257,7 +270,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
         if refusal:
             validation_error(refusal)
         register_definition = await self._get_register_definition(submission.register_id, session)
-        from ...odk.actor import ingest_active
+        from ...ingestion_pipeline.actor import ingest_active
 
         # No user and no token: the ingestion worker (ODK, partners).
         worker = not args and kwargs.get("bearer_token") is None
@@ -277,13 +290,19 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
             await self.refuse_unsubmittable(submission, register_definition, problems, session)
         if worker:
             # The ingestion worker finalizes without a user; its own client
-            # token starts the approval workflow (odk/worker_token.py).
-            from ...odk.worker_token import service_token
+            # token starts the approval workflow (ingestion_pipeline/worker_token.py).
+            from ...ingestion_pipeline.worker_token import service_token
 
             token = await service_token()
             if token:
                 kwargs["bearer_token"] = token
         return await super().finalize_submission_with_session(submission_id, session, *args, **kwargs)
+
+    def _build_submission_response_payload(self, submission, section_payloads, record_name):
+        payload = super()._build_submission_response_payload(submission, section_payloads, record_name)
+        if "remarks" in type(payload).model_fields:
+            payload.remarks = reason_to_return(submission)
+        return payload
 
     async def refuse_unsubmittable(self, submission, register_definition, problems: list[str], session) -> None:
         """Raise what Submit refuses a form for: the required fields of every
@@ -317,10 +336,10 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
         return result
 
     # The ingestion worker creates ODK intakes as "system"; record the ODK
-    # collector instead (odk/actor.py). Every other caller is unchanged.
+    # collector instead (ingestion_pipeline/actor.py). Every other caller is unchanged.
     async def create_submission_with_session(self, *args, **kwargs):
         if "created_by" in kwargs:
-            from ...odk.actor import ingest_actor
+            from ...ingestion_pipeline.actor import ingest_actor
 
             kwargs["created_by"] = await ingest_actor(kwargs.get("session"), kwargs["created_by"])
         return await super().create_submission_with_session(*args, **kwargs)
@@ -333,7 +352,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
 
         from openg2p_registry_core.schemas.file_payload import DocumentAttachment
 
-        from ...odk.actor import PLATFORM_ACTOR, ingest_active, ingest_actor
+        from ...ingestion_pipeline.actor import PLATFORM_ACTOR, ingest_active, ingest_actor
 
         # What the worker saves is checked whole at finalize (required_fields.py).
         worker_save = created_by == PLATFORM_ACTOR or ingest_active()
@@ -367,6 +386,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
         # against no household rather than the removed one.
         unlink = removes_link(payload) and picks_link(getattr(section, "section_ui_schema", None),
                                                       section_register_id)
+        platform_save = super().save_intake_form_submission_with_session
         token = current_intake.set((session, submission_id))
         gate = unattended.set(worker_save)
         try:
@@ -399,11 +419,36 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
                 # remarks at finalize.
                 from .form_integrity import section_fields
 
-                own = section_fields(getattr(section, "section_ui_schema", None), section_register_id)
                 if not (worker_save and submission_id and plain.code in _REFUSALS
-                        and hold_back(submission_id, plain.message or str(plain), section_register_id, own)):
+                        and hold_back(submission_id, plain.message or str(plain))):
                     raise
-                return await self._get_submission_or_error(submission_id, session)
+
+                async def save(rows):
+                    if unlink:
+                        await clear_link(section_register_id, submission_id, session)
+                    return await platform_save(
+                        submission_id, section_id, deepcopy(rows), section_register_id, form_id,
+                        register_id, created_by, session, documents=documents)
+
+                async def attempt(rows):
+                    try:
+                        async with session.begin_nested():
+                            await save(rows)
+                            raise _Undo  # a trial leaves nothing behind
+                    except _Undo:
+                        return True
+                    except G2PRegistryException as refusal:
+                        if refusal.code not in _REFUSALS:
+                            raise
+                        return False
+
+                own = section_fields(getattr(section, "section_ui_schema", None), section_register_id)
+                kept, dropped = await salvage(payload, attempt)
+                hold_back(submission_id, plain.message or str(plain), section_register_id, dropped & own)
+                if not kept:
+                    return await self._get_submission_or_error(submission_id, session)
+                async with session.begin_nested():
+                    return await save(kept)
         finally:
             current_intake.reset(token)
             unattended.reset(gate)

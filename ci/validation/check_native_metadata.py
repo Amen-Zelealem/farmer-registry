@@ -209,9 +209,10 @@ def run():
         else:
             raise RuntimeError('Disposable PostgreSQL startup timed out')
         print(native('ddl').decode().splitlines()[-1],flush=True)
-        files = []
-        for package in ('farmer-extension/src/openg2p_registry_farmer_extension',):
-            files += sorted((ROOT/package/'meta_data').rglob('*.sql'))
+        package = ROOT/'farmer-extension/src/openg2p_registry_farmer_extension'
+        # As on a deployment: the staff API's data migrations, then the seed. Then OAN's checks.
+        files = (sorted((package/'data_migrations').glob('*.sql')) + sorted((package/'meta_data').rglob('*.sql'))
+                 + sorted((ROOT/'ci/validation/seed_checks').glob('*.sql')))
         snapshots = []
         for attempt in (1,2):
             for path in files:
@@ -305,7 +306,7 @@ def run():
         sql(totals_check)
         # Replay the migration with legacy parcel rows present: they move to the farmer, so the farmer totals
         # do not change (nothing lost, nothing counted twice) and the parcels give up their legacy rows.
-        sql((ROOT/'farmer-extension/src/openg2p_registry_farmer_extension/meta_data/site-configuration/25_child_rows_to_farmer.sql').read_bytes())
+        sql((ROOT/'farmer-extension/src/openg2p_registry_farmer_extension/data_migrations/25_child_rows_to_farmer.sql').read_bytes())
         sql(b'REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_land; REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_farmer;')
         sql(b"""DO $$ DECLARE a record; BEGIN
           SELECT * INTO a FROM fr_rpt_farmer WHERE farmer_id='00000000-0000-4000-8000-000000000001';

@@ -6,26 +6,51 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- The head's row in Household members is no longer marked for deletion on a saved or submitted farmer form. The household entered in the same form was read as an existing household picked in the lookup.
-- Next on Household members no longer checks the household in the browser. A form with no member listed can go on, and the head is not compared with the farmer. The server's own checks on the rows are unchanged.
+- Intakes entered in the staff UI get the NRLAIS and Fayda lookups the Partner API's enrichers give: the Celery
+  worker looks up in NRLAIS the lands of submitted intakes with no NRLAIS answer and saves the answer on the form
+  (`land_recheck.py`), and the Fayda recheck also takes submitted intakes whose Fayda ID was never checked
+  (`fayda_recheck.py`).
+- A Pula update to a registered farmer (named by `functional_record_id`) is made a change request by the Partner
+  API at once (`pula_ingest.py`), as NRLAIS's and NIDP's are: one change request of all the section's rows,
+  created by Pula Integration, with its AWE workflow started. A phone or land the farmer has is changed and any
+  other is added. The platform's change request worker kept only the first row, as "system", with no workflow.
 
 ### Changed
 
-- Required fields follow Gen1 (OAN_Registries). A farmer needs only First Name and Father's Name (the middle name); a land row needs ownership type and area, a crop row the crop, a livestock row the type and number, a phone row the number and type. Every other required flag and "require" rule is cleared (`89_zz_gen1_required_parity.sql`, with `90_checks.sql` checking it).
-- A farmer no longer needs a household. The head, relationship and male/female count rules no longer block a farmer's form; picking an existing household and entering a new one together is still refused.
-- Farmer intake: every cooperative and cluster membership field, the identity document type and its file are optional. A file import or ODK row that lacked only these now goes to approval instead of staying a draft.
-- Not every household member has to be registered: the members (at least the head) may be fewer than the household size, and approval keeps the declared counts. More members than the size is still refused.
-- The server no longer refuses a Land's `current_land_use` that is not on the CURRENT_LAND_USE list. Gen 1 production holds the land system's own wording (Rain fed annual crops, Built up area, ...), which the migration carries over as it is.
-- Consolidate the Farmer Registry domain into `openg2p_registry_farmer_extension` (G2R-635).
-  The staff API, partner API and Celery install that one package on the OpenG2P platform.
-  The seed image takes metadata and templates from the package; the sample loader and reporting SQL stay under `docker/db-seed/`.
+- NRLAIS land changes and NIDP Fayda profile changes to a registered farmer, and the Lands table's Validate, are
+  approved by AWE itself: every stage skips for these by their `change_source` and section (`awe_change_source.py`,
+  `awe_meta_data/61_partner_auto_approve.sql`), so each is approved at once and kept in AWE's history. The
+  `nrlais-approver` and `nidp-approver` accounts' rules are gone, as are `REGISTRY_EXTENSIONS_PARTNER_UPDATE_MODE`
+  and its per-source settings.
+- The dedup service's Fayda result for a farmer still on a draft or pending form is saved on the form (`nidp_ingest.save_on_form`), as NRLAIS and Pula updates are; the answer is `intake-form:<submission id>`.
 
+### Removed
+
+- Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
+
+### Internal
+
+- Prod (ATI) is pinned to `1.0.2-staging.8`, the staging rc staging ran (promoted from `1.0.2-develop.52`, source
+  `03170b9c`), instead of `1.0.2-develop.41`, which staging never ran. The prod pin names its `sourceCommit` and
+  `promotedFrom`, `oan_chart.py verify` checks them against the archive, and a test refuses a develop build for prod.
+- The `chart` check renders the prod pin with the ATI values (`ci/validation/check_prod_pin.sh`). It found that the
+  land certificate preview (#415) framed `minio-farmer.<domain>`, which ATI does not serve and oan-helm's hosts check
+  refuses: the prod layer now sets `CSP_SRC_FRAME` to Garage (`garage-oan.<domain>`), as ATI sets `CSP_SRC_IMG`.
+- `meta_data/site-configuration/` is gone; the seed uses OpenG2P's folders only. Changes to stored data are in `data_migrations/` and run when the staff API starts; the seed checks are in `ci/validation/seed_checks/`.
+
+- CI runs the staff UI's override tests, and lint covers all Python for unused and duplicate definitions (`ruff.toml`).
+- Form, tab, register and screen-text definitions are written once, as rows, in `meta_data/register-metadata/` and `registry_languages.sql`. The 34 patch files that rewrote them after seeding are gone. A seeded database is unchanged.
 ### Added
 
+- Farmer record: the Fayda ID verification card is back on the Farmer tab, after the identity.
+- Staff portal roles approve through the workflow engine: Data Validator (change requests) or Intake Validator
+  (intake) at stage 1 and Data Supervisor at stage 2, as AWE role rules on the staff portal client
+  (`awe_meta_data/70_staff_role_approvers.sql`). Before, only the named officers and `admin` were ever assigned an
+  approval task, so a Data Supervisor saw no Approve or Reject buttons.
 - ODK and Pula intakes look their lands up in NRLAIS directly; a land NRLAIS gives no answer for goes to the land service (`POST /v1/lookups`). Off until `OAN_NRLAIS_BASE_URL` and `OAN_NRLAIS_API_KEY` are set on the Celery worker.
-- Lands table: a Validate button re-checks a land in NRLAIS. A land on a form gets the values at once; a land of the register gets a change request that the land service's NRLAIS approver approves once NRLAIS confirms the values.
+- Lands table: a Validate button re-checks a land in NRLAIS. A land on a form gets the values at once; a land of the register gets a change request that AWE approves at once.
 - Guard tests for contracts between files that nothing checks at runtime (#342, #343, #344):
   - base model columns match the platform pin;
   - every seed INSERT has ON CONFLICT;
@@ -37,7 +62,31 @@ the git log and the pull requests.
 - `docs/deployment.md`, `docs/release.md` and this changelog.
 - Lands table: the certificate column shows Attached with a Preview of the stored image or PDF, as the parcel shape has View map. The file is streamed through the staff UI (`/api/oan/document-preview`), so it opens under the page's own origin.
 
+### Fixed
+
+- Gen1 ODK: each additional farmer on a submission now also becomes a farmer record of their own, with their ID, phones, land, crops, livestock, inputs and cooperative answers. They stay listed as a member of the head's household; their record is not linked to it.
+- Gen1 ODK: family size and male, female and children counts are kept as answered when they cover the members listed. A registered farmer the head names by ODK Farmer ID is listed as a member.
+- A refused answer in an ingested form is left blank; the other answers of its section are saved. Before, the whole section was dropped.
+- A saved draft no longer opens with every filled section marked "Modified", which blocked Submit until each was saved again.
+- The head's row in Household members is no longer marked for deletion on a saved or submitted farmer form. The household entered in the same form was read as an existing household picked in the lookup.
+- Next on Household members no longer checks the household in the browser. A form with no member listed can go on, and the head is not compared with the farmer. The server's own checks on the rows are unchanged.
+
+### Changed
+
+- Required fields follow Gen1 (OAN_Registries). A farmer needs only First Name and Father's Name (the middle name); a land row needs ownership type and area, a crop row the crop, a livestock row the type and number, a phone row the number and type. Every other required flag and "require" rule is cleared (`89_zz_gen1_required_parity.sql`, with `90_checks.sql` checking it).
+- A farmer no longer needs a household. The head, relationship and male/female count rules no longer block a farmer's form; picking an existing household and entering a new one together is still refused.
+- Farmer intake: every cooperative and cluster membership field, the identity document type and its file are optional. A file import or ODK row that lacked only these now goes to approval instead of staying a draft.
+- Not every household member has to be registered: the members (at least the head) may be fewer than the household size, and approval keeps the declared counts. More members than the size is still refused.
+- The server no longer refuses a Land's `current_land_use` that is not on the CURRENT_LAND_USE list. Gen 1 production holds the land system's own wording (Rain fed annual crops, Built up area, ...), which the migration carries over as it is.
+- Pula intakes: a new farmer whose `pula_id` the registry already has (a registered farmer, an intake in hand, or a message on its way to one) is refused, and the identity row must carry a `pula_id`. The message contract is [docs/pula-intake.md](docs/pula-intake.md).
+- Pula seed rows (`65_pula_ingestion.sql`) are fully upserted, as ODK's are: every seed run puts them back to the file.
+- The Partner API's signature and once-only checks, the ingested intake's creator and the worker's token, shared by ODK, Pula, NRLAIS and NIDP, move from `odk/` to `ingestion_pipeline/` (`signed_ingest.py`, `signature.py`, `actor.py`, `worker_token.py`); inline files are stored by `ingestion_pipeline/documents.py`. Error texts name a partner message, not an ODK one.
+- Consolidate the Farmer Registry domain into `openg2p_registry_farmer_extension` (G2R-635).
+  The staff API, partner API and Celery install that one package on the OpenG2P platform.
+  The seed image takes metadata and templates from the package; the sample loader and reporting SQL stay under `docker/db-seed/`.
+
 ### Known issues
 
 - The sanity consent scopes in `helm/openg2p-farmer-registry/values.yaml` (`registry.sanity.dataScopes` and
   `deniedScopes`) are not releasable at the pinned platform. They are listed in `test/unit/test_consent_scopes.py`.
+

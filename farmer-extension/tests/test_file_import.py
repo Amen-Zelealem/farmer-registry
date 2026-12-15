@@ -18,7 +18,9 @@ FORM = 'a1a4d25a-1cd4-4356-abac-8782382649'
 CONFIG = 'eeb09070-dbde-56b4-b0a8-bb8acbb51c47'
 MODEL = 'file_import_to_farmer_intake'
 TEMPLATE = 'farmer_file_import_intake.j2'
-SEED = '61_file_import_to_farmer_intake.sql'
+SEED = ('data-models/data_models.sql', 'registry-inbound-message-rules/incoming_model_key_paths.sql',
+        'registry-inbound-message-rules/incoming_model_semantic_patterns.sql',
+        'register-metadata/g2p_registry_documents.sql', 'registry-inbound-message-rules/incoming_templates.sql')
 REQUIRED = {'first_name', 'last_name', 'gender', 'is_household_head'}
 BASE = {'first_name': 'Sample', 'last_name': 'Farmer', 'gender': 'MALE', 'is_household_head': 'yes'}
 SECTIONS = ("farmer_household_lookup", "farmer_identity", "farmer_personal_details", "farmer_photo", "farmer_phones",
@@ -50,7 +52,9 @@ def test_import_configuration_has_a_fixed_id_and_points_at_the_form_own_data_mod
 
 
 def test_data_model_key_paths_pattern_and_template_rows_are_upserts_on_the_import_envelope():
-    seed = sql('site-configuration', SEED)
+    # The statements of each file that hold this model's rows.
+    seed = '\n'.join(statement for name in SEED for statement in (META / name).read_text(encoding='utf-8').split(';\n')
+                     if f"('{MODEL}" in statement)
     assert f"('{MODEL}','FILE_IMPORT_TO_FARMER_INTAKE','$.headers.sender_id=>^Staff Portal$',NULL,TRUE)" in seed
     assert (f"('{MODEL}_key_path','{MODEL}','$.headers.message_id','$.headers.sender_id',"
             f"'$.headers.signature','$.body','FALSE','')") in seed

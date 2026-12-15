@@ -1,6 +1,7 @@
 """Supported synchronous ODK enricher: documents, stable land links and household lookup."""
 import base64
 import io
+import logging
 from copy import deepcopy
 from uuid import uuid4
 
@@ -8,7 +9,10 @@ from openg2p_registry_core.interfaces import G2PPayloadEnricherInterface
 from sqlalchemy import select
 
 from ..land_lookup import enrich_lands, message_id_of
+from ..nidp_lookup import enrich_fayda, fayda_id_holder
 from .transform import intake_sections
+
+_logger = logging.getLogger(__name__)
 
 
 def store_file(value, session, created_by):
@@ -79,6 +83,23 @@ def already_received(session, instance) -> str | None:
     return reference if isinstance(reference, str) and reference else None
 
 
+def registered_member(session, reference) -> dict | None:
+    """The one approved farmer with this ODK Farmer ID, as a household member
+    row. As in Gen1, a submission naming an unknown ID is still registered."""
+    from ..register_domain.models import G2PRegisterFarmer
+
+    matches = session.execute(select(G2PRegisterFarmer).where(
+        G2PRegisterFarmer.odk_farmer_id == str(reference or ""),
+        G2PRegisterFarmer.record_status == "ACTIVE")).scalars().all() if reference else []
+    if len(matches) != 1:
+        _logger.warning("ODK member Farmer ID %s: no single approved farmer has it", reference)
+        return None
+    farmer = matches[0]
+    return {"first_name": farmer.first_name, "middle_name": farmer.middle_name, "last_name": farmer.last_name,
+            "gender": farmer.gender, "birth_date": str(farmer.birth_date) if farmer.birth_date else None,
+            "odk_member_id": str(reference)}
+
+
 class OdkToFarmerIntakeEnricher(G2PPayloadEnricherInterface):
     def enrich(self, data, session):
         from ..register_domain.models import G2PRegisterFarmer
@@ -89,6 +110,7 @@ class OdkToFarmerIntakeEnricher(G2PPayloadEnricherInterface):
             raise ValueError(f"ODK submission already received as {received}; this copy is not registered again")
         raw.pop("matched_household_id", None)
         raw.pop("oan_intake_sections", None)
+        raw.pop("registered_member", None)
         actor = (raw.get("survey_metadata") or {}).get("enumerator_name") or \
             (raw.get("__system") or {}).get("submitterName") or "system"
         raw = replace_files(raw, session, str(actor))
@@ -106,6 +128,10 @@ class OdkToFarmerIntakeEnricher(G2PPayloadEnricherInterface):
             if len(matches) != 1 or not matches[0].link_internal_record_id:
                 raise ValueError("Household head: enter the ODK Farmer ID of one approved registered head with a household")
             raw["matched_household_id"] = matches[0].link_internal_record_id
+        elif str(questions.get("member_registered", "")).lower() in ("yes", "true", "1"):
+            raw["registered_member"] = registered_member(session, questions.get("member_reference_id"))
         raw["oan_intake_sections"] = intake_sections(raw)
         enrich_lands(raw["oan_intake_sections"], "ODK", message_id_of(data))
+        enrich_fayda(raw["oan_intake_sections"], store=lambda photo: store_file(photo, session, str(actor)),
+                     held_by=fayda_id_holder(session))
         return raw

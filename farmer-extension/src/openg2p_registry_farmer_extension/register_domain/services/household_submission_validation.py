@@ -67,8 +67,8 @@ def validate_household_roster(household, members: list) -> None:
 
     for member in members:
         if as_bool(_get(member, "is_head")):
-            # A relationship chosen before is_head is not part of the head row.
-            _set(member, "relationship_to_the_head", None)
+            # The head is stored as Head, whatever was chosen before is_head.
+            _set(member, "relationship_to_the_head", "Head")
         elif is_blank(_get(member, "relationship_to_the_head")):
             validation_error("relationship_to_the_head is required for every member who is not the head")
 

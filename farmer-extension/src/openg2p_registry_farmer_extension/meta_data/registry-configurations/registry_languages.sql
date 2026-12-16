@@ -654,6 +654,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "filter_operator_between": "Between",
  "geo_grouping_logic_hint": "only (all conditions must match)",
  "geo_sub_locations_count": "({count} sub-locations)",
+ "household_other_farmers": "Other farmers in the household",
  "ingest_template_created": "Template created successfully",
  "ingest_template_updated": "Template updated successfully",
  "intake_form_tab_deleted": "Intake form tab deleted successfully",

@@ -59,7 +59,8 @@ def test_each_additional_farmer_is_a_submission_of_their_own():
     assert identity["odk_farmer_id"] == "CHTOBE123"
     assert identity["odk_instance_id"] == "uuid:main#farmer-1"
     assert identity["enumerator_name"] == "Collector"
-    assert "consent_form" not in identity  # only the head was asked
+    # The form asks the consent once, at its start, for everyone it registers.
+    assert sections["farmer_consent"][0]["consent_form"] is True
     person = sections["farmer_personal_details"][0]
     assert (person["first_name"], person["middle_name"], person["last_name"]) == ("Chaltu", "Tola", "Bekele")
     assert person["marital_status"] and person["farming_type"]

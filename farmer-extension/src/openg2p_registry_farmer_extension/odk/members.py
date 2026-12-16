@@ -40,7 +40,8 @@ def _farmer(submission, member, number):
         crops["crop_repeat"] = crops.pop("crop_details")
     return {
         "meta": {"instanceID": f"{main}#farmer-{number}"},
-        **{key: submission[key] for key in ("survey_metadata", "__system") if key in submission},
+        # The form asks the consent once, at its start, for everyone it registers.
+        **{key: submission[key] for key in ("survey_metadata", "__system", "consent_form_section") if key in submission},
         "basic_info": {"personal_info": personal, "locale_info": locale},
         "household_questions": {"household_head": "no", "is_psnp_user": socio.get("is_psnp_user")},
         "socio_economic_data": socio,

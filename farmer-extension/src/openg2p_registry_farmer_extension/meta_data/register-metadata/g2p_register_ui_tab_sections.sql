@@ -10,6 +10,7 @@ INSERT INTO "public"."g2p_register_ui_tab_sections" ("tab_section_id","register_
 ('f6ee19da-f32c-4a7b-8f5d-01f7af3edd92','9055ab43-c85d-4833-bd00-ca657bb72644','household_household_tab','household_computation_score',15),
 ('c3d4e5f6-a7b8-4901-c234-567890abcdef','9055ab43-c85d-4833-bd00-ca657bb72644','household_household_tab','household_household_location_section_03',20),
 ('a8cdc033-0228-425c-bae6-b8063086252c','9055ab43-c85d-4833-bd00-ca657bb72644','household_household_tab','household_household_household_member_section_02',30),
+('household_household_tab__household_other_farmers','9055ab43-c85d-4833-bd00-ca657bb72644','household_household_tab','household_other_farmers',35),
 ('farmer_crop_tab__farmer_crops','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_crop_tab','farmer_crops',10),
 ('farmer_farm_input_tab__farmer_farm_inputs','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_farm_input_tab','farmer_farm_inputs',10),
 ('farmer_farmer_tab__farmer_header','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_farmer_tab','farmer_header',5),

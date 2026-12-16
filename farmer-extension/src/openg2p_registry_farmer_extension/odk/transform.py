@@ -421,7 +421,7 @@ def intake_sections(d):
             access_to_finance=boolean(farm_inputs.get("access_to_finance") or farm_inputs.get("finance_access")),finance_access_types=codes(farm_inputs.get("finance_access_type") or farm_inputs.get("finance"),FINANCE),
             finance_access_type=single(codes(farm_inputs.get("finance_access_type") or farm_inputs.get("finance"),FINANCE)),
             irrigation_type=code(farm_inputs.get("irrigation_type")))
-        output[SECTIONS[11]].append(clean(record))
+        output[SECTIONS[11]].extend([clean(record)] if clean(record) else [])
     for animal in animal_rows:
         output[SECTIONS[12]].append(clean({"livestock_type":code(animal.get("animal_rep") or animal.get("animal"),LIVESTOCK,"LSTK_"),
             "head_count":int(animal["num_animals"]) if animal.get("num_animals") not in (None,"") else None,

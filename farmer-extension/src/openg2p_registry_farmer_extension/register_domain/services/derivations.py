@@ -40,6 +40,7 @@ from ..derived import (
     hectares,
     land_rollup,
     local_name_problems,
+    names_language,
     normalize_phone,
     primary_phone_of,
     sync_email,
@@ -112,6 +113,7 @@ def _farmer_record(record: dict) -> None:
         record.update(geo_names(_json(record.get("geo_code_hierarchy_json"))))
     if "is_household_head" in record:
         record["is_household_head"] = as_bool(record.get("is_household_head"))
+    names_language(record)
     if problems := name_problems(record) + local_name_problems(record) + sync_email(record):
         validation_error("; ".join(problems))
 
@@ -372,6 +374,9 @@ async def _save_pending_documents() -> None:
 
 
 def _land_record(record: dict) -> None:
+    # The ODK form asks the area in hectares and never the unit; the form shows it as Hectare.
+    if not is_blank(record.get("land_size")) and is_blank(record.get("unit")):
+        record["unit"] = "HECTARE"
     if "land_size" in record or "unit" in record:
         record["area_in_hectare"] = hectares(record.get("land_size"), record.get("unit"))
     if "certificate_storage_id" in record:

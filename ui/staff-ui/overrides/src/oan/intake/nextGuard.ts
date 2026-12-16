@@ -10,6 +10,7 @@ import {
 } from '@openg2p/registry-widgets';
 import { toast } from 'react-toastify';
 import { widgetConfig, type WidgetConfig } from './widgetConfigs';
+import { confirmProblem } from '../widgets/FaydaIdWidget';
 
 // Mandatory means mandatory on Next.
 //
@@ -80,7 +81,7 @@ export function widgetProblem(config: WidgetConfig, values: Record<string, unkno
     }
     const required = shouldRequireWidget(options, values, Boolean(config['widget-required']));
     const errors = validateWidget(value, config['widget-data-validation'] as never, required);
-    if (errors.length === 0) return null;
+    if (errors.length === 0) return confirmProblem(config, value, values) ? t('oan_confirm_mismatch') : null;
     return required && isWidgetValueEmpty(value) ? t('oan_intake_required') : errors[0];
 }
 

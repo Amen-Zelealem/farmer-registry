@@ -1,6 +1,7 @@
 import { type ComponentType, createElement } from 'react';
 import { FileInputWidget, HeaderSectionWidget, ParentLookupWidget, widgetRegistry } from '@openg2p/registry-widgets';
 import { AGE_FROM_BIRTH_DATE_WIDGET, AgeFromBirthDateWidget } from './AgeFromBirthDateWidget';
+import { CHOICE_OR_OTHER_WIDGET, ChoiceOrOtherWidget } from './ChoiceOrOtherWidget';
 import { DOCUMENT_SLOT_VARIANT, DOCUMENTS_VARIANT, DocumentsWidget } from './DocumentsWidget';
 import { EnumeratorPositionWidget } from './EnumeratorPositionWidget';
 import { FAYDA_ID_WIDGET, FaydaIdWidget } from './FaydaIdWidget';
@@ -12,6 +13,7 @@ import { LAND_CERTIFICATE_VARIANT, LandCertificateWidget } from './LandCertifica
 import { LAND_KEBELE_VARIANT, LandKebeleWidget } from './LandKebeleWidget';
 import { LocalNameWidget } from './LocalNameWidget';
 import { PARCEL_SHAPE_VARIANT, ParcelShapeWidget } from './ParcelShapeWidget';
+import { UNLISTED_PLACE_WIDGET, UnlistedPlaceWidget } from './UnlistedPlaceWidget';
 import { installCalendarPopupPlacement } from './calendarPopup';
 import { installPanelSpacing } from './panelSpacing';
 import { recordWidgetConfigs } from '../intake/widgetConfigs';
@@ -56,6 +58,7 @@ widgetRegistry.register({ widget: 'oan-file-cell', component: FileCellWidget as 
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
 widgetRegistry.register({ widget: 'oan-enumerator-position', component: EnumeratorPositionWidget as never });
 widgetRegistry.register({ widget: 'oan-local-name', component: LocalNameWidget as never });
+widgetRegistry.register({ widget: UNLISTED_PLACE_WIDGET, component: UnlistedPlaceWidget as never });
 
 // Lands table cells drawn in the table as well as in the row's dialog: the table
 // renders a cell's widget only for "select" and "parent-lookup" columns, so these
@@ -81,6 +84,8 @@ widgetRegistry.register({ widget: AGE_FROM_BIRTH_DATE_WIDGET, component: AgeFrom
 // The Fayda ID field: the library's text input, with the whitespace around a
 // typed or pasted ID taken off before it is validated (G2R-595).
 widgetRegistry.register({ widget: FAYDA_ID_WIDGET, component: FaydaIdWidget });
+// A Master Data choice or Other with the name typed (a cooperative's or a union's name).
+widgetRegistry.register({ widget: CHOICE_OR_OTHER_WIDGET, component: ChoiceOrOtherWidget as never });
 
 // The Ethiopian-calendar date popup is lifted out of clipping ancestors
 // (G2R-642); one fix covers every date entry that renders it.

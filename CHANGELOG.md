@@ -19,6 +19,12 @@ the git log and the pull requests.
 
 ### Changed
 
+- The Farmer intake forms ask, as the ODK form does and in metadata only: Location Information asks the primary
+  language (mother tongue, required) and the Local Language, each with Other typed, in place of one Farmer's
+  language; the household questions say "Are you the household head?" and show the household search only for a
+  farmer who is not the head; Personal Information asks "Do you have a personal phone number?" (required); a land's
+  unit is Hectare and read-only (lands from earlier systems keep theirs); and Access to finance is optional in a
+  Farm Inputs row, which the ODK form does not ask.
 - NRLAIS land changes and NIDP Fayda profile changes to a registered farmer, and the Lands table's Validate, are
   approved by AWE itself: every stage skips for these by their `change_source` and section (`awe_change_source.py`,
   `awe_meta_data/61_partner_auto_approve.sql`), so each is approved at once and kept in AWE's history. The

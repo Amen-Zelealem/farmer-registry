@@ -23,7 +23,7 @@ BEGIN
     ('representative_document', 'Representative document'),
     ('other_document', 'Other document'),
     ('other_document_purpose', 'Purpose of other document'),
-    ('is_household_head', 'Is the farmer the head of the household?'),
+    ('is_household_head', 'Are you the household head?'),
     ('farmer_household_lookup', 'Household Questions'),
     ('is_primary_cooperative_member', 'Member of a primary cooperative'),
     ('is_cooperative_union_member', 'Member of a cooperative union'),

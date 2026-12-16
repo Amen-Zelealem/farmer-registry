@@ -3360,7 +3360,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "access_to_finance",
          "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]},
-         "widget-required": true
+         "widget-required": false
         },
         {
          "widget": "multi-select",
@@ -4515,6 +4515,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "action_label": "click_to_search_household",
         "search_placeholder": "search_by_name_or_id",
         "select_record_label": "select_household"
+       },
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "show",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_household_head", "value": false, "operator": "equals"}
+         }
+        ]
        }
       }
      ],
@@ -4770,7 +4778,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "unit",
          "widget-type": "input",
          "widget-label": "land_size_unit",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-required": true,
          "widget-data-path": "unit",
          "widget-data-source": {
@@ -4781,7 +4789,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "endpoint": "values",
           "labelKey": "value_display",
           "valueKey": "value_code"
-         }
+         },
+         "widget-data-default": "HECTARE"
         },
         {
          "widget": "number",
@@ -5588,6 +5597,86 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         ]
        },
        "widget-data-validation": {"maxLength": 100}
+      },
+      {
+       "widget": "select",
+       "widget-id": "mother_tongue",
+       "widget-type": "input",
+       "widget-label": "mother_tongue",
+       "widget-readonly": false,
+       "widget-required": true,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.mother_tongue",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"attribute_id": "LANGUAGE"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       }
+      },
+      {
+       "widget": "text",
+       "widget-id": "other_language",
+       "widget-type": "input",
+       "widget-label": "other_language",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_language",
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "show",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.mother_tongue", "operator": "equals", "value": "Other"}
+         },
+         {
+          "action": "require",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.mother_tongue", "operator": "equals", "value": "Other"}
+         }
+        ]
+       },
+       "widget-data-validation": {"maxLength": 100}
+      },
+      {
+       "widget": "select",
+       "widget-id": "local_language",
+       "widget-type": "input",
+       "widget-label": "local_language",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_language",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"attribute_id": "LANGUAGE"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       }
+      },
+      {
+       "widget": "text",
+       "widget-id": "other_local_language",
+       "widget-type": "input",
+       "widget-label": "other_local_language",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_local_language",
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "show",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_language", "operator": "equals", "value": "Other"}
+         },
+         {
+          "action": "require",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_language", "operator": "equals", "value": "Other"}
+         }
+        ]
+       },
+       "widget-data-validation": {"maxLength": 100}
       }
      ],
      "panel-id": "farmer_location_col_2",
@@ -5930,64 +6019,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
     {
      "widgets": [
       {
-       "widget": "select",
-       "widget-id": "language_spoken",
-       "widget-type": "input",
-       "widget-label": "farmers_language",
-       "widget-readonly": false,
-       "widget-required": true,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken",
-       "widget-data-source": {
-        "type": "api",
-        "method": "POST",
-        "params": {"attribute_id": "LANGUAGE"},
-        "service": "attributes",
-        "endpoint": "values",
-        "labelKey": "value_display",
-        "valueKey": "value_code"
-       }
-      },
-      {
-       "widget": "text",
-       "widget-id": "other_language",
-       "widget-type": "input",
-       "widget-label": "other_language",
-       "widget-readonly": false,
-       "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_language",
-       "widget-data-options": {
-        "actions": [
-         {
-          "action": "show",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken", "operator": "equals", "value": "Other"}
-         },
-         {
-          "action": "require",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken", "operator": "equals", "value": "Other"}
-         }
-        ]
-       },
-       "widget-data-validation": {"maxLength": 100}
-      },
-      {
-       "widget": "text",
-       "widget-id": "other_local_language",
-       "widget-type": "input",
-       "widget-label": "other_local_language",
-       "widget-readonly": false,
-       "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_local_language",
-       "widget-data-options": {
-        "actions": [
-         {
-          "action": "show",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_local_language", "operator": "notEmpty"}
-         }
-        ]
-       },
-       "widget-data-validation": {"maxLength": 100}
-      },
-      {
        "widget": "text",
        "widget-id": "first_name",
        "widget-type": "input",
@@ -6167,7 +6198,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_name_local"
         ],
         "language": "Amharic",
-        "languagePath": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken"
+        "languagePath": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_language"
        }
       }
      ],
@@ -6291,6 +6322,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         ]
        },
        "widget-data-validation": {"max": 122, "min": 0}
+      },
+      {
+       "widget": "radio",
+       "widget-id": "has_personal_phone",
+       "widget-type": "input",
+       "widget-label": "personal_phone_question",
+       "widget-readonly": false,
+       "widget-required": true,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_personal_phone",
+       "widget-data-format": {"layout": "horizontal"},
+       "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       }
      ],
      "panel-id": "farmer_personal_details_col_4",

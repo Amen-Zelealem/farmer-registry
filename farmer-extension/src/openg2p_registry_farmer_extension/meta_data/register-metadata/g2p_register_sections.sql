@@ -2593,8 +2593,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "unit",
          "widget-type": "input",
          "widget-label": "unit",
-         "widget-readonly": true,
-         "widget-required": false,
+         "widget-readonly": false,
+         "widget-required": true,
          "widget-data-path": "unit",
          "widget-data-source": {
           "type": "api",
@@ -2604,8 +2604,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "endpoint": "values",
           "labelKey": "value_display",
           "valueKey": "value_code"
-         },
-         "widget-data-default": "HECTARE"
+         }
         },
         {
          "widget": "text",
@@ -3384,6 +3383,23 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         },
         {
+         "widget": "multi-select",
+         "column-key": "water_sources",
+         "widget-type": "input",
+         "widget-label": "irrigation_water_source",
+         "widget-readonly": false,
+         "widget-data-path": "water_sources",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {"attribute_id": "WATER_SOURCE"},
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
+        {
          "widget": "select",
          "column-key": "irrigation_type",
          "widget-type": "input",
@@ -3394,6 +3410,23 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "type": "api",
           "method": "POST",
           "params": {"attribute_id": "IRRIGATION_METHOD"},
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
+        {
+         "widget": "multi-select",
+         "column-key": "livestock_water_sources",
+         "widget-type": "input",
+         "widget-label": "farm_input_livestock_water_source",
+         "widget-readonly": false,
+         "widget-data-path": "livestock_water_sources",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {"attribute_id": "WATER_SOURCE"},
           "service": "attributes",
           "endpoint": "values",
           "labelKey": "value_display",
@@ -4584,11 +4617,10 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        },
        "widget-data-helptext": "fayda_id_help",
        "widget-data-validation": {"pattern": "^[0-9]{16}$", "patternMessage": "Enter the 16-digit FAN, digits only."},
-       "widget-data-placeholder": "fayda_fin_hint",
-       "oan-confirm": "confirm_fan"
+       "widget-data-placeholder": "fayda_fin_hint"
       },
       {
-       "widget": "oan-fayda-id",
+       "widget": "text",
        "widget-id": "rid",
        "widget-type": "input",
        "widget-label": "fayda_rid",
@@ -4607,8 +4639,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         ]
        },
-       "widget-data-validation": {"pattern": "^[0-9]{29}$", "patternMessage": "Enter the 29-digit RID, digits only."},
-       "oan-confirm": "confirm_rid"
+       "widget-data-validation": {"pattern": "^[0-9]{29}$", "patternMessage": "Enter the 29-digit RID, digits only."}
       }
      ],
      "panel-id": "farmer_identity_col_1",
@@ -4739,8 +4770,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "unit",
          "widget-type": "input",
          "widget-label": "land_size_unit",
-         "widget-readonly": true,
-         "widget-required": false,
+         "widget-readonly": false,
+         "widget-required": true,
          "widget-data-path": "unit",
          "widget-data-source": {
           "type": "api",
@@ -4750,8 +4781,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "endpoint": "values",
           "labelKey": "value_display",
           "valueKey": "value_code"
-         },
-         "widget-data-default": "HECTARE"
+         }
         },
         {
          "widget": "number",
@@ -5524,91 +5554,36 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        }
       },
       {
-       "widget": "oan-unlisted-place",
-       "widget-id": "unlisted_place",
-       "widget-type": "input",
-       "widget-readonly": false,
-       "widget-required": false,
-       "widget-data-path": {
-        "woreda": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_woreda",
-        "kebele": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_kebele"
-       }
-      },
-      {
-       "widget": "select",
-       "widget-id": "mother_tongue",
-       "widget-type": "input",
-       "widget-label": "mother_tongue",
-       "widget-readonly": false,
-       "widget-required": true,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.mother_tongue",
-       "widget-data-source": {
-        "type": "api",
-        "method": "POST",
-        "params": {"attribute_id": "LANGUAGE"},
-        "service": "attributes",
-        "endpoint": "values",
-        "labelKey": "value_display",
-        "valueKey": "value_code"
-       }
-      },
-      {
        "widget": "text",
-       "widget-id": "other_language",
+       "widget-id": "other_woreda",
        "widget-type": "input",
-       "widget-label": "other_language",
+       "widget-label": "other_woreda",
        "widget-readonly": false,
        "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_language",
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_woreda",
        "widget-data-options": {
         "actions": [
          {
           "action": "show",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.mother_tongue", "operator": "equals", "value": "Other"}
-         },
-         {
-          "action": "require",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.mother_tongue", "operator": "equals", "value": "Other"}
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_woreda", "operator": "notEmpty"}
          }
         ]
        },
        "widget-data-validation": {"maxLength": 100}
       },
       {
-       "widget": "select",
-       "widget-id": "local_language",
-       "widget-type": "input",
-       "widget-label": "local_language",
-       "widget-readonly": false,
-       "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_language",
-       "widget-data-source": {
-        "type": "api",
-        "method": "POST",
-        "params": {"attribute_id": "LANGUAGE"},
-        "service": "attributes",
-        "endpoint": "values",
-        "labelKey": "value_display",
-        "valueKey": "value_code"
-       }
-      },
-      {
        "widget": "text",
-       "widget-id": "other_local_language",
+       "widget-id": "other_kebele",
        "widget-type": "input",
-       "widget-label": "other_local_language",
+       "widget-label": "other_kebele",
        "widget-readonly": false,
        "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_local_language",
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_kebele",
        "widget-data-options": {
         "actions": [
          {
           "action": "show",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_language", "operator": "equals", "value": "Other"}
-         },
-         {
-          "action": "require",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_language", "operator": "equals", "value": "Other"}
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_kebele", "operator": "notEmpty"}
          }
         ]
        },
@@ -5646,7 +5621,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       },
       {
-       "widget": "oan-choice-or-other",
+       "widget": "text",
        "widget-id": "primary_cooperative_name",
        "widget-type": "input",
        "widget-label": "primary_cooperative_name",
@@ -5669,15 +5644,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           }
          }
         ]
-       },
-       "oan-choice-source": {
-        "type": "api",
-        "method": "POST",
-        "params": {"attribute_id": "PRIMARY_COOPERATIVE"},
-        "service": "attributes",
-        "endpoint": "values",
-        "labelKey": "value_display",
-        "valueKey": "value_code"
        }
       }
      ],
@@ -5697,7 +5663,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       },
       {
-       "widget": "oan-choice-or-other",
+       "widget": "text",
        "widget-id": "cooperative_union_name",
        "widget-type": "input",
        "widget-label": "cooperative_union_name",
@@ -5720,15 +5686,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           }
          }
         ]
-       },
-       "oan-choice-source": {
-        "type": "api",
-        "method": "POST",
-        "params": {"attribute_id": "COOPERATIVE_UNION"},
-        "service": "attributes",
-        "endpoint": "values",
-        "labelKey": "value_display",
-        "valueKey": "value_code"
        }
       }
      ],
@@ -5837,7 +5794,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       },
       {
-       "widget": "oan-choice-or-other",
+       "widget": "text",
        "widget-id": "primary_cooperative_name",
        "widget-type": "input",
        "widget-label": "primary_cooperative_name",
@@ -5860,15 +5817,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           }
          }
         ]
-       },
-       "oan-choice-source": {
-        "type": "api",
-        "method": "POST",
-        "params": {"attribute_id": "PRIMARY_COOPERATIVE"},
-        "service": "attributes",
-        "endpoint": "values",
-        "labelKey": "value_display",
-        "valueKey": "value_code"
        }
       }
      ],
@@ -5889,7 +5837,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       },
       {
-       "widget": "oan-choice-or-other",
+       "widget": "text",
        "widget-id": "cooperative_union_name",
        "widget-type": "input",
        "widget-label": "cooperative_union_name",
@@ -5912,15 +5860,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           }
          }
         ]
-       },
-       "oan-choice-source": {
-        "type": "api",
-        "method": "POST",
-        "params": {"attribute_id": "COOPERATIVE_UNION"},
-        "service": "attributes",
-        "endpoint": "values",
-        "labelKey": "value_display",
-        "valueKey": "value_code"
        }
       }
      ],
@@ -5990,6 +5929,64 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
    "panels": [
     {
      "widgets": [
+      {
+       "widget": "select",
+       "widget-id": "language_spoken",
+       "widget-type": "input",
+       "widget-label": "farmers_language",
+       "widget-readonly": false,
+       "widget-required": true,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"attribute_id": "LANGUAGE"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       }
+      },
+      {
+       "widget": "text",
+       "widget-id": "other_language",
+       "widget-type": "input",
+       "widget-label": "other_language",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_language",
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "show",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken", "operator": "equals", "value": "Other"}
+         },
+         {
+          "action": "require",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken", "operator": "equals", "value": "Other"}
+         }
+        ]
+       },
+       "widget-data-validation": {"maxLength": 100}
+      },
+      {
+       "widget": "text",
+       "widget-id": "other_local_language",
+       "widget-type": "input",
+       "widget-label": "other_local_language",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_local_language",
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "show",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_local_language", "operator": "notEmpty"}
+         }
+        ]
+       },
+       "widget-data-validation": {"maxLength": 100}
+      },
       {
        "widget": "text",
        "widget-id": "first_name",
@@ -6194,7 +6191,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_name_local"
         ],
         "language": "Amharic",
-        "languagePaths": ["a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_language", "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.mother_tongue"]
+        "languagePath": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.language_spoken"
        }
       }
      ],

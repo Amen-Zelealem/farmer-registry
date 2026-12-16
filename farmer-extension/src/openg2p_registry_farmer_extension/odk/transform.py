@@ -160,15 +160,6 @@ def whole_number(value):
         return None
 
 
-def with_answer(items, group, field):
-    """The rows of a repeat, each with the answer the form asks once for all of
-    them (the crops' and the livestock's water sources): the web form asks it
-    on each crop and each animal."""
-    answer = (group or {}).get(field) if isinstance(group, dict) else None
-    return [dict(item, **{field: answer}) if answer is not None and item.get(field) in (None, "") else item
-            for item in items]
-
-
 def land_kebele(land):
     """The land's kebele: the typed name when the form's list did not have it
     ("other"); "other" stays when none was typed, so staff see it needs fixing."""
@@ -372,10 +363,8 @@ def intake_sections(d):
             "unit":code(land.get("land_unit") or "HECTARE"),"certificate_storage_id":land.get("land_certificate"),
             "land_kebele":land_kebele(land),"farming_type":code(land.get("farming_type") or personal.get("farming_type"),
                 FARMING)}))
-    crop_rows = with_answer(rows((d.get("crop_information") or {}).get("crop_repeat")) or rows(d.get("crop_repeat")),
-        d.get("crop_information"), "crop_water_source")
-    animal_rows = with_answer(rows((d.get("livestock_info") or {}).get("livestock_repeat")) or rows(d.get("livestock_repeat")),
-        d.get("livestock_info"), "livestock_water_source")
+    crop_rows = list(rows((d.get("crop_information") or {}).get("crop_repeat")) or rows(d.get("crop_repeat")))
+    animal_rows = list(rows((d.get("livestock_info") or {}).get("livestock_repeat")) or rows(d.get("livestock_repeat")))
     # The actual ATI form asks these in root sibling groups. Keep one input
     # row for those answers. These rows belong to the farmer (their master
     # register is Farmer): the form's land answers (crop_land_id,
@@ -388,10 +377,8 @@ def intake_sections(d):
             root_inputs[field] = d[group][field]
     input_rows = [root_inputs] if root_inputs else []
     for land in lands:
-        crop_rows += with_answer(rows((land.get("crop_information") or {}).get("crop_repeat")),
-            land.get("crop_information"), "crop_water_source")
-        animal_rows += with_answer(rows((land.get("livestock_info") or {}).get("livestock_repeat")),
-            land.get("livestock_info"), "livestock_water_source")
+        crop_rows += list(rows((land.get("crop_information") or {}).get("crop_repeat")))
+        animal_rows += list(rows((land.get("livestock_info") or {}).get("livestock_repeat")))
         item = dict(land.get("agricultural_input") or {})
         item.update(land.get("access_to_resource") or {})
         item.update(land.get("access_to_finance") or {})

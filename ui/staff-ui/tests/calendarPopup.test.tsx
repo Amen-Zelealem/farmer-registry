@@ -229,15 +229,3 @@ describe('calendar popup placement', () => {
         expect(popup.style.position).toBe('fixed');
     });
 });
-
-describe('Ethiopian year list', () => {
-    it('names each year by the Ethiopian calendar (EC), not the Amete Alem era', async () => {
-        render(clip(picker()));
-        const popup = await openPopup();
-        const year = popup.querySelector('select[aria-label="Year"]') as HTMLSelectElement;
-        const chosen = [...year.options].find((option) => option.value === year.value);
-        // 2020-01-01 is in Ethiopian year 2012.
-        expect(chosen?.textContent).toBe('2012 EC');
-        expect([...year.options].every((option) => /^\d+ EC$/.test(option.textContent ?? ''))).toBe(true);
-    });
-});

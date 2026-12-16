@@ -6376,6 +6376,77 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        }
       },
       {
+       "widget": "radio",
+       "widget-id": "disabled",
+       "widget-type": "input",
+       "widget-label": "disabled",
+       "widget-readonly": false,
+       "widget-required": true,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.disabled",
+       "widget-data-format": {"layout": "horizontal"},
+       "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
+      },
+      {
+       "widget": "select",
+       "widget-id": "disability_type",
+       "widget-type": "input",
+       "widget-label": "disability_type",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.disability_type",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"attribute_id": "DISABILITY_DOMAIN"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       },
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "show",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.disabled", "value": true, "operator": "equals"}
+         },
+         {
+          "action": "require",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.disabled", "value": true, "operator": "equals"}
+         }
+        ]
+       }
+      },
+      {
+       "widget": "select",
+       "widget-id": "disability_severity",
+       "widget-type": "input",
+       "widget-label": "disability_severity",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.disability_severity",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"attribute_id": "DISABILITY_SEVERITY"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       },
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "show",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.disabled", "value": true, "operator": "equals"}
+         },
+         {
+          "action": "require",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.disabled", "value": true, "operator": "equals"}
+         }
+        ]
+       }
+      },
+      {
        "widget": "select",
        "widget-id": "marital_status",
        "widget-type": "input",

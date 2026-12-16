@@ -134,7 +134,7 @@ BEGIN
   -- "No" as empty, so a required question could not be answered No and a rule on "No" never matched;
   -- a radio with static true/false options keeps the answer.
   SELECT string_agg(c.section_id || '.' || c.wid, ', ') INTO found
-  FROM (VALUES ('farmer_household_lookup', 'is_psnp_user'),
+  FROM (VALUES ('farmer_socio_economic_health', 'disabled'), ('farmer_household_lookup', 'is_psnp_user'),
                ('farmer_socio_economic_health', 'is_farmer'), ('farmer_identity', 'has_national_id'),
                ('household_information', 'other_land_owner'), ('household_other_farmers', 'other_farmer_in_household'),
                ('household_information', 'father_included'), ('household_information', 'mother_included')) c(section_id, wid)

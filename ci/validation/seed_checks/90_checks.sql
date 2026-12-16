@@ -694,7 +694,7 @@ BEGIN
      'is_household_head', 'is_psnp_user', 'has_national_id',
      'knows_exact_birth_date', 'farmer_geo_hierarchy', 'mother_tongue', 'gender',
      'farming_type', 'marital_status', 'education_level', 'income_sources', 'land_kebele',
-     'access_to_finance');
+     'access_to_finance', 'has_personal_phone');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields that the ODK form does not require are required in the section metadata: %', found;
   END IF;

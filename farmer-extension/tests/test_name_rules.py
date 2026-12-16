@@ -44,7 +44,12 @@ def _pattern(field):
     return pattern
 
 
-PATTERN = _pattern("first_name")
+# The any-script rule the server applies (the names in the farmer's language, and the cooperative names).
+PATTERN = _pattern("first_name_local")
+# The English names take what Gen1 form 2.4.6 takes: Latin letters and spaces (^[a-zA-Z\s]*$).
+ENGLISH_PATTERN = _pattern("first_name")
+ENGLISH_MESSAGE = "Use English letters only (A to Z) and spaces."
+ENGLISH_FIELDS = ("first_name", "middle_name", "last_name")
 LETTERS_MESSAGE = "Use letters only; spaces, apostrophes and hyphens are allowed."
 AMHARIC_MESSAGE = "Use Amharic (Ethiopic script) letters only, with single spaces between words."
 
@@ -156,7 +161,8 @@ def test_the_seed_applies_the_rule_to_every_name_field_and_has_its_message():
     widgets = _name_widgets()
     assert set(widgets) == set(name_rules.NAME_LABELS)
     for field, validations in widgets.items():
-        message = AMHARIC_MESSAGE if field.endswith("_amharic") else LETTERS_MESSAGE
+        message = (AMHARIC_MESSAGE if field.endswith("_amharic") else
+                   ENGLISH_MESSAGE if field in ENGLISH_FIELDS else LETTERS_MESSAGE)
         assert {v["patternMessage"] for v in validations} == {message}, field
     checks = (Path(__file__).parents[2] / "ci/validation/seed_checks/90_checks.sql").read_text(encoding="utf-8")
     assert "'Use letters only; spaces, apostrophes and hyphens are allowed.'" in checks
@@ -211,3 +217,13 @@ def test_cooperative_names_take_letters_only(field):
     assert re.search(PATTERN, "Selam Farmers Cooperative")
     for value in ("563464", "665+6565", ""):
         assert re.search(PATTERN, value) is None
+
+
+def test_the_english_names_take_latin_letters_and_spaces_only():
+    for field in ENGLISH_FIELDS:
+        assert {v["pattern"] for v in _name_widgets()[field]} == {ENGLISH_PATTERN}
+    for value in ("Abebe", "Abebe Kebede", "ABEBE", "a" * 100):
+        assert re.search(ENGLISH_PATTERN, value), value
+    for value in ("O'Neil", "O\u2019Neil", "Mary-Jane", "Jos\u00e9", "Nu\u0301\u00f1ez", "\u12a0\u1260\u1260", "Abebe1",
+                  "E2E Test", "", "  ", "a" * 101, "Abebe.", "'-"):
+        assert not re.search(ENGLISH_PATTERN, value), value

@@ -19,6 +19,11 @@ the git log and the pull requests.
 
 ### Changed
 
+- The staff form takes only the formats of Gen1 form 2.4.6: the English names take Latin letters and spaces (no
+  apostrophe, hyphen or accent), and the phone number is `251` followed by 9 digits. The server still reads a phone
+  typed as `0912345678` or `+251912345678` and keeps the 9 national digits, and its name rule (the one Crop applies)
+  is unchanged, so ODK, partner and API intakes are not refused for these characters; a file import with an English
+  name the form no longer takes is held as a draft with the reason. The names in the farmer's language keep their rule.
 - The three names in Amharic are required when the farmer's Local Language is Amharic, as in Gen1 form 2.4.6, which
   keys the Amharic names and the names in the farmer's language on the Local Language. The widget library applies the
   last show or require rule only and a rule has one condition, so "empty or Amharic" and "set and not Amharic" cannot be

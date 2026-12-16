@@ -474,10 +474,12 @@ BEGIN
   END IF;
 END $$;
 
--- Every name widget carries the name rule (register-metadata/g2p_register_sections.sql): the letters
--- pattern, the 100-character limit and its message (in plain words, register-metadata/g2p_register_sections.sql). The pattern is also run
--- here, so a pattern the database cannot read, or one that lets digits in,
--- fails the seed.
+-- Every name widget carries the name rule (register-metadata/g2p_register_sections.sql): the pattern, the
+-- 100-character limit and its message (in plain words). The pattern is also run here, so a pattern the
+-- database cannot read, or one that lets digits in, fails the seed. The English names take what Gen1 form
+-- 2.4.6 takes (first_name_english, father_name_english, grandfather_name_english: regex ^[a-zA-Z\s]*$):
+-- Latin letters and spaces, no apostrophe, no hyphen, no other script. The names in the farmer's language
+-- take letters of any script, spaces, apostrophes and hyphens.
 DO $$
 DECLARE
   found text;
@@ -486,8 +488,26 @@ BEGIN
   FROM public.g2p_register_sections s,
     jsonb_path_query(s.section_ui_schema,
       'lax $.** ? (@.widget != null && (@."widget-id" == "first_name" || @."widget-id" == "middle_name" || @."widget-id" == "last_name"
-        || @."widget-id" == "first_name_local" || @."widget-id" == "middle_name_local" || @."widget-id" == "last_name_local"
-        || @."column-key" == "first_name" || @."column-key" == "middle_name" || @."column-key" == "last_name"
+        || @."column-key" == "first_name" || @."column-key" == "middle_name" || @."column-key" == "last_name"))') w
+  WHERE (w #>> '{widget-data-validation,pattern}') IS NULL
+     OR (w #>> '{widget-data-validation,maxLength}') IS DISTINCT FROM '100'
+     OR (w #>> '{widget-data-validation,patternMessage}') IS DISTINCT FROM 'Use English letters only (A to Z) and spaces.'
+     OR NOT ('Abebe Kebede' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR NOT ('Abebe' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR 'O''Neil' ~ (w #>> '{widget-data-validation,pattern}')
+     OR 'Abebe-Kebede' ~ (w #>> '{widget-data-validation,pattern}')
+     OR 'Jos' || chr(233) ~ (w #>> '{widget-data-validation,pattern}')
+     OR chr(4768) || chr(4660) ~ (w #>> '{widget-data-validation,pattern}')
+     OR 'E2E Test' ~ (w #>> '{widget-data-validation,pattern}')
+     OR '  ' ~ (w #>> '{widget-data-validation,pattern}');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'English name widgets must carry the Gen1 name rule (register-metadata/g2p_register_sections.sql): %', found;
+  END IF;
+
+  SELECT string_agg(DISTINCT s.section_id || '.' || COALESCE(w->>'column-key', w->>'widget-id'), ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema,
+      'lax $.** ? (@.widget != null && (@."widget-id" == "first_name_local" || @."widget-id" == "middle_name_local" || @."widget-id" == "last_name_local"
         || @."column-key" == "first_name_local" || @."column-key" == "middle_name_local" || @."column-key" == "last_name_local"))') w
   WHERE (w #>> '{widget-data-validation,pattern}') IS NULL
      OR (w #>> '{widget-data-validation,maxLength}') IS DISTINCT FROM '100'
@@ -619,24 +639,27 @@ BEGIN
     RAISE EXCEPTION 'The FIN is not shown on any screen: %', found;
   END IF;
 
-  -- Phone number: an Ethiopian mobile number (register-metadata/g2p_register_sections.sql).
+  -- Phone number: 251 followed by 9 digits, as Gen1 form 2.4.6 takes it (primary_phone_number,
+  -- other_phone_number, secondary_phone_number: regex ^251\d{9}$); the server still reads 0 and +251
+  -- (register_domain/derived.py normalize_phone) and stores the 9 national digits.
   SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
   FROM public.g2p_register_sections s,
     jsonb_path_query(s.section_ui_schema,
       'lax $.** ? (@."column-key" == "phone_number" && @.widget == "phone")') w
   WHERE s.section_id = 'farmer_phones'
     AND ((w #>> '{widget-data-validation,pattern}') IS NULL
-     OR (w #>> '{widget-data-validation,patternMessage}') IS DISTINCT FROM 'Enter a mobile number such as 0912345678 or +251912345678.'
-     OR NOT ('0912345678' ~ (w #>> '{widget-data-validation,pattern}'))
-     OR NOT ('+251912345678' ~ (w #>> '{widget-data-validation,pattern}'))
-     OR NOT ('912345678' ~ (w #>> '{widget-data-validation,pattern}'))
-     OR NOT ('0712345678' ~ (w #>> '{widget-data-validation,pattern}'))
-     OR '12345' ~ (w #>> '{widget-data-validation,pattern}')
-     OR 'abcdefghi' ~ (w #>> '{widget-data-validation,pattern}')
-     OR '0812345678' ~ (w #>> '{widget-data-validation,pattern}')
-     OR '09123456789' ~ (w #>> '{widget-data-validation,pattern}'));
+     OR (w #>> '{widget-data-validation,patternMessage}') IS DISTINCT FROM 'Enter the phone as 251 followed by 9 digits, for example 251912345678.'
+     OR NOT ('251912345678' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR NOT ('251712345678' ~ (w #>> '{widget-data-validation,pattern}'))
+     OR '0912345678' ~ (w #>> '{widget-data-validation,pattern}')
+     OR '+251912345678' ~ (w #>> '{widget-data-validation,pattern}')
+     OR '912345678' ~ (w #>> '{widget-data-validation,pattern}')
+     OR '25191234567' ~ (w #>> '{widget-data-validation,pattern}')
+     OR '2519123456789' ~ (w #>> '{widget-data-validation,pattern}')
+     OR '251 912345678' ~ (w #>> '{widget-data-validation,pattern}')
+     OR 'abcdefghi' ~ (w #>> '{widget-data-validation,pattern}'));
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'The phone number must take an Ethiopian mobile number only (register-metadata/g2p_register_sections.sql): %', found;
+    RAISE EXCEPTION 'The phone number must take 251 followed by 9 digits only (register-metadata/g2p_register_sections.sql): %', found;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.g2p_register_sections s,
       jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."column-key" == "phone_number")') w

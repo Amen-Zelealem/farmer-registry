@@ -177,6 +177,14 @@ def household_sections(household_id: str, members: list[dict], head: dict, names
     }
 
 
+def household_linked(section: str, rows: list[dict], household_id: str | None) -> list[dict]:
+    """The rows to save for a section: the household lookup points at the household the farmer joins
+    (a member's intake, or a head joining a household a member created first)."""
+    if section == "farmer_household_lookup" and household_id:
+        return [{**rows[0], "link_internal_record_id": household_id}]
+    return rows
+
+
 def farm_sections(person: dict, farm: dict, farmer_id: str, new_id) -> dict[str, list[dict]]:
     """The person's lands, their crops, livestock and farm inputs, and their membership."""
     lands, sections = {}, {"farmer_lands": []}
@@ -240,7 +248,9 @@ def plan(people: list[dict], households: list[dict], farms: dict, geo: Geography
             sections: dict[str, list[dict]] = {
                 "farmer_consent": [{"internal_record_id": farmer_id, "consent_form": True}],
                 "farmer_household_lookup": [{"internal_record_id": farmer_id, "is_household_head": m is head,
-                                             "is_psnp_user": farmer.get("is_psnp_user")}],
+                                             "is_psnp_user": farmer.get("is_psnp_user"),
+                                             **({} if m is head else
+                                                {"relationship_to_head": m.get("relationship_to_head")})}],
                 "farmer_identity": [{"internal_record_id": farmer_id, "has_national_id": bool(m.get("national_id")),
                                      "foundational_id": m.get("national_id")}],
                 "farmer_personal_details": [{"internal_record_id": farmer_id, "first_name": first,
@@ -485,8 +495,7 @@ class Loader:
     def submit(self, intake: dict, household_id: str | None) -> str:
         submission_id = None
         for section, rows in intake["sections"].items():
-            if section == "farmer_household_lookup" and household_id:
-                rows = [{**rows[0], "link_internal_record_id": household_id}]
+            rows = household_linked(section, rows, household_id)
             documents = self.submitter.upload_identity_document(intake["individual_id"]) \
                 if section == "farmer_documents" else []
             if section == "farmer_identity":

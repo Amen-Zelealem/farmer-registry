@@ -4,7 +4,9 @@ The loader saves each section through the staff API, which refuses a section lac
 metadata requires (a `widget-required` widget, or one a `require` rule asks for while its show rules
 leave it visible) and checks the whole form again on finalize. The rules are the farmer extension's
 own evaluator (form_integrity.py, no database or platform imports), applied to the seeded sections of
-farmer_ingestion_intake. Reads the seed rows and the loader only.
+farmer_ingestion_intake. Conditional rules count too: a `require` rule fires on the values saved
+before it, so each intake is checked as the loader saves it, with the household link a member's
+household lookup gets. Reads the seed rows and the loader only.
 """
 
 import importlib.util
@@ -144,11 +146,16 @@ def gaps(loader, integrity, form_sections, intakes):
     checks a save) and on finalize (every section of the form against everything saved)."""
     by_id = {s["section_id"]: s for s in form_sections}
     household_registers = {by_id[s]["register_id"] for s in loader.HOUSEHOLD_SECTIONS}
+    # The household a member's intake is saved into: the one its head's intake creates.
+    created = {i["household"]: i["household_id"] for i in intakes if i["is_head"]}
     found = {}
     for intake in intakes:
         problems, rows = [], {}
         documents = {"farmer_documents": {loader.IDENTITY_DOCUMENT}}
         for section_id, saved in intake["sections"].items():
+            # Saved as the loader saves it: a member's household lookup holds the household link, which
+            # is what makes the `require` rules conditioned on it apply.
+            saved = loader.household_linked(section_id, saved, None if intake["is_head"] else created.get(intake["household"]))
             section = by_id[section_id]
             register = section["register_id"]
             now = {**rows, register: saved if section["is_list"] else
@@ -188,3 +195,31 @@ def test_the_packs_sample_people_fill_every_required_field_of_the_seeded_form(lo
     intakes = planned(loader, people, households, farms)
     found = gaps(loader, integrity, form_sections, intakes)
     assert not found, json.dumps(found, indent=1)
+
+
+def test_a_member_intake_without_the_relationship_to_the_head_fails_the_conditional_rule(
+        loader, integrity, form_sections):
+    """The rule that stopped the first load: the relationship is required once the household link is set."""
+    people = [person(1, "ETH-HH-001", "SELF", "5026283187200001"),
+              person(2, "ETH-HH-001", "CHILD", "7219963949850001", gender="FEMALE", born="2015-01-01")]
+    households = [{"household_id": "ETH-HH-001", "head_individual_id": "ETH-IND-0001", "geo_pcode": "ET01010102"}]
+    farms = {p["individual_id"]: {"individual_id": p["individual_id"], "farmer": FARMER} for p in people}
+    intakes = planned(loader, people, households, farms)
+    assert not gaps(loader, integrity, form_sections, intakes)
+    member = next(i for i in intakes if not i["is_head"])
+    del member["sections"]["farmer_household_lookup"][0]["relationship_to_head"]
+    found = gaps(loader, integrity, form_sections, intakes)
+    assert list(found) == ["ETH-IND-0002 (member)"], found
+    assert all("Relationship to the head is required" in problem for problem in found["ETH-IND-0002 (member)"])
+
+
+def test_the_relationship_of_every_sample_member_is_a_value_of_the_seeded_list(loader):
+    """The household lookup's select takes the RELATIONSHIP_TO_HEAD codes Master Data seeds
+    (packs/ETH-OAN/codelists/relationship_to_head.json in openg2p-data)."""
+    codelist = loader.OPENG2P_DATA_DIR / "packs" / loader.PACK / "codelists" / "relationship_to_head.json"
+    samples = loader.OPENG2P_DATA_DIR / "packs" / loader.PACK / "samples" / "individuals.json"
+    if not (codelist.is_file() and samples.is_file()):
+        pytest.skip("the openg2p-data pack is not checked out here")
+    codes = {v["value_code"] for v in json.loads(codelist.read_text(encoding="utf-8"))["values"]}
+    people = json.loads(samples.read_text(encoding="utf-8"))
+    assert {p["relationship_to_head"] for p in people} <= codes

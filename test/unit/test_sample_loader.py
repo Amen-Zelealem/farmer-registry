@@ -132,7 +132,8 @@ def test_each_person_is_one_farmer_intake_heads_first_with_their_household(loade
         ("502628318720", True, None), ("721996394985", False, "CHILD")]
     assert all(m["link_internal_record_id"] == head["household_id"] for m in members)
     assert child["household_id"] is None and child["sections"]["farmer_household_lookup"] == [
-        {"internal_record_id": child["farmer_id"], "is_household_head": False, "is_psnp_user": False}]
+        {"internal_record_id": child["farmer_id"], "is_household_head": False, "is_psnp_user": False,
+         "relationship_to_head": "CHILD"}]
 
 
 def test_the_farmer_sections_carry_the_person_and_their_farm(loader):

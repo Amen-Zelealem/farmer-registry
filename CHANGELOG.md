@@ -19,6 +19,8 @@ the git log and the pull requests.
 
 ### Changed
 
+- The ODK survey farmer ID and the import source, shown only when they hold a value, are also disabled by a rule
+  (`disable` when not empty), not only `widget-readonly`: the staff form showed them as editable inputs on an ODK intake.
 - The staff form takes only the formats of Gen1 form 2.4.6: the English names take Latin letters and spaces (no
   apostrophe, hyphen or accent), and the phone number is `251` followed by 9 digits. The server still reads a phone
   typed as `0912345678` or `+251912345678` and keeps the 9 national digits, and its name rule (the one Crop applies)

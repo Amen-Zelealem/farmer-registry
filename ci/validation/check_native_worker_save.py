@@ -145,9 +145,11 @@ async def save_probe(Engine, task):
                  "farmer_personal_details", "farmer_phones", "farmer_socio_economic_health",
                  "farmer_membership", "farmer_lands", "farmer_crops_intake", "farmer_livestock_intake",
                  "farmer_farm_inputs_intake", "farmer_reference_id", "household_information", "hh_members",
-                 "farmer_gps_location", "farmer_documents"]
-        # The reference ID and the GPS point travel in the identity and location rows (one Farmer record).
-        expect(sorted(bound), sorted(list(SECTIONS) + ["farmer_reference_id", "farmer_gps_location"]),
+                 "household_other_farmers", "farmer_gps_location", "farmer_documents"]
+        # The reference ID and the GPS point travel in the identity and location rows (one Farmer record),
+        # the other farmers question in the household information row (one Household record).
+        expect(sorted(bound), sorted(list(SECTIONS) + ["farmer_reference_id", "farmer_gps_location",
+                                                       "household_other_farmers"]),
                "ODK writes every section of the form")
         expect([s.section_mnemonic for s in sections], bound, "ordered native section binding")
         finance_section = next(section for section in sections if section.section_mnemonic == SECTIONS[SECTIONS.index("farmer_farm_inputs_intake")])

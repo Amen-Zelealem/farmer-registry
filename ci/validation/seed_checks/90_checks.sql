@@ -12,7 +12,8 @@ CREATE OR REPLACE FUNCTION pg_temp.oan_section_ids() RETURNS text[] LANGUAGE sql
     'farmer_household_lookup', 'household_information', 'farmer_membership', 'farmer_lands',
     'farmer_land_summary', 'farmer_crops', 'farmer_crops_intake', 'farmer_livestock', 'farmer_livestock_intake',
     'farmer_farm_inputs', 'farmer_farm_inputs_intake', 'farmer_enumerator', 'farmer_email',
-    'farmer_data_migration', 'farmer_consent', 'farmer_reference_id', 'farmer_gps_location']
+    'farmer_data_migration', 'farmer_consent', 'farmer_reference_id', 'farmer_gps_location',
+    'household_other_farmers']
 $$;
 
 -- Names: an OAN section's id, mnemonic and UI section-id are one string; an
@@ -178,7 +179,6 @@ BEGIN
     ('farmer_lands', 'land_id'),
     ('farmer_lands', 'remark'),
     ('farmer_livestock', 'production_type'),
-    ('farmer_livestock_intake', 'production_type'),
     ('farmer_farm_inputs', 'amount_improved_seed_utilized'),
     ('farmer_farm_inputs_intake', 'amount_improved_seed_utilized'),
     ('farmer_socio_economic_health', 'source_of_income_other'),
@@ -198,7 +198,7 @@ BEGIN
     ('farmer_farm_inputs_intake', 'finance_access_types'),
     ('farmer_identity', 'has_national_id'),
     ('farmer_socio_economic_health', 'farming_type'),
-    ('household_information', 'other_farmer_in_household'),
+    ('household_other_farmers', 'other_farmer_in_household'),
     ('farmer_household_lookup', 'is_household_head'),
     ('household_information', 'number_of_male_members'),
     ('household_information', 'number_of_female_members'),
@@ -294,7 +294,8 @@ BEGIN
 
   -- The household is asked on the farmer's intake form (register-metadata/g2p_register_ui_tab_sections.sql).
   SELECT string_agg(section_id, ', ') INTO missing
-  FROM (VALUES ('household_information'), ('household_household_household_member_section_02')) e(section_id)
+  FROM (VALUES ('household_information'), ('household_household_household_member_section_02'),
+               ('household_other_farmers')) e(section_id)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" t
                     WHERE t.section_id = e.section_id AND t.tab_id = 'a1a4d25a-1cd4-4356-abac-72482721');
   IF missing IS NOT NULL THEN

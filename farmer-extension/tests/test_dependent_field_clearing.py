@@ -59,11 +59,11 @@ class DependentFieldClearingTests(unittest.IsolatedAsyncioTestCase):
         await service.validate_domain_attributes([record])
         self.assertIsNone(record["cooperative_union_name"])
 
-    async def test_head_relationship_removed_when_is_head_selected_after(self):
+    async def test_head_relationship_is_head_when_is_head_selected_after(self):
         service = G2PRegisterDomainServiceHouseholdMember()
         record = {"is_head": True, "relationship_to_the_head": "CHILD", "first_name": "Abebe"}
         await service.validate_domain_attributes([record])
-        self.assertIsNone(record["relationship_to_the_head"])
+        self.assertEqual(record["relationship_to_the_head"], "Head")
 
     async def test_non_head_keeps_relationship(self):
         service = G2PRegisterDomainServiceHouseholdMember()

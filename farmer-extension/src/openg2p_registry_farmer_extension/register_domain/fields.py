@@ -101,6 +101,9 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "enumerator_longitude": (Numeric(10, 7), float),
         "enumerator_altitude": (Numeric(10, 2), float),
         "enumerator_accuracy": (Numeric(10, 2), float),
+        # The accuracy, in metres, of the farmer's map pin (latitude, longitude and
+        # altitude are upstream's), as the ODK form's GPS reading gives it.
+        "accuracy": (Numeric(10, 2), float),
         # Derived from the farmer's active lands, in hectares rounded to 6 decimals
         # (the farmer list shows the stored value as it is). Floats, like the land
         # sizes they add up: a fixed numeric refused large sizes from earlier systems.

@@ -5,6 +5,7 @@ INSERT INTO "public"."g2p_intake_form_ui_tab_sections" ("tab_section_id","tab_id
 ('household_intake__household_information','9055ab43-c85d-4833-bd00-ca657bb72651','household_information',10),
 ('hh_tab_section_2','9055ab43-c85d-4833-bd00-ca657bb72651','household_household_location_section_03',20),
 ('hh_tab_section_3','9055ab43-c85d-4833-bd00-ca657bb72651','household_household_household_member_section_02',30),
+('household_intake__household_other_farmers','9055ab43-c85d-4833-bd00-ca657bb72651','household_other_farmers',40),
 ('farmer_intake__farmer_consent','a1a4d25a-1cd4-4356-abac-72482721','farmer_consent',5),
 ('farmer_intake__farmer_household_lookup','a1a4d25a-1cd4-4356-abac-72482721','farmer_household_lookup',10),
 ('farmer_intake__farmer_identity','a1a4d25a-1cd4-4356-abac-72482721','farmer_identity',20),
@@ -20,6 +21,7 @@ INSERT INTO "public"."g2p_intake_form_ui_tab_sections" ("tab_section_id","tab_id
 ('farmer_intake__farmer_reference_id','a1a4d25a-1cd4-4356-abac-72482721','farmer_reference_id',75),
 ('farmer_intake__household_information','a1a4d25a-1cd4-4356-abac-72482721','household_information',78),
 ('farmer_intake__household_household_household_member_section_02','a1a4d25a-1cd4-4356-abac-72482721','household_household_household_member_section_02',80),
+('farmer_intake__household_other_farmers','a1a4d25a-1cd4-4356-abac-72482721','household_other_farmers',85),
 ('farmer_intake__farmer_gps_location','a1a4d25a-1cd4-4356-abac-72482721','farmer_gps_location',90),
 ('farmer_intake__farmer_documents','a1a4d25a-1cd4-4356-abac-72482721','farmer_documents',100),
 ('farmer_migration_intake__farmer_consent','b447ab26-cef8-4fee-b7d6-b9165c066da3','farmer_consent',5),
@@ -37,6 +39,7 @@ INSERT INTO "public"."g2p_intake_form_ui_tab_sections" ("tab_section_id","tab_id
 ('farmer_migration_intake__farmer_reference_id','b447ab26-cef8-4fee-b7d6-b9165c066da3','farmer_reference_id',75),
 ('farmer_migration_intake__household_information','b447ab26-cef8-4fee-b7d6-b9165c066da3','household_information',78),
 ('farmer_migration_intake__household_household_household_member_section_02','b447ab26-cef8-4fee-b7d6-b9165c066da3','household_household_household_member_section_02',80),
+('farmer_migration_intake__household_other_farmers','b447ab26-cef8-4fee-b7d6-b9165c066da3','household_other_farmers',85),
 ('farmer_migration_intake__farmer_gps_location','b447ab26-cef8-4fee-b7d6-b9165c066da3','farmer_gps_location',90),
 ('farmer_migration_intake__farmer_documents','b447ab26-cef8-4fee-b7d6-b9165c066da3','farmer_documents',100),
 ('farmer_migration_intake__farmer_data_migration','b447ab26-cef8-4fee-b7d6-b9165c066da3','farmer_data_migration',110)

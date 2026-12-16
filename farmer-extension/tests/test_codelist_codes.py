@@ -80,11 +80,14 @@ def _form_lists(field):
 
 CHECKED = [(register, field, choice[0]) for register, fields in coded_values.CHOICES_BY_REGISTER.items()
            for field, choice in fields.items()]
+# A field the form derives from the questions it asks (derived.names_language).
+ASKED_AS = {"language_spoken": ("mother_tongue", "local_language")}
 
 
 @pytest.mark.parametrize(("register", "field", "list_id"), CHECKED)
 def test_a_coded_field_is_checked_against_the_list_its_widget_offers(register, field, list_id):
-    assert _form_lists(field) == {list_id}
+    for asked in ASKED_AS.get(field, (field,)):
+        assert _form_lists(asked) == {list_id}
 
 
 def test_the_server_keeps_no_copy_of_a_master_data_list():

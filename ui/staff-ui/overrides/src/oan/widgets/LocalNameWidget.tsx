@@ -16,20 +16,25 @@ type Config = Record<string, any>;
  * another language, Fayda's Amharic name is not the farmer's name in that
  * language: this clears it and the mark, so the fields open for typing.
  *
- * It sits in the Name section, with the language, so it runs whenever the
- * language can change; its object data path saves the mark with the section.
+ * The farmer's language is the first of languagePaths that is filled: the
+ * Local Language, else the mother tongue, as the ODK form asks them (the
+ * server keeps language_spoken the same way). Its object data path saves the
+ * mark with the section.
  *
  * Section metadata:
  *   widget: "oan-local-name"
  *   widget-data-path: {marker}  (the "name is Fayda's" field)
- *   widget-data-options: {languagePath, language (Fayda's), fields (the name paths)}
+ *   widget-data-options: {languagePaths (or one languagePath), language (Fayda's), fields (the name paths)}
  */
 export function LocalNameWidget({ config }: { config: Config }) {
     const dispatch = useDispatch();
     const values = useSelector((state: WidgetRootState) => state.widget.values);
     const marker = String((config['widget-data-path'] ?? {}).marker ?? '');
     const options = (config['widget-data-options'] ?? {}) as Record<string, any>;
-    const language = getValueByPath(values, String(options.languagePath ?? '')) as string | undefined;
+    const paths = (options.languagePaths ?? [options.languagePath]) as unknown[];
+    const language = paths
+        .map((path) => getValueByPath(values, String(path ?? '')) as string | undefined)
+        .find((value) => typeof value === 'string' && value.trim() !== '');
     const fromFayda = marker ? getValueByPath(values, marker) === true : false;
 
     useEffect(() => {

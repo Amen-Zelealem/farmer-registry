@@ -1,9 +1,29 @@
 'use client';
 
-import { useId } from 'react';
-import { owtFieldInputClass, useBaseWidget, useWidgetContext, type BaseWidgetConfig } from '@openg2p/registry-widgets';
+import { useEffect, useId, useRef } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+    getValueByPath,
+    owtFieldInputClass,
+    setValueByPath,
+    setValues,
+    useBaseWidget,
+    useWidgetContext,
+    type BaseWidgetConfig,
+    type WidgetRootState,
+} from '@openg2p/registry-widgets';
 
 export const FAYDA_ID_WIDGET = 'oan-fayda-id';
+
+// The typed confirmation of an ID lives outside every register's data, so it is never saved.
+const CONFIRM_ROOT = 'oan_confirm';
+const confirmPath = (config: Record<string, unknown>) => `${CONFIRM_ROOT}.${String(config['widget-id'] ?? '')}`;
+
+/** Whether an ID asked twice ("oan-confirm") differs from its confirmation (the intake Next guard stops on it). */
+export function confirmProblem(config: Record<string, unknown>, value: unknown, values: Record<string, unknown>): boolean {
+    if (!config['oan-confirm'] || value === null || value === undefined || String(value) === '') return false;
+    return String(getValueByPath(values, confirmPath(config) as never) ?? '') !== String(value);
+}
 
 /**
  * The Fayda ID (the FAN, 16 digits) text field. It is the
@@ -23,6 +43,9 @@ export const FAYDA_ID_WIDGET = 'oan-fayda-id';
  *   widget-label, widget-required, widget-readonly, widget-data-path,
  *   widget-data-placeholder, widget-data-helptext, widget-data-tooltip,
  *   widget-data-validation, widget-data-options (show, require, disable)
+ *   oan-confirm: the label key of a second box where the ID is typed again, as the
+ *     ODK form asks it; Next stops until both match (intake/nextGuard.ts). An ID a
+ *     record already has when it is opened counts as confirmed.
  */
 export function FaydaIdWidget({ config }: { config: BaseWidgetConfig }) {
     const { value, error, touched, isEnabled, isRequired, onChange, onBlur } = useBaseWidget({ config });
@@ -32,6 +55,18 @@ export function FaydaIdWidget({ config }: { config: BaseWidgetConfig }) {
     const label = say(config['widget-label']);
     const help = say(config['widget-data-helptext']);
     const shown = value === null || value === undefined ? '' : String(value);
+    const dispatch = useDispatch();
+    const asksConfirm = Boolean((config as Record<string, unknown>)['oan-confirm']);
+    const confirmAt = confirmPath(config as Record<string, unknown>);
+    const confirmed = useSelector((state: WidgetRootState) => getValueByPath(state.widget.values, confirmAt as never));
+    const typed = useRef(false);
+    const saveConfirm = (text: string | null) => dispatch(setValues(setValueByPath({}, confirmAt, text) as never));
+
+    // An ID the record had when it was opened needs no second typing.
+    useEffect(() => {
+        if (asksConfirm && !typed.current && shown !== '' && confirmed === undefined) saveConfirm(shown);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [asksConfirm, shown, confirmed]);
 
     if (config['widget-readonly']) {
         return (
@@ -82,6 +117,7 @@ export function FaydaIdWidget({ config }: { config: BaseWidgetConfig }) {
                             // validates it in the same call, so the trimmed text is what both see.
                             onChange={(event) => {
                                 const text = event.target.value.trim();
+                                typed.current = true;
                                 onChange(text === '' ? null : text);
                             }}
                             onBlur={onBlur}
@@ -109,6 +145,30 @@ export function FaydaIdWidget({ config }: { config: BaseWidgetConfig }) {
                         <p id={`${id}-error`} className="owt-field-error text-sm mt-1" role="alert">
                             {error[0]}
                         </p>
+                    )}
+                    {asksConfirm && (
+                        <div className="mt-2">
+                            <input
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="off"
+                                aria-label={say(String((config as Record<string, unknown>)['oan-confirm']))}
+                                placeholder={say(String((config as Record<string, unknown>)['oan-confirm']))}
+                                value={typeof confirmed === 'string' ? confirmed : ''}
+                                onChange={(event) => {
+                                    const text = event.target.value.trim();
+                                    saveConfirm(text === '' ? null : text);
+                                }}
+                                disabled={!isEnabled}
+                                maxLength={config['widget-data-validation']?.maxLength ?? 200}
+                                className={owtFieldInputClass({
+                                    error: confirmProblem(config as Record<string, unknown>, value, { [CONFIRM_ROOT]: { [String(config['widget-id'])]: confirmed } }) && typeof confirmed === 'string',
+                                    disabled: !isEnabled,
+                                    className: 'w-full sm:w-[180px] max-w-full h-[30px] px-3 owt-shadow-sm',
+                                })}
+                                style={{ borderRadius: '10px' }}
+                            />
+                        </div>
                     )}
                 </div>
             </div>

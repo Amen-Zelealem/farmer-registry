@@ -177,6 +177,18 @@ LOCAL_NAME_LABELS = {
 }
 
 
+def names_language(record: dict) -> None:
+    """The language the farmer's own-language names are written in
+    (language_spoken): the Local Language, else the mother tongue, as the ODK
+    form asks them. A record that does not answer the mother tongue (a file
+    import sends language_spoken itself) keeps its language."""
+    if "mother_tongue" not in record:
+        return
+    language = str(record.get("local_language") or "").strip() or str(record.get("mother_tongue") or "").strip()
+    if language:
+        record["language_spoken"] = language
+
+
 def local_name_problems(record: dict) -> list[str]:
     """The farmer's own-language names without a language, or not in their
     language's script."""

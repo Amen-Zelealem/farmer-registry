@@ -26,7 +26,9 @@ export function widget(sectionId: string, widgetId: string): Record<string, any>
         if (node['widget-id'] === widgetId) return node;
         return Object.values(node).map(search).find(Boolean);
     };
-    const found = search(section(sectionId));
+    // Two rows may carry one section-id (an unused older row); the widget is in one of them.
+    section(sectionId);
+    const found = sections().filter((schema) => schema['section-id'] === sectionId).map(search).find(Boolean);
     if (!found) throw new Error(`no widget "${widgetId}" in section "${sectionId}"`);
     return found;
 }

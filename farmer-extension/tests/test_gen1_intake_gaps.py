@@ -43,6 +43,20 @@ def test_the_relationship_is_a_farmer_field_checked_against_its_list():
     assert CHOICES["relationship_to_head"][0] == "RELATIONSHIP_TO_HEAD"
 
 
+def test_the_water_sources_asked_once_are_on_each_crop_and_animal():
+    data = example()
+    data["crop_information"] = {"crop_repeat": [{"crop_name_rep": "maize"}, {"crop_name_rep": "teff"}],
+                                "crop_water_source": "rainfall irrigation_ground"}
+    data["livestock_info"] = {"livestock_repeat": [{"animal_rep": "cattle", "num_animals": "2"}],
+                              "livestock_water_source": "well_water"}
+    sections = intake_sections(data)
+    assert [crop["water_sources"] for crop in sections["farmer_crops_intake"]] == [["rainfall", "irrigation_ground"]] * 2
+    assert sections["farmer_livestock_intake"][0]["water_sources"] == ["well_water"]
+    # The farm inputs keep them too, as before.
+    assert sections["farmer_farm_inputs_intake"][0]["water_sources"] == ["rainfall", "irrigation_ground"]
+    assert sections["farmer_farm_inputs_intake"][0]["livestock_water_sources"] == ["well_water"]
+
+
 def test_the_gps_accuracy_is_kept_with_the_farmer():
     from openg2p_registry_farmer_extension.register_domain.models import G2PIntakeFormFarmer, G2PRegisterFarmer
 
@@ -75,3 +89,19 @@ def test_a_land_kebele_code_is_saved_as_its_name():
 
 def test_a_typed_or_unknown_kebele_is_left_as_sent():
     assert [_land(value) for value in ("Abo", "1", "999999999999", None)] == ["Abo", "1", "999999999999", None]
+
+
+def test_a_land_area_without_a_unit_is_in_hectares():
+    from openg2p_registry_farmer_extension.register_domain.services import derivations
+
+    asked = {"land_size": 2.5}
+    derivations._land_record(asked)
+    assert (asked["unit"], asked["area_in_hectare"]) == ("HECTARE", 2.5)
+    # A unit already given (Gen 1 lands) is kept.
+    gen1 = {"land_size": 1, "unit": "ACRE"}
+    derivations._land_record(gen1)
+    assert gen1["unit"] == "ACRE"
+    # A row without an area gets no unit.
+    empty = {"land_id": "P-1"}
+    derivations._land_record(empty)
+    assert "unit" not in empty

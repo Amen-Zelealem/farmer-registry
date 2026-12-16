@@ -61,7 +61,7 @@ BEGIN
         'pesticide_use', 'amount_pesticide_utilized', 'insecticide_use', 'amount_insecticide_utilized',
         'improved_seed_use', 'amount_improved_seed_utilized',
         'access_to_machinery', 'machinery_types', 'access_to_finance', 'finance_access_types',
-        'water_sources', 'irrigation_type', 'livestock_water_sources']),
+        'irrigation_type']),
     ('farmer_phones', ARRAY['is_own_phone', 'phone_type', 'phone_number', 'phone_e164', 'country_code', 'is_primary'])
   ) e(section_id, expected) ON e.section_id = s.section_id
   WHERE (SELECT array_agg(c ->> 'column-key' ORDER BY ord)

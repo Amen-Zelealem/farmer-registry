@@ -19,6 +19,12 @@ the git log and the pull requests.
 
 ### Changed
 
+- The Farmer intake forms ask, as the ODK form does and in metadata only: Location Information asks the primary
+  language (mother tongue, required) and the Local Language, each with Other typed, in place of one Farmer's
+  language, so the Amharic names rule on the Local Language applies on the web; the household questions say "Are you
+  the household head?" and show the household search only for a farmer who is not the head; Personal Information
+  asks "Do you have a personal phone number?" (required); a land's unit is Hectare and read-only (lands from earlier
+  systems keep theirs); and Access to finance is optional in a Farm Inputs row, which the ODK form does not ask.
 - The ODK survey farmer ID and the import source, shown only when they hold a value, are also disabled by a rule
   (`disable` when not empty), not only `widget-readonly`: the staff form showed them as editable inputs on an ODK intake.
 - The staff form takes only the formats of Gen1 form 2.4.6: the English names take Latin letters and spaces (no

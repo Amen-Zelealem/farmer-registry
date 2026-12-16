@@ -259,6 +259,7 @@ def plan(people: list[dict], households: list[dict], farms: dict, geo: Geography
                                              **{key: farmer[key] for key in LOCAL_NAME_FIELDS if farmer.get(key)},
                                              "gender": m.get("gender"), "birth_date": m.get("birth_date"),
                                              "knows_exact_birth_date": bool(m.get("birth_date")),
+                                             "has_personal_phone": bool(phone),
                                              "marital_status": m.get("marital_status"),
                                              "education_level": m.get("education_level")}],
                 "farmer_phones": [{"internal_record_id": new_id(), "link_internal_record_id": farmer_id,
@@ -273,6 +274,8 @@ def plan(people: list[dict], households: list[dict], farms: dict, geo: Geography
                 "farmer_location": [{
                     "internal_record_id": farmer_id, "latitude": m.get("latitude"), "longitude": m.get("longitude"),
                     "address_line_1": words(*(m.get("address_parts") or {}).values()) or None,
+                    # The ODK form's two language questions; the farmer's language is the mother tongue.
+                    "mother_tongue": farmer.get("language_spoken"),
                     "local_language": farmer.get("local_language"), **geo.location(m["geo_pcode"]),
                 }],
                 **(household_sections(household_id, members, head, names, today, new_id) if m is head else {}),

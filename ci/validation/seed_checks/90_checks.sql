@@ -168,7 +168,8 @@ BEGIN
     ('farmer_personal_details', 'first_name'),
     ('farmer_personal_details', 'first_name_local'),
     ('farmer_personal_details', 'last_name_local'),
-    ('farmer_personal_details', 'language_spoken'),
+    ('farmer_location', 'mother_tongue'),
+    ('farmer_location', 'local_language'),
     ('farmer_personal_details', 'birth_date'),
     ('farmer_socio_economic_health', 'marital_status'),
     ('farmer_socio_economic_health', 'education_level'),
@@ -575,9 +576,9 @@ BEGIN
   SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
   FROM "public"."g2p_register_sections" s
   WHERE s.section_id = ANY (pg_temp.oan_section_ids())
-    AND jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@."widget-id" == "local_language")');
+    AND jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@."widget-id" == "language_spoken")');
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'The second language question is retired; the farmer has one language: %', found;
+    RAISE EXCEPTION 'The farmer''s language is asked as the ODK form asks it (mother tongue and local language), not as one question: %', found;
   END IF;
 END $$;
 
@@ -714,9 +715,9 @@ BEGIN
     ('first_name', 'middle_name', 'last_name', 'link_internal_record_id', 'land_ownership_type', 'unit',
      'commodity', 'livestock_type', 'head_count', 'phone_number', 'phone_type', 'consent_form',
      'is_household_head', 'is_psnp_user', 'has_national_id',
-     'knows_exact_birth_date', 'farmer_geo_hierarchy', 'language_spoken', 'gender',
+     'knows_exact_birth_date', 'farmer_geo_hierarchy', 'mother_tongue', 'gender',
      'farming_type', 'marital_status', 'education_level', 'income_sources', 'land_kebele',
-     'access_to_finance', 'disabled');
+     'access_to_finance', 'disabled', 'has_personal_phone');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields that the ODK form does not require are required in the section metadata: %', found;
   END IF;

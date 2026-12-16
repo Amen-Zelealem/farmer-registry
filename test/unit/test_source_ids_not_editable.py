@@ -2,7 +2,7 @@
 
 docs/imported-records-intake.md says the import source is stored and not shown on the form (line 39) and that
 the ODK ACK ID is filled from the imported line (line 77). The seeded section keeps both stored and read-only,
-and shows each only when it holds a value, so a manual web intake has nothing to edit and an ODK or import
+shows each only when it holds a value and disables it then, so a manual web intake has nothing to edit and an ODK or import
 intake still shows what was set. Reads the seed rows only: no database, no platform packages.
 """
 
@@ -56,5 +56,9 @@ def test_survey_id_and_import_source_are_read_only_and_shown_only_when_set():
         assert widget["widget-readonly"] is True
         assert widget["widget-required"] is False
         assert widget["widget-data-path"] == path
+        # `show` and `disable` set different things (visible, enabled), so both hold. The staff form showed the
+        # inputs editable on an ODK intake although they are read-only here; the library disables an input
+        # when a `disable` rule matches (`disabled: !isEnabled || widget-readonly`).
+        condition = {"field": path, "operator": "notEmpty"}
         assert widget["widget-data-options"]["actions"] == [
-            {"action": "show", "condition": {"field": path, "operator": "notEmpty"}}]
+            {"action": "show", "condition": condition}, {"action": "disable", "condition": condition}]

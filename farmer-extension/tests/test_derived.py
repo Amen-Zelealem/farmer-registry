@@ -127,19 +127,6 @@ def test_local_name_in_a_geez_language_must_be_geez():
     assert problem.startswith("First name (farmer's language): Tigrinya is written in Ethiopic (Ge'ez) script")
 
 
-@pytest.mark.parametrize("record, language", [
-    ({"mother_tongue": "Amharic", "local_language": "Afaan Oromoo"}, "Afaan Oromoo"),
-    ({"mother_tongue": "Amharic", "local_language": ""}, "Amharic"),
-    ({"mother_tongue": "Amharic", "local_language": None, "language_spoken": "Tigrinya"}, "Amharic"),
-    ({"language_spoken": "Tigrinya", "first_name": "Abebe"}, "Tigrinya"),  # neither asked: kept
-    # A file import sends the farmer's language itself, beside a second language.
-    ({"language_spoken": "Amharic", "local_language": "Afaan Oromoo"}, "Amharic"),
-])
-def test_the_names_language_is_the_local_language_else_the_mother_tongue(record, language):
-    derived.names_language(record)
-    assert record.get("language_spoken") == language
-
-
 def test_local_name_in_a_latin_language_is_kept_as_typed():
     assert derived.local_name_problems({"language_spoken": "Afaan Oromoo", "first_name_local": "Caaltuu"}) == []
 

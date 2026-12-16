@@ -273,8 +273,6 @@ def plan(people: list[dict], households: list[dict], farms: dict, geo: Geography
                 "farmer_location": [{
                     "internal_record_id": farmer_id, "latitude": m.get("latitude"), "longitude": m.get("longitude"),
                     "address_line_1": words(*(m.get("address_parts") or {}).values()) or None,
-                    # The ODK form's two language questions; the farmer's language is the mother tongue.
-                    "mother_tongue": farmer.get("language_spoken"),
                     "local_language": farmer.get("local_language"), **geo.location(m["geo_pcode"]),
                 }],
                 **(household_sections(household_id, members, head, names, today, new_id) if m is head else {}),

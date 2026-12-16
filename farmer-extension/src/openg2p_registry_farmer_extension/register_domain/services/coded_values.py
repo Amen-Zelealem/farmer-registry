@@ -37,8 +37,6 @@ CHOICES_BY_REGISTER = {
     "Farmer": {
         "gender": ("GENDER", "gender", "Gender"),
         "language_spoken": ("LANGUAGE", "farmers_language", "Farmer's language"),
-        "mother_tongue": ("LANGUAGE", "mother_tongue", "Primary language (mother tongue)"),
-        "local_language": ("LANGUAGE", "local_language", "Local language"),
         "marital_status": ("MARITAL_STATUS", "marital_status", "Marital status"),
         "education_level": ("EDUCATION_LEVEL", "education_level", "Education level"),
         "source_of_income": ("SOURCE_OF_INCOME", "source_of_income", "Source of income"),

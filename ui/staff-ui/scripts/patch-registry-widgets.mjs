@@ -33,34 +33,18 @@ const EDITS = [
     return (jsxRuntimeExports.jsx("span", { children: labels.join(', ') || '-' }));`, 2],
 ];
 
-// The Ethiopian date popup's year list: the library labels each year with the
-// era its Temporal polyfill gives (era 0, Amete Alem, which browsers print "AA")
-// although the number is the Ethiopian calendar's (E.C.) year. It shows "2019 EC".
-const ERA_MARK = '/* oan: EC year */';
-const ERA_EDITS = [
-    ['children: years.map((y) => (jsxRuntimeExports.jsx("option", { value: y.value, children: y.label }, y.value)))',
-        `children: years.map((y) => (jsxRuntimeExports.jsx("option", { value: y.value, children: ${ERA_MARK} `
-            + "String(resolvedCalendar).startsWith('ethiop') ? `${y.value} EC` : y.label }, y.value)))", 1],
-];
-
-// [marker, edits]: a file that has a patch's marker has that patch.
-const PATCHES = [[MARK, EDITS], [ERA_MARK, ERA_EDITS]];
-
 const root = process.argv[2];
 if (!root) throw new Error('usage: patch-registry-widgets.mjs <registry-widgets directory>');
 
 for (const name of ['dist/index.js', 'dist/index.esm.js']) {
     const file = path.join(root, name);
     let text = readFileSync(file, 'utf8');
-    for (const [mark, edits] of PATCHES) {
-        if (text.includes(mark)) continue;
-        for (const [from, to, times] of edits) {
-            const found = text.split(from).length - 1;
-            if (found !== times) throw new Error(`${name}: expected ${times} of ${JSON.stringify(from.slice(0, 60))}, found ${found}`);
-            text = text.split(from).join(to);
-        }
-        if (mark === MARK) text = `${MARK}\n${text}`;
-        console.log(`patched ${name}: ${mark}`);
+    if (text.startsWith(MARK)) continue;
+    for (const [from, to, times] of EDITS) {
+        const found = text.split(from).length - 1;
+        if (found !== times) throw new Error(`${name}: expected ${times} of ${JSON.stringify(from.slice(0, 60))}, found ${found}`);
+        text = text.split(from).join(to);
     }
-    writeFileSync(file, text);
+    writeFileSync(file, `${MARK}\n${text}`);
+    console.log(`patched ${name}`);
 }

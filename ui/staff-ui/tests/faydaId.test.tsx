@@ -18,8 +18,6 @@ import {
 } from '@openg2p/registry-widgets';
 import '../overrides/src/oan/widgets/register';
 import { widget } from './definitions';
-import { confirmProblem } from '../overrides/src/oan/widgets/FaydaIdWidget';
-import { widgetProblem } from '../overrides/src/oan/intake/nextGuard';
 
 const FARMER = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';
 
@@ -47,9 +45,7 @@ function mount(config: Record<string, any>, values: Record<string, unknown> = {}
 
 const saved = (store: WidgetStore) => (store.getState().widget.values as any)[FARMER]?.foundational_id;
 const errors = (store: WidgetStore) => (store.getState().widget.errors as any).foundational_id ?? [];
-// The ID's own box; the second box (oan-confirm) is the ID typed again.
-const input = () => screen.getAllByRole('textbox')[0] as HTMLInputElement;
-const confirmBox = () => screen.getAllByRole('textbox')[1] as HTMLInputElement;
+const input = () => screen.getByRole('textbox') as HTMLInputElement;
 const type = (value: string) => fireEvent.change(input(), { target: { value } });
 
 afterEach(cleanup);
@@ -111,38 +107,5 @@ describe('Fayda ID field', () => {
         mount({ ...metadataConfig(), 'widget-readonly': true }, { foundational_id: '123456789012' });
         expect(screen.queryByRole('textbox')).toBeNull();
         expect(screen.getByText('123456789012')).toBeTruthy();
-    });
-});
-
-describe('Fayda ID typed twice, as the ODK form asks it', () => {
-    const values = (store: WidgetStore) => store.getState().widget.values as Record<string, unknown>;
-    const say = (key: string) => key;
-
-    it('asks the FAN and the RID again, and the RID is trimmed like the FAN', () => {
-        expect(metadataConfig()['oan-confirm']).toBe('confirm_fan');
-        const rid = widget('farmer_identity', 'rid');
-        expect(rid.widget).toBe('oan-fayda-id');
-        expect(rid['oan-confirm']).toBe('confirm_rid');
-    });
-
-    it('stops Next until the confirmation matches, and never saves the confirmation', () => {
-        const config = metadataConfig();
-        const store = mount(config);
-        type('1234567890123456');
-        expect(widgetProblem(config, values(store), say)).toBe('oan_confirm_mismatch');
-        fireEvent.change(confirmBox(), { target: { value: '1234567890123457' } });
-        expect(widgetProblem(config, values(store), say)).toBe('oan_confirm_mismatch');
-        fireEvent.change(confirmBox(), { target: { value: ' 1234567890123456 ' } });
-        expect(widgetProblem(config, values(store), say)).toBeNull();
-        expect(Object.keys((values(store) as any)[FARMER])).not.toContain('oan_confirm');
-    });
-
-    it('counts an ID the record already has as confirmed, until it is changed', () => {
-        const config = metadataConfig();
-        const store = mount(config, { foundational_id: '1234567890123456' });
-        expect(confirmBox().value).toBe('1234567890123456');
-        expect(confirmProblem(config, saved(store), values(store))).toBe(false);
-        type('6543210987654321');
-        expect(confirmProblem(config, saved(store), values(store))).toBe(true);
     });
 });

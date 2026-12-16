@@ -142,14 +142,15 @@ async def save_probe(Engine, task):
         sections = await task._get_ordered_form_sections(classified.intake_form_id, session)
         # The form's sections in the ODK form's order.
         bound = ["farmer_consent", "farmer_household_lookup", "farmer_identity", "farmer_location",
-                 "farmer_personal_details", "farmer_phones", "farmer_socio_economic_health",
+                 "farmer_personal_details", "farmer_photo", "farmer_phones", "farmer_socio_economic_health",
                  "farmer_membership", "farmer_lands", "farmer_crops_intake", "farmer_livestock_intake",
                  "farmer_farm_inputs_intake", "farmer_reference_id", "household_information", "hh_members",
                  "household_other_farmers", "farmer_gps_location", "farmer_documents"]
         # The reference ID and the GPS point travel in the identity and location rows (one Farmer record),
         # the other farmers question in the household information row (one Household record).
+        # The photo section is on the form for web entry only: ODK sends no photo (it still lands in the identity row).
         expect(sorted(bound), sorted(list(SECTIONS) + ["farmer_reference_id", "farmer_gps_location",
-                                                       "household_other_farmers"]),
+                                                       "household_other_farmers", "farmer_photo"]),
                "ODK writes every section of the form")
         expect([s.section_mnemonic for s in sections], bound, "ordered native section binding")
         finance_section = next(section for section in sections if section.section_mnemonic == SECTIONS[SECTIONS.index("farmer_farm_inputs_intake")])

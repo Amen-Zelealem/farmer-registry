@@ -1884,19 +1884,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
      },
      "widget-data-format": {"imageSize": 160, "aspectRatio": "4:5", "jpegQuality": 0.82, "maxDimension": 750},
      "widget-data-validation": {"maxSizeKb": 100}
-    },
-    {
-     "widget": "oan-enumerator-position",
-     "widget-id": "enumerator-position",
-     "widget-type": "input",
-     "widget-readonly": false,
-     "widget-required": false,
-     "widget-data-path": {
-      "accuracy": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.enumerator_accuracy",
-      "altitude": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.enumerator_altitude",
-      "latitude": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.enumerator_latitude",
-      "longitude": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.enumerator_longitude"
-     }
     }
    ],
    "panel-id": "farmer_photo_col_1",

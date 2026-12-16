@@ -11,6 +11,7 @@ INSERT INTO "public"."g2p_intake_form_ui_tab_sections" ("tab_section_id","tab_id
 ('farmer_intake__farmer_identity','a1a4d25a-1cd4-4356-abac-72482721','farmer_identity',20),
 ('farmer_intake__farmer_location','a1a4d25a-1cd4-4356-abac-72482721','farmer_location',22),
 ('farmer_intake__farmer_personal_details','a1a4d25a-1cd4-4356-abac-72482721','farmer_personal_details',24),
+('farmer_intake__farmer_photo','a1a4d25a-1cd4-4356-abac-72482721','farmer_photo',25),
 ('farmer_intake__farmer_phones','a1a4d25a-1cd4-4356-abac-72482721','farmer_phones',27),
 ('farmer_intake__farmer_socio_economic_health','a1a4d25a-1cd4-4356-abac-72482721','farmer_socio_economic_health',30),
 ('farmer_intake__farmer_membership','a1a4d25a-1cd4-4356-abac-72482721','farmer_membership',40),

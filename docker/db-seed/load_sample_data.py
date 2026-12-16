@@ -24,7 +24,7 @@ The data:
   It goes in the way the staff portal does it: the image is uploaded through the
   staff API's document route and the farmer_identity section saves the document id
   (record_image_document_id), which the approval and ingest carry to the farmer's
-  register row (the form has no photo section of its own). A person without a photo file is registered without one.
+  register row (the web form's Farmer photo section writes the same value). A person without a photo file is registered without one.
 
 Staff accounts sign in as in the staff portal (staff IAM, then the Keycloak
 login form, then IAM's callback), with the sample users' password the chart

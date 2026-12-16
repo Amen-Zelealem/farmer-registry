@@ -1518,7 +1518,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.odk_farmer_id",
-       "widget-data-validation": {"maxLength": 64}
+       "widget-data-validation": {"maxLength": 64},
+       "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.odk_farmer_id", "operator": "notEmpty"}}]}
       },
       {
        "widget": "text",
@@ -1527,7 +1528,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-label": "import_source",
        "widget-readonly": true,
        "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.import_source"
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.import_source",
+       "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.import_source", "operator": "notEmpty"}}]}
       }
      ],
      "panel-id": "farmer_reference_id_col_1",

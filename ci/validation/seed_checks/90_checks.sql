@@ -681,7 +681,7 @@ BEGIN
     RAISE EXCEPTION 'Fields every farmer must have are not required in the section metadata: %', found;
   END IF;
 
-  -- Nothing else is required: a field is mandatory where the ODK form (farmer_profile 2.4.4)
+  -- Nothing else is required: a field is mandatory where the ODK form (farmer_profile 2.4.6)
   -- makes it so and the web can say it the same way, always or by a "require" rule on an answer of
   -- the same section or row; plus Gen1's names, a crop, a livestock row's type and number, a phone
   -- row's number and type, the parent link and the land unit.
@@ -704,7 +704,10 @@ BEGIN
   WHERE COALESCE(w->>'widget-id', w->>'column-key') NOT IN
     ('foundational_id', 'rid', 'birth_date', 'estimated_age',
      'source_of_income_other', 'finance_access_types', 'land_id', 'land_size', 'relationship_to_head',
-     'other_language', 'other_local_language');
+     'other_language', 'other_local_language',
+     -- Gen1 2.4.6 requires the Amharic names when local_language is empty or Amharic; the web
+     -- requires them when it is Amharic (one condition per rule, no OR).
+     'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields with a "require" rule that the ODK form has no counterpart for: %', found;
   END IF;

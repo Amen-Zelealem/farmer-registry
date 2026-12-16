@@ -6067,6 +6067,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.first_name_amharic",
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "require",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_language", "operator": "equals", "value": "Amharic"}
+         }
+        ]
+       },
        "widget-data-validation": {
         "pattern": "^(?=.{1,100}$)[\\u1200-\\u135a][\\u1200-\\u135a\\u135d-\\u135f]*( [\\u1200-\\u135a][\\u1200-\\u135a\\u135d-\\u135f]*)*$",
         "maxLength": 100,
@@ -6081,6 +6089,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.father_name_amharic",
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "require",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_language", "operator": "equals", "value": "Amharic"}
+         }
+        ]
+       },
        "widget-data-validation": {
         "pattern": "^(?=.{1,100}$)[\\u1200-\\u135a][\\u1200-\\u135a\\u135d-\\u135f]*( [\\u1200-\\u135a][\\u1200-\\u135a\\u135d-\\u135f]*)*$",
         "maxLength": 100,
@@ -6095,6 +6111,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.grandfather_name_amharic",
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "require",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_language", "operator": "equals", "value": "Amharic"}
+         }
+        ]
+       },
        "widget-data-validation": {
         "pattern": "^(?=.{1,100}$)[\\u1200-\\u135a][\\u1200-\\u135a\\u135d-\\u135f]*( [\\u1200-\\u135a][\\u1200-\\u135a\\u135d-\\u135f]*)*$",
         "maxLength": 100,

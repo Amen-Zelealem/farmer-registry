@@ -19,6 +19,10 @@ the git log and the pull requests.
 
 ### Changed
 
+- The three names in Amharic are required when the farmer's Local Language is Amharic, as in Gen1 form 2.4.6, which
+  keys the Amharic names and the names in the farmer's language on the Local Language. The widget library applies the
+  last show or require rule only and a rule has one condition, so "empty or Amharic" and "set and not Amharic" cannot be
+  written in metadata: the names in the farmer's language keep their fixed label and stay optional.
 - NRLAIS land changes and NIDP Fayda profile changes to a registered farmer, and the Lands table's Validate, are
   approved by AWE itself: every stage skips for these by their `change_source` and section (`awe_change_source.py`,
   `awe_meta_data/61_partner_auto_approve.sql`), so each is approved at once and kept in AWE's history. The

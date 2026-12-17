@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { getValueByPath, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 
@@ -135,6 +135,18 @@ export function LandKebeleWidget({ config, value, onChange, onBlur, isEnabled = 
 
     if (!enabled) return <span>{name}</span>;
 
+    // In the row's dialog: the label beside the field, in the library's field layout (as FileCellWidget).
+    const fieldLabel = typeof config['widget-label'] === 'string' ? config['widget-label'] : '';
+    const labelled = (field: ReactNode) => (!fieldLabel ? field : (
+        <div className="flex">
+            <label className="owt-field-label">
+                <span>{t ? t(fieldLabel, { defaultValue: fieldLabel }) : fieldLabel}</span>
+                {config['widget-required'] === true && <span style={{ color: 'var(--owt-color-error, #dc2626)' }}> *</span>}
+            </label>
+            {field}
+        </div>
+    ));
+
     const typed = (
         <input
             type="text"
@@ -150,7 +162,7 @@ export function LandKebeleWidget({ config, value, onChange, onBlur, isEnabled = 
 
     // No woreda chosen, or no Master Data source: the name is typed, as before.
     if (!woreda || !source || kebeles?.length === 0) {
-        return (
+        return labelled(
             <div className="oan-land-kebele">
                 {STYLE}
                 {typed}
@@ -158,9 +170,9 @@ export function LandKebeleWidget({ config, value, onChange, onBlur, isEnabled = 
             </div>
         );
     }
-    if (kebeles === null) return <span className="oan-land-kebele-hint">{label('land_kebele_loading')}</span>;
+    if (kebeles === null) return labelled(<span className="oan-land-kebele-hint">{label('land_kebele_loading')}</span>);
 
-    return (
+    return labelled(
         <div className="oan-land-kebele">
             {STYLE}
             <select

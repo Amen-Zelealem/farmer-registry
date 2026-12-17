@@ -242,6 +242,10 @@ def plan(people: list[dict], households: list[dict], farms: dict, geo: Geography
         household_id = new_id()
         for m in members:
             farm, farmer = facts[m["individual_id"]], facts[m["individual_id"]].get("farmer") or {}
+            if farmer.get("is_farmer") is False and m is not head:
+                # The farmer form, as the ODK form, registers farmers: it asks everyone's farming type.
+                # A member who farms nothing stays a member of the head's household only.
+                continue
             first, middle, last = names[m["individual_id"]]
             farmer_id = new_id()
             phone = local_phone(m)
@@ -270,6 +274,9 @@ def plan(people: list[dict], households: list[dict], farms: dict, geo: Geography
                     "internal_record_id": farmer_id, "disabled": str(m.get("disability_status") or "no").lower() != "no",
                     "income_sources": farmer.get("income_sources"),
                     "is_farmer": farmer.get("is_farmer"), "farming_type": farmer.get("farming_type"),
+                    # Asked by farming type, as on the ODK form: what the farmer grows and keeps.
+                    "commodities_past_two_years": sorted({c["commodity"] for c in farm.get("crops") or []}) or None,
+                    "livestock_types_owned": sorted({l["livestock_type"] for l in farm.get("livestock") or []}) or None,
                 }],
                 "farmer_location": [{
                     "internal_record_id": farmer_id, "latitude": m.get("latitude"), "longitude": m.get("longitude"),

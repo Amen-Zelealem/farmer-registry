@@ -695,7 +695,11 @@ BEGIN
      'is_household_head', 'is_psnp_user', 'has_national_id',
      'knows_exact_birth_date', 'farmer_geo_hierarchy', 'mother_tongue', 'gender',
      'farming_type', 'marital_status', 'education_level', 'income_sources', 'land_kebele',
-     'access_to_finance', 'has_personal_phone');
+     'access_to_finance', 'has_personal_phone',
+     -- ODK 2.4.4 requires a phone (the primary or the other number) and the farmer's location; the
+     -- location's checked field is the pinned latitude (farmer_latitude), as the map writes three. The
+     -- Local Language is required by decision (ODK keys the names on it), so it is never empty.
+     'phones_table', 'farmer_latitude', 'local_language');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields that the ODK form does not require are required in the section metadata: %', found;
   END IF;
@@ -705,7 +709,14 @@ BEGIN
   WHERE COALESCE(w->>'widget-id', w->>'column-key') NOT IN
     ('foundational_id', 'rid', 'birth_date', 'estimated_age',
      'source_of_income_other', 'finance_access_types', 'land_id', 'land_size', 'relationship_to_head',
-     'other_language', 'other_local_language');
+     'other_language', 'other_local_language',
+     -- ODK 2.4.4: the Amharic names when the Local Language is Amharic, the names in the farmer's language
+     -- when it is not, the commodities for crop or mixed farming, the livestock types for livestock or
+     -- mixed farming, a land's certificate for an owner or a tenant, and "another farmer in the household"
+     -- of a household head.
+     'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic',
+     'first_name_local', 'middle_name_local', 'last_name_local',
+     'commodities_past_two_years', 'livestock_types_owned', 'certificate_storage_id', 'other_farmer_in_household');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields with a "require" rule that the ODK form has no counterpart for: %', found;
   END IF;

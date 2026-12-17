@@ -107,9 +107,10 @@ def test_the_web_requires_an_answer_only_where_odk_does(widget_id, web, odk):
     assert odk_says in ("always", web_says), f"web {widget_id}: {web_says}, ODK {question}: {odk_says}"
 
 
-def test_the_rid_stays_visible_for_either_answer(web):
-    """A farmer with a Fayda ID may also hold an RID: it is shown for Yes and No,
-    so a recorded RID is never hidden (and cleared on save)."""
+def test_the_rid_is_asked_only_of_a_farmer_with_no_fayda_id(web):
+    """As the ODK form asks it (national_rid, relevant ${national_id}='no'): shown and required for No
+    only. A RID held by a farmer who answers Yes is hidden, and cleared when the section is saved."""
     actions = web["rid"]["widget-data-options"]["actions"]
-    shows = [a["condition"] for a in actions if a["action"] == "show"]
-    assert shows == [{"field": f"{FARMER}.has_national_id", "operator": "notEmpty"}]
+    no = {"field": f"{FARMER}.has_national_id", "operator": "equals", "value": False}
+    assert [a["condition"] for a in actions if a["action"] == "show"] == [no]
+    assert [a["condition"] for a in actions if a["action"] == "require"] == [no]

@@ -133,6 +133,12 @@ FARMER = {"grandfathers_name": "Assefa", "first_name_local": "a", "middle_name_l
           "is_psnp_user": True, "is_farmer": True, "farming_type": "mixed_farming",
           "income_sources": ["crop", "livestock"], "identity_document_type": "FAYDA", "phone_type": "primary"}
 
+# A mixed farmer is asked what they grow and keep (the ODK form's crop_name and animal): the loader
+# sends the commodities of their crops and the types of their livestock.
+FARM = {"farmer": FARMER, "lands": [{"land_ref": "L1", "land_size": 1, "unit": "HECTARE"}],
+        "crops": [{"land_ref": "L1", "commodity": "teff"}],
+        "livestock": [{"land_ref": "L1", "livestock_type": "cattle", "head_count": 2}]}
+
 
 def planned(loader, people, households, farms):
     ids = (f"id-{n}" for n in itertools.count(1))
@@ -179,7 +185,7 @@ def test_every_sample_intake_fills_every_required_field_of_the_seeded_form(loade
               person(3, "ETH-HH-002", "SELF", "5140827619960001")]
     households = [{"household_id": "ETH-HH-001", "head_individual_id": "ETH-IND-0001", "geo_pcode": "ET01010102"},
                   {"household_id": "ETH-HH-002", "head_individual_id": "ETH-IND-0003", "geo_pcode": "ET01010102"}]
-    farms = {p["individual_id"]: {"individual_id": p["individual_id"], "farmer": FARMER} for p in people}
+    farms = {p["individual_id"]: {"individual_id": p["individual_id"], **FARM} for p in people}
     assert len(form_sections) > 10
     found = gaps(loader, integrity, form_sections, planned(loader, people, households, farms))
     assert not found, json.dumps(found, indent=1)
@@ -203,14 +209,16 @@ def test_a_member_intake_without_the_relationship_to_the_head_fails_the_conditio
     people = [person(1, "ETH-HH-001", "SELF", "5026283187200001"),
               person(2, "ETH-HH-001", "CHILD", "7219963949850001", gender="FEMALE", born="2015-01-01")]
     households = [{"household_id": "ETH-HH-001", "head_individual_id": "ETH-IND-0001", "geo_pcode": "ET01010102"}]
-    farms = {p["individual_id"]: {"individual_id": p["individual_id"], "farmer": FARMER} for p in people}
+    farms = {p["individual_id"]: {"individual_id": p["individual_id"], **FARM} for p in people}
     intakes = planned(loader, people, households, farms)
     assert not gaps(loader, integrity, form_sections, intakes)
     member = next(i for i in intakes if not i["is_head"])
     del member["sections"]["farmer_household_lookup"][0]["relationship_to_head"]
     found = gaps(loader, integrity, form_sections, intakes)
     assert list(found) == ["ETH-IND-0002 (member)"], found
-    assert all("Relationship to the head is required" in problem for problem in found["ETH-IND-0002 (member)"])
+    # The label key of the household lookup's question (relationship_with_household_head), in words.
+    assert all("Relationship with household head is required" in problem
+               for problem in found["ETH-IND-0002 (member)"])
 
 
 def test_the_relationship_of_every_sample_member_is_a_value_of_the_seeded_list(loader):

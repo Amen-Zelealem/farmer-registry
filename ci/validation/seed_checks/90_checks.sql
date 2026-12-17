@@ -460,10 +460,9 @@ BEGIN
     SELECT 1 FROM public.g2p_register_sections s,
       jsonb_path_query(s.section_ui_schema,
         'lax $.** ? (@."column-key" == "year_of_acquisition" || @."widget-id" == "year_of_acquisition")') w
-    WHERE (w #>> '{widget-data-validation,min}') IS DISTINCT FROM '1900'
-       OR (w #>> '{widget-data-validation,max}') IS DISTINCT FROM EXTRACT(YEAR FROM CURRENT_DATE)::integer::text
+    WHERE (w #>> '{widget-data-format,dateConstraint}') IS DISTINCT FROM 'past-only'
   ) THEN
-    RAISE EXCEPTION 'Year of Acquisition widgets must allow 1900 through the current year';
+    RAISE EXCEPTION 'Year of Acquisition widgets must block future dates';
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.g2p_register_sections s,

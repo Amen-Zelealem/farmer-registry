@@ -893,7 +893,7 @@
                   "        geo_lowest_level_value_id:geoFor('kebele')?.level_value_id,geo_code_hierarchy_json:hierarchy,woreda_level_value_id:geoFor('woreda')?.level_value_id,",
                   "        address_line_1:'Synthetic test address',address_line_2:'API fixture',postal_code:'0000',plus_code:'6GX9H4RC+22',",
                   "        land_id:landId,land_kebele:geoFor('kebele')?.display_name,land_ownership:'owner',land_ownership_type:'owner',land_size:2,area_in_hectare:2,unit:'HECTARE',",
-                  "        current_land_use:'AGRICULTURAL',farming_type:'mixed_farming',year_of_acquisition:nowYear-10,means_of_acquisition:'INHERITANCE',soil_fertility:'MEDIUM',",
+                  "        current_land_use:'AGRICULTURAL',farming_type:'mixed_farming',year_of_acquisition:day(-3650),means_of_acquisition:'INHERITANCE',soil_fertility:'MEDIUM',",
                   "        shape_type:'POLYGON',shape_coordinates_json:{type:'Polygon',coordinates:[[[39.12,8.59],[39.121,8.59],[39.121,8.591],[39.12,8.59]]]},",
                   "        certificate_storage_id:documentId,certificate_provided:true,record_image_document_id:documentId,",
                   "        planted_date:day(-20),planted_date_ec:ec(day(-20)),season:registry==='farmer'?'MEHER':season,production_season:season,crop_year:String(nowYear),",

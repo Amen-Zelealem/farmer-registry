@@ -2869,14 +2869,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         },
         {
-         "widget": "number",
+         "widget": "date",
          "column-key": "year_of_acquisition",
          "widget-type": "input",
          "widget-label": "year_of_acquisition",
          "widget-readonly": false,
          "widget-data-path": "year_of_acquisition",
-         "widget-data-format": {"textAlign": "right", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
-         "widget-data-validation": {"max": 2026, "min": 1900}
+         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
+         "widget-data-placeholder": "dd_mm_yyyy"
         },
         {
          "widget": "select",
@@ -5155,14 +5155,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         },
         {
-         "widget": "number",
+         "widget": "date",
          "column-key": "year_of_acquisition",
          "widget-type": "input",
          "widget-label": "year_of_acquisition",
          "widget-readonly": false,
          "widget-data-path": "year_of_acquisition",
-         "widget-data-format": {"textAlign": "right", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
-         "widget-data-validation": {"max": 2026, "min": 1900}
+         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
+         "widget-data-placeholder": "dd_mm_yyyy"
         },
         {
          "widget": "text",

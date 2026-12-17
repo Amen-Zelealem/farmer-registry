@@ -1,8 +1,9 @@
 """Generates g2p_register_lands rows. Links to a Farmer."""
 
 import random
+from datetime import date
 
-from common import base_register_fields, join_search_text, random_geo
+from common import base_register_fields, fake, join_search_text, random_geo
 
 LAND_OWNERSHIP_TYPES = ["owner", "tenant", "CROP_SHARE"]
 LAND_SIZE_UNITS = ["HECTARE", "ACRE", "SQUARE_METER", "SQUARE_KM", "SQUARE_FOOT", "SQUARE_YARD"]
@@ -34,7 +35,7 @@ def generate(farmer_row: dict) -> dict:
         "soil_fertility": random.choice(["LOW", "MEDIUM", "HIGH"]),
         "current_land_use": current_land_use,
         "farming_type": random.choice(FARMING_TYPES),
-        "year_of_acquisition": random.randint(1980, 2025),
+        "year_of_acquisition": fake.date_between(start_date=date(1980, 1, 1), end_date="today"),
         "means_of_acquisition": random.choice(["INHERITED", "PURCHASED", "LEASED", "GOVERNMENT_ALLOCATION"]),
         "shape_type": random.choice(SHAPE_TYPES),
         "shape_coordinates_json": None,

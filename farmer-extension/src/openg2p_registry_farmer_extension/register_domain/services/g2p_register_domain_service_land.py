@@ -4,7 +4,7 @@ from datetime import date
 from openg2p_registry_core.services import G2PRegisterDomainService
 
 
-from .domain_validation_utils import as_float, as_int, fallback_record_name, validation_error
+from .domain_validation_utils import as_float, fallback_record_name, parse_date, validation_error
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -23,8 +23,8 @@ class G2PRegisterDomainServiceLand(G2PRegisterDomainService):
             validation_error("land_size must be greater than zero when provided")
 
     def _validate_year_of_acquisition(self, record: dict) -> None:
-        year = as_int(record.get("year_of_acquisition"))
-        if year is not None and year > date.today().year:
+        year_of_acquisition = parse_date(record.get("year_of_acquisition"))
+        if year_of_acquisition is not None and year_of_acquisition > date.today():
             validation_error("year_of_acquisition must not be in the future")
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:

@@ -83,7 +83,10 @@ export function LandKebeleWidget({ config, value, onChange, onBlur, isEnabled = 
     const values = useSelector((state: WidgetRootState) => state.widget.values);
     const source = config['oan-geo-source'] as GeoSource | undefined;
     // The table shows the name; the row's dialog (which passes its row setter) chooses it.
-    const inDialog = typeof config['widget-set-row-value'] === 'function';
+    // In the row's dialog: newer widget libraries pass the row setter; the one the staff UI image is built
+    // with (1.1.9-dev.17) does not, and names a dialog field "<table>-dlg-<session>-<column>".
+    const inDialog = typeof config['widget-set-row-value'] === 'function'
+        || String(config['widget-id'] ?? '').includes('-dlg-');
     const enabled = inDialog && isEnabled && config['widget-readonly'] !== true;
     const name = typeof value === 'string' ? value : '';
     const path = `${FARMER}.geo_code_hierarchy_json`;

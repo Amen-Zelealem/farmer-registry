@@ -18,6 +18,9 @@ CHECKS = ROOT / "ci/validation/seed_checks"
 FARMER = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 LAND = "493153d5-07ef-4743-8efd-07f4099772b9"
 PHONE = "c4f1d8e2-7a9b-4c5d-8e6f-1a2b3c4d5e6f"
+CROP = "5fa096f8-ffdc-4b0a-ab16-9ca386c23310"
+LIVESTOCK = "4bcb88a3-fc5e-44d2-abc6-e2c68670c5bb"
+MEMBER = "52979fdd-220c-48dd-8de0-0a434e786427"
 SECTION = "farmer_data_migration"
 
 
@@ -82,9 +85,11 @@ def test_it_shows_every_field_the_lands_and_the_phones_as_tables():
     shown = {w.get("widget-id") or w.get("column-key") for w in _widgets(ui)}
     assert {"legacy_id", "fayda_validated", "fayda_response", "foundational_id_status", "import_sources", "foundational_id_expiry_date", "is_orphan", "enrichment_status",
             "enrichment_remark", "land_id", "nrlais_status", "nrlais_checked_at", "phone_number",
-            "date_collected"} <= shown
+            "date_collected", "legacy_state", "registration_date", "occupation", "certificate_provided",
+            "planted_date_ec", "collected_date_ec"} <= shown
     tables = {w["widget-data-path"] for w in _widgets(ui) if w["widget"] in ("table", "dialog-table")}
-    assert tables == {f"{LAND}.records", f"{PHONE}.records"}
+    assert tables == {f"{LAND}.records", f"{PHONE}.records", f"{CROP}.records", f"{LIVESTOCK}.records",
+                      f"{MEMBER}.records"}
     assert "import_source" not in shown  # the channel a record came in by; Source DBs is the migration's field
 
 
@@ -95,6 +100,24 @@ def test_it_sits_below_the_documents_on_the_record_and_the_migration_form():
     placed = {row["tab_section_id"]: (row["section_id"], row["section_order"])
               for row in definitions.rows("g2p_intake_form_ui_tab_sections")}
     assert placed[f"farmer_migration_intake__{SECTION}"] == (SECTION, "110")
+
+
+def test_the_migration_check_fields_are_read_only_where_staff_check_them():
+    """The legacy state, registration date and occupation of the farmer, the certificate of each land, the
+    Ethiopian-calendar dates of each crop and livestock row and the registration date of each member."""
+    ui = _section(SECTION)[3]
+    placed = {}
+    for table in (w for w in _widgets(ui) if w["widget"] == "dialog-table"):
+        placed[table["widget-data-path"]] = {c["column-key"] for c in table["widget-data-columns"]}
+    assert "certificate_provided" in placed[f"{LAND}.records"]
+    assert "planted_date_ec" in placed[f"{CROP}.records"]
+    assert "collected_date_ec" in placed[f"{LIVESTOCK}.records"]
+    assert "registration_date" in placed[f"{MEMBER}.records"]
+    own = {w["widget-id"]: w["widget-data-path"] for w in _widgets(ui) if w.get("widget-id")}
+    for field in ("legacy_state", "registration_date", "occupation"):
+        assert own[field] == f"{FARMER}.{field}", field
+    # Internal, or hidden for another reason (the FIN stays hidden; disability is not migrated).
+    assert not {"odk_instance_id", "is_duplicated", "national_id_masked", "fin_expiry_date", "is_disabled"} & _shown()
 
 
 def test_the_phones_table_is_unchanged():
@@ -111,7 +134,8 @@ def test_the_seed_checks_know_the_sections():
 
 def test_they_have_labels():
     labels = ("farmer_data_migration", "fin", "fayda_validated", "fayda_response", "foundational_id_status", "import_sources", "foundational_id_expiry_date", "enrichment_status",
-              "enrichment_remark", "is_orphan", "date_collected", "nrlais_status", "nrlais_checked_at")
+              "enrichment_remark", "is_orphan", "date_collected", "nrlais_status", "nrlais_checked_at", "legacy_state",
+              "registration_date", "occupation", "certificate_provided", "planted_date_ec", "collected_date_ec")
     for label in labels:
         assert definitions.translations().get(label), label
 

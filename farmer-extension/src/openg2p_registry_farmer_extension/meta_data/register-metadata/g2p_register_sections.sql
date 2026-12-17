@@ -1338,6 +1338,31 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_orphan",
          "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
+        },
+        {
+         "widget": "text",
+         "widget-id": "legacy_state",
+         "widget-type": "input",
+         "widget-label": "legacy_state",
+         "widget-readonly": true,
+         "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.legacy_state"
+        },
+        {
+         "widget": "date",
+         "widget-id": "registration_date",
+         "widget-type": "input",
+         "widget-label": "registration_date",
+         "widget-readonly": true,
+         "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.registration_date",
+         "widget-data-format": {"dateFormat": "DD/MM/YYYY"}
+        },
+        {
+         "widget": "text",
+         "widget-id": "occupation",
+         "widget-type": "input",
+         "widget-label": "occupation",
+         "widget-readonly": true,
+         "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.occupation"
         }
        ],
        "panel-id": "farmer_data_migration_col_3",
@@ -1381,7 +1406,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "nrlais_checked_at"
         },
-        {"widget": "text", "column-key": "nrlais_response", "widget-type": "input", "widget-label": "nrlais_response", "widget-readonly": true, "widget-data-path": "nrlais_response"}
+        {"widget": "text", "column-key": "nrlais_response", "widget-type": "input", "widget-label": "nrlais_response", "widget-readonly": true, "widget-data-path": "nrlais_response"},
+        {"widget": "select", "column-key": "certificate_provided", "widget-type": "input", "widget-label": "certificate_provided", "widget-readonly": true, "widget-data-path": "certificate_provided", "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}}
        ],
        "widget-data-operations": {"add": false, "edit": false, "remove": false}
       }
@@ -1421,6 +1447,63 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
       }
      ],
      "panel-id": "farmer_data_migration_phones",
+     "panel-orientation": "vertical"
+    },
+    {
+     "widgets": [
+      {
+       "widget": "dialog-table",
+       "widget-id": "data_migration_crops_table",
+       "widget-type": "dialog-table",
+       "widget-label": "crops",
+       "widget-readonly": true,
+       "widget-data-path": "5fa096f8-ffdc-4b0a-ab16-9ca386c23310.records",
+       "widget-data-columns": [
+        {"widget": "select", "column-key": "commodity", "widget-type": "input", "widget-label": "commodity", "widget-readonly": true, "widget-data-path": "commodity", "widget-data-source": {"type": "api", "method": "POST", "params": {"attribute_id": "CROP_COMMODITY"}, "service": "attributes", "endpoint": "values", "labelKey": "value_display", "valueKey": "value_code"}},
+        {"widget": "text", "column-key": "planted_date_ec", "widget-type": "input", "widget-label": "planted_date_ec", "widget-readonly": true, "widget-data-path": "planted_date_ec"}
+       ],
+       "widget-data-operations": {"add": false, "edit": false, "remove": false}
+      }
+     ],
+     "panel-id": "farmer_data_migration_crops",
+     "panel-orientation": "vertical"
+    },
+    {
+     "widgets": [
+      {
+       "widget": "dialog-table",
+       "widget-id": "data_migration_livestock_table",
+       "widget-type": "dialog-table",
+       "widget-label": "livestock",
+       "widget-readonly": true,
+       "widget-data-path": "4bcb88a3-fc5e-44d2-abc6-e2c68670c5bb.records",
+       "widget-data-columns": [
+        {"widget": "select", "column-key": "livestock_type", "widget-type": "input", "widget-label": "livestock_type", "widget-readonly": true, "widget-data-path": "livestock_type", "widget-data-source": {"type": "api", "method": "POST", "params": {"attribute_id": "LIVESTOCK_TYPE"}, "service": "attributes", "endpoint": "values", "labelKey": "value_display", "valueKey": "value_code"}},
+        {"widget": "text", "column-key": "collected_date_ec", "widget-type": "input", "widget-label": "collected_date_ec", "widget-readonly": true, "widget-data-path": "collected_date_ec"}
+       ],
+       "widget-data-operations": {"add": false, "edit": false, "remove": false}
+      }
+     ],
+     "panel-id": "farmer_data_migration_livestock",
+     "panel-orientation": "vertical"
+    },
+    {
+     "widgets": [
+      {
+       "widget": "dialog-table",
+       "widget-id": "data_migration_members_table",
+       "widget-type": "dialog-table",
+       "widget-label": "household_members",
+       "widget-readonly": true,
+       "widget-data-path": "52979fdd-220c-48dd-8de0-0a434e786427.records",
+       "widget-data-columns": [
+        {"widget": "select", "column-key": "relationship_to_the_head", "widget-type": "input", "widget-label": "relationship_to_the_head", "widget-readonly": true, "widget-data-path": "relationship_to_the_head", "widget-data-source": {"type": "api", "method": "POST", "params": {"attribute_id": "RELATIONSHIP_TO_HEAD"}, "service": "attributes", "endpoint": "values", "labelKey": "value_display", "valueKey": "value_code"}},
+        {"widget": "date", "column-key": "registration_date", "widget-type": "input", "widget-label": "registration_date", "widget-readonly": true, "widget-data-path": "registration_date", "widget-data-format": {"dateFormat": "DD/MM/YYYY"}}
+       ],
+       "widget-data-operations": {"add": false, "edit": false, "remove": false}
+      }
+     ],
+     "panel-id": "farmer_data_migration_members",
      "panel-orientation": "vertical"
     }
    ],

@@ -19,6 +19,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- The farmer's Data migration related fields also show, read-only, the legacy state, registration date and occupation,
+  each land's certificate flag, each crop's and livestock row's Ethiopian-calendar date and each household member's
+  registration date, so staff can check migrated data.
 - The dev connector definition for ODK project 7 polls the form `farmer_profile_test` (the Gen1 form published there),
   so a Farmer upgrade no longer resets its form id.
 - The Farmer intake forms ask, as the ODK form does and in metadata only: Location Information asks the primary

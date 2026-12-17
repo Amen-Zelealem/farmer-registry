@@ -14,11 +14,20 @@
 --
 -- Safe to run again: a table whose column is already `date` is left alone. A
 -- table that does not exist yet is skipped.
+--
+-- The old integer column was never backed by a DB CHECK constraint -- only an
+-- app-level widget/validator that governs new submissions, not legacy rows.
+-- make_date() errors on a non-positive or out-of-range year (year 0 in
+-- particular), so a single bad historical value (bad manual entry, an old
+-- bulk import, stale test/seed data) would otherwise abort the ALTER for the
+-- whole table. Such values are not real dates anyway, so they are nulled out
+-- instead of converted, and counted separately so the loss is auditable.
 DO $year_of_acquisition_to_date$
 DECLARE
   tbl text;
   current_type text;
   filled bigint;
+  invalid bigint;
 BEGIN
   FOREACH tbl IN ARRAY ARRAY[
     'g2p_register_lands', 'g2p_register_history_lands', 'g2p_intake_form_lands'
@@ -38,19 +47,26 @@ BEGIN
     END IF;
 
     EXECUTE format(
-      'SELECT count(*) FROM public.%I WHERE year_of_acquisition IS NOT NULL',
+      'SELECT count(*) FILTER (WHERE year_of_acquisition BETWEEN 1 AND 2050),
+              count(*) FILTER (WHERE year_of_acquisition IS NOT NULL
+                                 AND year_of_acquisition NOT BETWEEN 1 AND 2050)
+       FROM public.%I',
       tbl
-    ) INTO filled;
+    ) INTO filled, invalid;
 
     EXECUTE format(
       'ALTER TABLE public.%I
          ALTER COLUMN year_of_acquisition TYPE date
-         USING make_date(year_of_acquisition, 1, 1)',
+         USING CASE
+           WHEN year_of_acquisition BETWEEN 1 AND 2050
+           THEN make_date(year_of_acquisition, 1, 1)
+           ELSE NULL
+         END',
       tbl
     );
 
     RAISE NOTICE
-      'year_of_acquisition converted to date on %: % existing value(s) set to January 1st of their year',
-      tbl, filled;
+      'year_of_acquisition converted to date on %: % existing value(s) set to January 1st of their year, % invalid value(s) nulled out',
+      tbl, filled, invalid;
   END LOOP;
 END $year_of_acquisition_to_date$;

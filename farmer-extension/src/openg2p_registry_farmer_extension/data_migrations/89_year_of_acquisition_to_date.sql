@@ -22,6 +22,25 @@
 -- bulk import, stale test/seed data) would otherwise abort the ALTER for the
 -- whole table. Such values are not real dates anyway, so they are nulled out
 -- instead of converted, and counted separately so the loss is auditable.
+--
+-- fr_rpt_land (docker/db-seed/reporting_views.sql) is a materialized view
+-- with a rule that reads g2p_register_lands.year_of_acquisition directly, and
+-- fr_rpt_farmer / fr_rpt_farmer_main_crop read fr_rpt_land in turn. Postgres
+-- refuses ALTER COLUMN ... TYPE on a column any view depends on ("cannot
+-- alter type of a column used by a view or rule"), so on an environment where
+-- a previous deploy already created these views, the ALTER below fails
+-- outright unless they are dropped first. The reporting-views Helm post-
+-- upgrade hook (weight 45, after this runs on staff-api boot) does an
+-- unconditional DROP IF EXISTS + CREATE of all three on every upgrade
+-- regardless, so dropping them here first is free -- there is no "recreate"
+-- step this migration owes them.
+--
+-- The drop is gated on g2p_register_lands actually still needing the ALTER
+-- (not merely on fr_rpt_land existing): that view gets recreated by the Helm
+-- hook on every single deploy regardless of whether anything changed, so an
+-- unconditional drop here would fire on every future deploy forever, not
+-- just this one, widening the window where the views don't exist for no
+-- reason after the one deploy that actually needs it.
 DO $year_of_acquisition_to_date$
 DECLARE
   tbl text;
@@ -29,6 +48,16 @@ DECLARE
   filled bigint;
   invalid bigint;
 BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'g2p_register_lands'
+      AND column_name = 'year_of_acquisition'
+      AND data_type <> 'date'
+  ) AND to_regclass('public.fr_rpt_land') IS NOT NULL THEN
+    DROP MATERIALIZED VIEW fr_rpt_land CASCADE;
+  END IF;
+
   FOREACH tbl IN ARRAY ARRAY[
     'g2p_register_lands', 'g2p_register_history_lands', 'g2p_intake_form_lands'
   ] LOOP

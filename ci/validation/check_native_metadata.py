@@ -131,7 +131,9 @@ def probe(host, mode):
                 if section_id not in bound:
                     continue
                 actual = list(widgets(schema))
-                fin = [w for w in actual if isinstance(w.get('widget-data-path'), str) and w['widget-data-path'].endswith('.foundational_id')]
+                # The inputs only: the Identity section (farmer_ids) also shows the FAN, read-only, beside the other IDs.
+                fin = [w for w in actual if isinstance(w.get('widget-data-path'), str) and w['widget-data-path'].endswith('.foundational_id')
+                       and w.get('widget-readonly') is not True]
                 if not fin:
                     continue
                 fin_sections += 1

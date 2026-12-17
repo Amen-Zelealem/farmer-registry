@@ -234,6 +234,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # read-only in the farmer's data migration related fields (register-metadata/g2p_register_sections.sql).
         "nrlais_status": (String, str),
         "nrlais_checked_at": (DateTime(timezone=True), datetime),
+        # What NRLAIS answered for the land (its message on a failure), as the API field mapping keeps it.
+        "nrlais_response": (Text, str),
     },
     "Crop": {
         "water_sources": (JSON, list[str]),

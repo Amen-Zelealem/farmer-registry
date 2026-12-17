@@ -13,7 +13,7 @@ CREATE OR REPLACE FUNCTION pg_temp.oan_section_ids() RETURNS text[] LANGUAGE sql
     'farmer_land_summary', 'farmer_crops', 'farmer_crops_intake', 'farmer_livestock', 'farmer_livestock_intake',
     'farmer_farm_inputs', 'farmer_farm_inputs_intake', 'farmer_enumerator', 'farmer_email',
     'farmer_data_migration', 'farmer_consent', 'farmer_reference_id', 'farmer_gps_location',
-    'household_other_farmers']
+    'household_other_farmers', 'farmer_ids', 'farmer_import_information']
 $$;
 
 -- Names: an OAN section's id, mnemonic and UI section-id are one string; an
@@ -209,7 +209,8 @@ BEGIN
     ('farmer_email', 'email'),
     ('farmer_identity', 'foundational_id'),
     ('farmer_identity', 'rid'),
-    ('farmer_identity', 'pula_id'),
+    ('farmer_ids', 'pula_id'),
+    ('farmer_import_information', 'import_source'),
     ('farmer_land_summary', 'total_land_area'),
     ('farmer_enumerator', 'enumerator_name')
   ) e(section_id, field)

@@ -98,7 +98,7 @@ BEGIN
   -- Read-only and required settings, by section and widget-id.
   SELECT string_agg(c.section_id || '.' || c.wid, ', ') INTO found
   FROM (VALUES
-    ('farmer_reference_id', 'odk_farmer_id', 'readonly'), ('farmer_identity', 'pula_id', 'readonly'),
+    ('farmer_reference_id', 'odk_farmer_id', 'readonly'), ('farmer_ids', 'pula_id', 'readonly'),
     ('farmer_personal_details', 'birth_date_ec', 'readonly'),
     ('farmer_membership', 'farmer_cluster_role', 'editable'),
     ('farmer_membership', 'primary_cooperative_name', 'optional'),
@@ -119,7 +119,7 @@ BEGIN
   SELECT string_agg(c.section_id || '.' || c.wid, ', ') INTO found
   FROM (VALUES
     ('farmer_identity', 'rid'), ('farmer_identity', 'foundational_id'),
-    ('farmer_identity', 'pula_id'), ('farmer_personal_details', 'birth_date_ec'),
+    ('farmer_personal_details', 'birth_date_ec'),
     ('farmer_membership', 'primary_cooperative_name'), ('farmer_membership', 'cooperative_union_name')
   ) c(section_id, wid)
   LEFT JOIN "public"."g2p_register_sections" s ON s.section_id = c.section_id

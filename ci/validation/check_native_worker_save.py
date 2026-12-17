@@ -144,14 +144,15 @@ async def save_probe(Engine, task):
         bound = ["farmer_consent", "farmer_household_lookup", "farmer_identity", "farmer_ids", "farmer_location",
                  "farmer_personal_details", "farmer_photo", "farmer_phones", "farmer_socio_economic_health",
                  "farmer_membership", "farmer_lands", "farmer_crops_intake", "farmer_livestock_intake",
-                 "farmer_farm_inputs_intake", "farmer_reference_id", "household_information", "hh_members",
+                 "farmer_farm_inputs_intake", "household_information", "hh_members",
                  "household_other_farmers", "farmer_gps_location", "farmer_import_information", "farmer_enumerator",
                  "farmer_documents"]
         # The reference ID and the GPS point travel in the identity and location rows (one Farmer record),
         # the other farmers question in the household information row (one Household record).
         # The photo section is on the form for web entry only: ODK sends no photo (it still lands in the identity row).
         # Identity, Import Information and Enumerator only show, read-only, fields of the Farmer record.
-        expect(sorted(bound), sorted(list(SECTIONS) + ["farmer_reference_id", "farmer_gps_location",
+        # The reference ID travels in the identity row; the Identity section shows it.
+        expect(sorted(bound), sorted(list(SECTIONS) + ["farmer_gps_location",
                                                        "household_other_farmers", "farmer_photo", "farmer_ids",
                                                        "farmer_import_information", "farmer_enumerator"]),
                "ODK writes every section of the form")

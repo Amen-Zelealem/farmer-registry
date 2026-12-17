@@ -18,11 +18,11 @@ def test_psut_is_a_100_character_column_of_farmer_only():
     assert text.count('"psut"') == 1
 
 
-def test_psut_widget_is_read_only_text_with_max_100_in_the_data_migration_section():
+def test_psut_widget_is_read_only_text_with_max_100_in_the_identity_section():
     holding = {key: w for key, row in definitions.sections().items()
-               for w in definitions.widgets(row["section_ui_schema"]) if w.get("widget-id") == "psut"}
-    assert list(holding) == ["farmer_data_migration"]
-    widget = holding["farmer_data_migration"]
+               for w in definitions.widgets(row["section_ui_schema"]) if w.get("widget-data-path") == f"{FARMER}.psut"}
+    assert list(holding) == ["farmer_ids"]
+    widget = holding["farmer_ids"]
     assert widget["widget-data-path"] == f"{FARMER}.psut"
     assert widget["widget"] == "text" and widget["widget-readonly"] is True
     assert widget["widget-data-validation"]["maxLength"] == 100

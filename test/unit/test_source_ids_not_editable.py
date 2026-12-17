@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SEED = next((ROOT / "farmer-extension/src").glob("*/meta_data/register-metadata"))
 FORM = "farmer_ingestion_intake"
-SECTION = "farmer_reference_id"
+SECTION = "farmer_ids"
 FARMER = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 
 
@@ -48,14 +48,15 @@ def test_the_section_is_on_the_seeded_farmer_form():
     assert SECTION in {r[2] for r in rows("g2p_intake_form_ui_tab_sections") if r[1] in tabs}
 
 
-def test_the_survey_id_is_read_only_and_shown_only_when_set():
-    widgets = section_widgets()
-    assert set(widgets) == {"odk_farmer_id"}
+def test_the_survey_id_is_read_only_in_identity_and_the_reference_section_is_off_the_forms():
+    """The Identity section shows the ODK survey ID (Farmer ODK ACK ID), always and disabled; the Reference ID
+    section, which held only that field, is on no form."""
     path = f"{FARMER}.odk_farmer_id"
-    widget = widgets["odk_farmer_id"]
-    assert (widget["widget-readonly"], widget["widget-required"], widget["widget-data-path"]) == (True, False, path)
+    (widget,) = [w for w in section_widgets().values() if w["widget-data-path"] == path]
+    assert (widget["widget-readonly"], widget["widget-required"]) == (True, False)
     assert widget["widget-data-options"]["actions"] == [
-        {"action": "show", "condition": {"field": path, "operator": "notEmpty"}}]
+        {"action": "disable", "condition": {"field": path, "operator": "notEquals", "value": "__never__"}}]
+    assert "farmer_reference_id" not in {r[2] for r in rows("g2p_intake_form_ui_tab_sections")}
 
 
 def test_the_import_source_is_read_only_and_always_shown_in_import_information():

@@ -144,7 +144,8 @@ def test_an_other_farmer_with_a_fin_reaches_the_same_fields_as_the_main_farmer()
     identity = only(sections["farmer_identity"])
     assert identity["fin"] == "123456789012" and "foundational_id" not in identity
     assert identity["odk_farmer_id"] == "SMP-2026-0002"
-    assert only(sections["farmer_household_lookup"]) == {"is_household_head": False}
+    # How the farmer is related to the head, as the form's own question answered it.
+    assert only(sections["farmer_household_lookup"]) == {"is_household_head": False, "relationship_to_head": "Wife - Head"}
     personal = only(sections["farmer_personal_details"])
     assert (personal["first_name"], personal["middle_name"], personal["gender"]) == ("Sample", "Second", "Female")
     assert (personal["mother_tongue"], personal["local_language"]) == ("Afaan Oromoo", "Amharic")
@@ -190,3 +191,56 @@ def test_a_head_names_a_registered_farmer_of_the_household():
     members = intake_sections(submission)["hh_members"]
     assert [(m["is_head"], m["relationship_to_the_head"]) for m in members] == [(True, "Head"), (False, "Wife - Head")]
     assert members[1]["odk_member_id"] == "SMP-2026-0901"
+
+
+def household(name="household"):
+    return json.loads((FIXTURES / f"odk_2_4_4_{name}_submission.json").read_text(encoding="utf-8"))
+
+
+def test_a_head_with_two_other_farmers_lists_both_with_their_odk_member_ids():
+    sections = intake_sections(household())
+    assert [(m["first_name"], m["middle_name"], m["is_head"], m["relationship_to_the_head"], m.get("odk_member_id"))
+            for m in sections["hh_members"]] == [
+        ("Sample", "First", True, "Head", None), ("Sample", "Second", False, "Wife - Head", "SMP-2026-0302"),
+        ("Sample", "Third", False, "Son", "SMP-2026-0303")]
+    assert only(sections["household_information"])["other_farmer_in_household"] is True
+    assert only(sections["farmer_identity"])["odk_farmer_id"] == "SMP-2026-0301"
+
+
+def test_each_other_farmer_keeps_every_answered_field_and_no_value_is_invented():
+    first, second = [intake_sections(farmer) for farmer in additional_farmers(household())]
+    # A FIN is kept as the farmer's FIN, with no Fayda ID (FAN) made from it.
+    identity = only(first["farmer_identity"])
+    assert identity["fin"] == "123456789012" and "foundational_id" not in identity
+    assert identity["odk_farmer_id"] == "SMP-2026-0302" and identity["import_source"] == "ODK"
+    lookup = only(first["farmer_household_lookup"])
+    assert lookup == {"is_household_head": False, "relationship_to_head": "Wife - Head"}
+    personal = only(first["farmer_personal_details"])
+    assert (personal["first_name_local"], personal["middle_name_local"], personal["last_name_local"]) == (
+        "Own", "Language", "Names")
+    assert personal["marital_status"] == "married"
+    assert only(first["farmer_socio_economic_health"])["education_level"] == "basic"
+    assert only(first["farmer_phones"])["phone_number"] == "911000002"
+    assert only(first["farmer_lands"])["land_kebele"] == "Sample Kebele"
+    # The form does not ask the other farmer's crops, membership, livestock or inputs, and their map pin is
+    # the head's: none of them is made up.
+    for name in ("farmer_crops_intake", "farmer_livestock_intake", "farmer_farm_inputs_intake"):
+        assert first[name] == [] and second[name] == []
+    assert "commodities_past_two_years" not in only(first["farmer_socio_economic_health"])
+    assert "latitude" not in only(first["farmer_location"])
+    # A farmer who left marital status and education unanswered has neither.
+    assert "marital_status" not in only(second["farmer_personal_details"])
+    assert "education_level" not in only(second["farmer_socio_economic_health"])
+    assert only(second["farmer_identity"])["rid"] == "12345678901234567890123456789"
+    assert only(second["farmer_household_lookup"])["relationship_to_head"] == "Son"
+    assert only(second["farmer_personal_details"])["first_name_local"] == "Alpha"
+
+
+def test_an_other_farmer_who_is_a_wife_by_the_form_keeps_the_relationship_whatever_the_gender():
+    # New Dev scenario 3 answered "Wife" for a male other farmer: the answer is kept as the pack's code.
+    submission = household()
+    row = submission["other_farmers_in_hh"]["other_farmers_repeat"][0]
+    row["hh_member_basic_info"]["hh_member_personal_info"]["hh_member_gender"] = "male"
+    farmer = additional_farmers(submission)[0]
+    assert only(intake_sections(farmer)["farmer_household_lookup"])["relationship_to_head"] == "Wife - Head"
+    assert intake_sections(submission)["hh_members"][1]["relationship_to_the_head"] == "Wife - Head"

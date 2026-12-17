@@ -35,12 +35,10 @@ def test_certificate_is_required_for_an_owner_or_a_tenant_only():
         f"ODK requires the certificate for an owner or a tenant; the codes containing 'n' are {sorted(matching)}")
 
 
-def test_commodities_are_required_for_crop_and_mixed_farming_only():
-    values = rule_values("notContains", "farming_type")
-    assert values == {"livestock"}, "the commodities rule changed: update this check with it"
-    not_livestock = {code for code in stored_codes("FARMING_TYPE") if "livestock" not in code}
-    assert not_livestock == {"crop_farming", "mixed_farming"}, (
-        f"ODK requires the commodities for crop or mixed farming; the codes without 'livestock' are {sorted(not_livestock)}")
+def test_commodities_have_no_require_rule():
+    # No single condition holds web crop and mixed farmers to the commodities and spares an ODK other
+    # farmer, who answers a farming type but is never sent crops (tests/test_odk_other_farmer_required.py).
+    assert rule_values("notContains", "farming_type") == set()
 
 
 def test_livestock_types_are_required_for_livestock_farming_only():

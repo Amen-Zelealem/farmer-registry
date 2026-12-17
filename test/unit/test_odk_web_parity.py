@@ -54,6 +54,10 @@ def web_rule(widget):
     for action in actions:
         if action.get("action") == "require":
             condition = action["condition"]
+            # "empty" only relaxes a requirement (the FAN is spared when a FIN is held, the map pin when
+            # the record is imported): the web asks for less than ODK, never for more.
+            if condition.get("operator") == "empty":
+                continue
             assert condition.get("operator") == "equals", condition
             return condition["field"].split(".")[-1], condition["value"]
     return None

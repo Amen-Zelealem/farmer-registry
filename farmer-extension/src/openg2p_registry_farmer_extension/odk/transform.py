@@ -201,10 +201,11 @@ def intake_sections(d):
     consent = True if str(consent or "").strip().lower() == "agree" else boolean(consent)
     output = {key: [] for key in SECTIONS}
     output[SECTIONS[3]] = [clean({"consent_form":consent})]
-    # A farmer joining a registered head's household says how they are related to them.
+    # A farmer joining a registered head's household, or another farmer of a head's submission,
+    # says how they are related to the head.
     relationship_to_head = current("RELATIONSHIP_TO_HEAD",
         code(questions.get("relationship_with_head"), RELATIONSHIP), code(personal.get("gender"), GENDER)) \
-        if household_id and is_head is False else None
+        if is_head is False and (household_id or questions.get("relationship_with_head")) else None
     output[SECTIONS[0]] = [clean({"is_household_head":is_head,"link_internal_record_id":household_id,
         "relationship_to_head":relationship_to_head})]
     output[SECTIONS[1]] = [clean({"foundational_id":fayda,"fin":fin,"rid":rid,

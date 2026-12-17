@@ -1784,8 +1784,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-type": "input",
        "widget-label": "farmer_pinned_latitude",
        "widget-readonly": true,
-       "widget-required": true,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.latitude"
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.latitude",
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.import_source", "operator": "empty"}}]}
       },
       {
        "widget": "oan-enumerator-position",
@@ -4842,7 +4843,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          {
           "action": "require",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_national_id", "operator": "equals", "value": true}
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.fin", "operator": "empty"}
          }
         ]
        },
@@ -6785,8 +6786,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "endpoint": "values",
         "labelKey": "value_display",
         "valueKey": "value_code"
-       },
-       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.farming_type", "operator": "notContains", "value": "livestock"}}]}
+       }
       },
       {
        "widget": "multi-select",

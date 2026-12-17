@@ -18,7 +18,6 @@ INSERT INTO "public"."g2p_register_ui_tab_sections" ("tab_section_id","register_
 ('farmer_farmer_tab__farmer_identity','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_farmer_tab','farmer_identity',10),
 ('farmer_farmer_tab__farmer_identity_verification','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_farmer_tab','farmer_identity_verification',11),
 ('farmer_farmer_tab__farmer_ids','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_farmer_tab','farmer_ids',12),
-('farmer_farmer_tab__farmer_reference_id','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_farmer_tab','farmer_reference_id',13),
 ('farmer_farmer_tab__farmer_personal_details','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_farmer_tab','farmer_personal_details',12),
 ('farmer_farmer_tab__farmer_phones','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_farmer_tab','farmer_phones',14),
 ('farmer_farmer_tab__farmer_email','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_farmer_tab','farmer_email',15),

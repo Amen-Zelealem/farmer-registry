@@ -220,3 +220,9 @@ DELETE FROM "public"."g2p_intake_form_ui_tab_sections" WHERE "tab_section_id" = 
 -- The ODK form does not ask the email address: the Email section is off both intake forms (it stays on the record).
 DELETE FROM "public"."g2p_intake_form_ui_tab_sections"
 WHERE "tab_section_id" IN ('farmer_intake__farmer_email', 'farmer_migration_intake__farmer_email');
+
+-- The Reference ID Section is off both intake forms and the Farmer record: the Identity section shows the
+-- Farmer ODK ACK ID (odk_farmer_id), which was its only field.
+DELETE FROM "public"."g2p_intake_form_ui_tab_sections"
+WHERE "tab_section_id" IN ('farmer_intake__farmer_reference_id', 'farmer_migration_intake__farmer_reference_id');
+DELETE FROM "public"."g2p_register_ui_tab_sections" WHERE "tab_section_id" = 'farmer_farmer_tab__farmer_reference_id';

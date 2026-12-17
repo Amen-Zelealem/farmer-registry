@@ -28,7 +28,8 @@ definitions:
       poll_interval_seconds: 30
       target_url: http://farmer-registry-partner-api:8000/partner/ingest_data
       target_headers: {partner-id: farmer-partner, Content-Type: application/json}
-  # Gen1 cutover test: the Gen1 farmer_profile form (2.4.6) lives in ODK project 7. Same data model, sender, register
+  # Gen1 cutover test: the Gen1 form lives in ODK project 7, published there as farmer_profile_test (title
+  # farmer_odk_prod). It is in git so that a Farmer upgrade does not reset it. Same data model, sender, register
   # and ODK account as the row above (that account is Project Viewer on projects 1 and 7), so Gen1 submissions enter
   # Web Intake / Form Submission for approval exactly like the Gen2 form's. Instance ids are unique per submission,
   # so the two pipelines do not collide in the partner API's idempotency keys.
@@ -45,7 +46,7 @@ definitions:
     source_config:
       base_url: https://odk-central.development.oanstaging.com
       project_id: 7
-      form_id: farmer_profile
+      form_id: farmer_profile_test
       resolve_nav_links: true
       strict_incremental: false
       poll_interval_seconds: 30

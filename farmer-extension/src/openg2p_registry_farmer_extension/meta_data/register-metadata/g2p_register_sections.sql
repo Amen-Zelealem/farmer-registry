@@ -4912,16 +4912,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
     {
      "widgets": [
       {
-      "widget": "select",
-      "widget-id": "lands_is_orphan",
-      "widget-type": "input",
-      "widget-label": "is_orphan",
-      "widget-readonly": true,
-      "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_orphan",
-      "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]},
-      "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_orphan", "operator": "notEquals", "value": "__never__"}}]}
-      },
-      {
        "widget": "dialog-table",
        "widget-id": "lands_table",
        "widget-type": "dialog-table",
@@ -5128,6 +5118,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "nrlais_checked_at"
         },
         {"widget": "text", "column-key": "nrlais_response", "widget-type": "input", "widget-label": "nrlais_response", "widget-readonly": true, "widget-data-path": "nrlais_response"},
+        {"widget": "select", "column-key": "is_orphan", "widget-type": "input", "widget-label": "is_orphan", "widget-readonly": true, "widget-data-path": "is_orphan", "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}},
         {"widget": "select", "column-key": "certificate_provided", "widget-type": "input", "widget-label": "certificate_provided", "widget-readonly": true, "widget-data-path": "certificate_provided", "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}},
         {
          "widget": "text",

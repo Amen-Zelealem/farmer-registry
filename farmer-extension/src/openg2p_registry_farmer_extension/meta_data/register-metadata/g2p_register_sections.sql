@@ -823,7 +823,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-required": false,
          "widget-data-path": "odk_member_id",
          "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "odk_member_id", "operator": "notEquals", "value": "__never__"}}]},
-         "column-visible-in-table": false
+         "column-visible-in-table": true
         }
        ],
        "widget-data-helptext": "household_members_helptext",
@@ -1786,6 +1786,13 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.latitude",
+       "widget-data-format": {
+        "textAlign": "right",
+        "numericType": "decimal",
+        "decimalPlaces": 6,
+        "decimalSeparator": ".",
+        "thousandSeparator": ","
+       },
        "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.import_source", "operator": "empty"}}]}
       },
       {
@@ -4479,7 +4486,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-required": false,
          "widget-data-path": "odk_member_id",
          "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "odk_member_id", "operator": "notEquals", "value": "__never__"}}]},
-         "column-visible-in-table": false
+         "column-visible-in-table": true
         }
        ],
        "widget-data-helptext": "household_members_helptext",

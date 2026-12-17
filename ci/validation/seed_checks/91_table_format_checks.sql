@@ -132,6 +132,23 @@ BEGIN
     RAISE EXCEPTION 'Table dates are not formatted in the Ethiopian calendar: %', found;
   END IF;
 
+  -- The Household members tables show the member's ODK id, and the map pin's latitude keeps its decimals.
+  SELECT string_agg(s.section_id, ', ') INTO found
+  FROM "public"."g2p_register_sections" s
+  WHERE s.section_id IN ('household_household_household_member_section_02', 'farmer_household_household_member_section_02')
+    AND NOT EXISTS (
+      SELECT 1 FROM jsonb_path_query(s.section_ui_schema::jsonb, 'strict $.**."widget-data-columns"[*]') c
+      WHERE c ->> 'column-key' = 'odk_member_id' AND c ->> 'column-visible-in-table' = 'true');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'The Household members table does not show the member ODK id: %', found;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM "public"."g2p_register_sections" s,
+      jsonb_path_query(s.section_ui_schema::jsonb, 'strict $.**.widgets[*] ? (@."widget-id" == "farmer_latitude")') w
+    WHERE s.section_id = 'farmer_gps_location' AND w #>> '{widget-data-format,decimalPlaces}' = '6') THEN
+    RAISE EXCEPTION 'The map pin latitude does not keep 6 decimals';
+  END IF;
+
   -- Labels staff read.
   SELECT string_agg(t.k, ', ') INTO found FROM (VALUES
     ('phone_number_international', 'Phone number (international)'), ('land_size_unit', 'Land size unit'), ('livestock_sex', 'Sex'),

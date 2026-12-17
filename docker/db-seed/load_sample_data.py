@@ -194,6 +194,9 @@ def farm_sections(person: dict, farm: dict, farmer_id: str, new_id) -> dict[str,
             "internal_record_id": lands[land["land_ref"]], "link_internal_record_id": farmer_id,
             **without(land, "land_ref"),
             **({"area_in_hectare": land.get("land_size")} if land.get("unit") == "HECTARE" else {}),
+            # The pack gives the year a land was acquired; the registry keeps a date (1 January of that year).
+            **({"year_of_acquisition": f"{int(land['year_of_acquisition']):04d}-01-01"}
+               if str(land.get("year_of_acquisition") or "").isdigit() else {}),
         })
     for section, key in (("farmer_crops_intake", "crops"), ("farmer_farm_inputs_intake", "farm_inputs"),
                          ("farmer_livestock_intake", "livestock")):

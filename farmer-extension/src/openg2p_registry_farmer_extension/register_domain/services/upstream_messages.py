@@ -27,7 +27,7 @@ REWORDED: list[tuple[str, str, str]] = [
     ("upstream_planted_date_future", r"planted_date must not be in the future",
      "Planted date: the date is in the future. Enter the day the crop was planted, today or earlier."),
     ("upstream_year_of_acquisition_future", r"year_of_acquisition must not be in the future",
-     "Year of acquisition: the year is in the future. Enter the year the land was acquired."),
+     "Date of acquisition: the date is in the future. Enter the day the land was acquired, today or earlier."),
     ("upstream_age_birth_date", r"estimated_age must be consistent with birth_date within one year",
      ("Estimated age: does not match the birth date. Correct the age to within a year of the "
      "birth date, or clear one of the two.")),

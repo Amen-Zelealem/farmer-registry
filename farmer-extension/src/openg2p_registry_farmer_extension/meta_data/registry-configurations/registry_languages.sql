@@ -1303,7 +1303,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "land_validate_valid": "Valid in NRLAIS.",
  "other_document_name": "Document name",
  "primary_cooperative": "Primary cooperative",
- "year_of_acquisition": "Year of acquisition",
+ "year_of_acquisition": "Date of acquisition",
  "LIVESTOCK_PRODUCTION": "Livestock production",
  "add_livestock_record": "Add livestock record",
  "data_collection_date": "Collected on",

@@ -451,6 +451,15 @@ def test_every_pack_sample_person_has_a_photo(loader):
     assert [p["individual_id"] for p in people if loader.photo_path(p["individual_id"]) is None] == []
 
 
+def test_a_lands_year_of_acquisition_is_sent_as_a_date(loader):
+    """The pack gives the year a land was acquired; the registry keeps a date (models/land.py), so the year
+    becomes 1 January of that year and a land with none sends none."""
+    farm = {"lands": [{"land_ref": "L1", "year_of_acquisition": 2003}, {"land_ref": "L2"}]}
+    ids = (f"id-{n}" for n in itertools.count(1))
+    lands = loader.farm_sections({"individual_id": "ETH-IND-0001"}, farm, "farmer-1", lambda: next(ids))["farmer_lands"]
+    assert [land.get("year_of_acquisition") for land in lands] == ["2003-01-01", None]
+
+
 def test_names_in_the_farmers_script_are_passed_and_empty_ones_skipped(loader):
     local = {"first_name_local": "በርሃኑ", "middle_name_local": "አበበ", "last_name_local": ""}
     farms = {**FARMS, "ETH-IND-0001": {**FARMS["ETH-IND-0001"], "farmer": {**FARMER, **local}}}

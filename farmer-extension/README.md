@@ -58,7 +58,7 @@ Following OpenG2P's review of the previous registry:
 - Location stays on the farmer tab.
 - The farmer's `search_text` holds only what a user types to find a farmer: its
   ids and its names in each language (`derived.FARMER_SEARCH_FIELDS`).
-- Staff enter dates on the registry's own date widget in the Ethiopian calendar;
+- Staff enter dates on the registry's own date widget in the Gregorian calendar;
   the stored value is the Gregorian date (ODK forms do the same). Each register lists the dates that keep an
   Ethiopian calendar twin (`ethiopic_dates` in `services/derivations.py`), and
   the domain service derives the twin on every way in: birth dates, planting
@@ -104,6 +104,7 @@ Besides the farmer photo, `ui/staff-ui/overrides/src/oan/widgets/` registers:
 | `oan-geo-point` | an OpenStreetMap map to pin a place, as ODK's map question does; saves latitude, longitude and altitude (device altitude, or the ground elevation at the pin from `elevationUrl`), and fills the location hierarchy from the pin |
 | `oan-enumerator-position` | renders nothing; records the device's position once, if allowed |
 | `oan-age-from-birth-date` | renders nothing; fills the estimated age in completed years when the birth date is picked or changed (the widget library has no calculated fields, and upstream disables the age once there is a birth date) |
+| `oan-ethiopian-twin` | a date's Ethiopian calendar field; follows the date named by `widget-gregorian-field` as it is picked |
 | `file` with `"widget-variant": "oan-documents"` | a documents category with several files: the first of the category's file widgets lists them all; the others (`oan-document-slot`) render nothing |
 
 The map needs its tile and elevation hosts in the staff UI's CSP (`CSP_SRC_IMG`,

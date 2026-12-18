@@ -121,17 +121,17 @@ BEGIN
     RAISE EXCEPTION 'The household head question is not a yes/no radio';
   END IF;
 
-  -- The two table dates print in the Ethiopian calendar.
+  -- The two table dates print in the Gregorian calendar.
   SELECT string_agg(id, ', ') INTO found FROM (
     SELECT s.section_id || '.' || (c ->> 'column-key') AS id
     FROM "public"."g2p_register_sections" s,
       jsonb_array_elements(jsonb_path_query_first(s.section_ui_schema::jsonb, 'lax $.** ? (@.widget == "dialog-table" || @.widget == "table")') -> 'widget-data-columns') c
     WHERE s.section_id IN ('farmer_crops', 'farmer_crops_intake', 'farmer_livestock', 'farmer_livestock_intake')
       AND c ->> 'column-key' IN ('planted_date', 'collected_date')
-      AND (c #>> '{widget-data-format,calendar}' IS DISTINCT FROM 'ethiopic'
+      AND (c #>> '{widget-data-format,calendar}' IS DISTINCT FROM 'gregory'
            OR c #>> '{widget-data-format,dateFormat}' IS DISTINCT FROM 'DD/MM/YYYY')) m;
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'Table dates are not formatted in the Ethiopian calendar: %', found;
+    RAISE EXCEPTION 'Table dates are not formatted in the Gregorian calendar: %', found;
   END IF;
 
   -- The Household members tables show the member's ODK id, and the map pin's latitude keeps its decimals.

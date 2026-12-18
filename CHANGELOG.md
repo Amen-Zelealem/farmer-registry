@@ -19,6 +19,8 @@ the git log and the pull requests.
 
 ### Changed
 
+- Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. The Ethiopian calendar fields on the
+  forms fill as the date is picked, not only after saving. Stored values do not change.
 - National ID Information shows the RID as it shows the Fayda ID: expiry date (it was in the Data migration related
   fields), status, validated, description and response. RID validated and RID response are new Farmer columns, set
   when NIDP checks the RID (nidp_lookup.py, nidp_message.py). The FIN status and description are no longer shown: the

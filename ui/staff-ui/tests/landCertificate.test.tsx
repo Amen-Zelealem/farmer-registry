@@ -112,6 +112,12 @@ describe('certificate Preview', () => {
         expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
     });
 
+    it("can be uploaded in the row's dialog of a widget library that passes no row setter", () => {
+        cell(LAND_CERTIFICATE_VARIANT, null, { 'widget-id': 'lands_table-dlg-1-certificate_storage_id' });
+        expect(screen.queryByText('–')).toBeNull();
+        expect(document.querySelector('input[type="file"]')).toBeTruthy();
+    });
+
     it("keeps the file cell's buttons in the row's dialog, and previews a file not uploaded yet", async () => {
         const created = vi.fn(() => 'blob:certificate');
         vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() }));

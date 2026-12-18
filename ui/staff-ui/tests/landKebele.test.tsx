@@ -40,13 +40,14 @@ function masterData() {
 }
 
 /** A Lands cell in the row's dialog: the parent-lookup entry of the registry, with the farmer's location in the form. */
-function cell(value: unknown, location: unknown = LOCATION, handler = masterData(), inDialog = true) {
+function cell(value: unknown, location: unknown = LOCATION, handler = masterData(), inDialog = true, id = 'cell',
+    extra: Record<string, unknown> = {}) {
     const store = createWidgetStore();
     if (location) store.dispatch(setValues({ [FARMER]: { geo_code_hierarchy_json: location } } as never));
     const entry = widgetRegistry.get('parent-lookup');
     if (!entry) throw new Error('no parent-lookup widget registered');
-    const config = { widget: 'parent-lookup', 'widget-variant': LAND_KEBELE_VARIANT, 'widget-id': 'cell', 'oan-geo-source': SOURCE,
-        ...(inDialog ? { 'widget-set-row-value': vi.fn() } : {}) };
+    const config = { widget: 'parent-lookup', 'widget-variant': LAND_KEBELE_VARIANT, 'widget-id': id, 'oan-geo-source': SOURCE,
+        ...(inDialog ? { 'widget-set-row-value': vi.fn() } : {}), ...extra };
     const onChange = vi.fn();
     render(createElement(Provider as never, { store },
         createElement(WidgetProvider as never, { store, t: translate, dataSourceRequestHandler: handler },
@@ -107,5 +108,19 @@ describe('land kebele', () => {
         expect(screen.queryByRole('combobox')).toBeNull();
         expect(screen.getByText(/Location Information/)).toBeTruthy();
         expect(handler).not.toHaveBeenCalled();
+    });
+});
+
+describe("the row's dialog", () => {
+    // After the tests above: kebeles read from Master Data are cached for the page.
+    it('is told apart by its field id when the widget library passes no row setter', async () => {
+        cell('', LOCATION, masterData(), false, 'lands_table-dlg-1-land_kebele');
+        expect(await screen.findByRole('combobox')).toBeTruthy();
+    });
+
+    it('is labelled, as the other fields of the dialog are', () => {
+        cell('', null, masterData(), true, 'cell', { 'widget-label': 'land_kebele', 'widget-required': true });
+        expect(screen.getByText('land_kebele')).toBeTruthy();
+        expect(screen.getByText('*')).toBeTruthy();
     });
 });

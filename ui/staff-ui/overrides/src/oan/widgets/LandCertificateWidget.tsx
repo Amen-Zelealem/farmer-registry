@@ -91,7 +91,10 @@ export function LandCertificateWidget(props: Props) {
     const { config, value } = props;
     const { t } = useWidgetContext();
     const [open, setOpen] = useState(false);
-    const inDialog = typeof config['widget-set-row-value'] === 'function';
+    // In the row's dialog: newer widget libraries pass the row setter; the one the staff UI image is built
+    // with (1.1.9-dev.17) does not, and names a dialog field "<table>-dlg-<session>-<column>".
+    const inDialog = typeof config['widget-set-row-value'] === 'function'
+        || String(config['widget-id'] ?? '').includes('-dlg-');
     const hasFile = isSerializedFile(value) || documentIdOf(value) !== '' || isStoredDocumentRef(value);
 
     const label = useCallback(

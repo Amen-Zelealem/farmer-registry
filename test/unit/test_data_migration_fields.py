@@ -256,3 +256,12 @@ def test_the_gen1_farmer_id_is_kept_for_reference():
     widget = next(w for w in _widgets(ui) if w.get("widget-id") == "legacy_farmer_id")
     assert widget["widget-readonly"] is True and widget["widget-data-path"] == f"{FARMER}.legacy_farmer_id"
     assert definitions.translations()["legacy_farmer_id"] == "Legacy Farmer Id"
+
+
+def test_is_orphan_is_a_read_only_column_of_the_lands_table():
+    """Shown in the Lands table, not as a separate field beside it."""
+    ui = _section("farmer_lands")[3]
+    tables = [w for w in _widgets(ui) if w["widget"] == "dialog-table"]
+    column = next(c for c in tables[0]["widget-data-columns"] if c["column-key"] == "is_orphan")
+    assert column["widget-readonly"] is True
+    assert "lands_is_orphan" not in {w.get("widget-id") for w in _widgets(ui)}

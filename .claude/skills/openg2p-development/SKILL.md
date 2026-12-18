@@ -210,7 +210,221 @@ envelope — check the envelope, not the status code.
 "for performance," a synchronous handler that blocks on Celery work, or a new
 partner integration that skips the DCI envelope / consent-clamping path.
 
-## 8. The Gotcha (veteran insight)
+## 9. UI Engineering — Staff Portal / Agent Portal (Registry Gen 2.0)
+
+This extends section 7, not section 1/3. The Registry product's UIs (Staff
+Portal `ui/staff-ui`, Agent Portal `ui/agent-ui`) are Next.js apps built on a
+shared, **schema-driven widget library**, `@openg2p/registry-widgets`
+(React 19 + Redux Toolkit + Zod). Nothing about a register's forms is
+hand-coded per domain — it's metadata, same philosophy as section 7's
+"everything is metadata-driven." Source: `docs.openg2p.org/products/registry/
+registry/design/ui-engineering-design/*` (widget-reference,
+registry-ui-widget-library, ui-extendability, role-based-screen).
+
+**Layout hierarchy:** Section → Panel → Widget. A `SectionsContainer` renders
+a `sections[]` array; each section (`section-id`, `section-title`,
+`section-editable`, `section-column-span`, `section-supporting-documents`)
+holds `panels[]`; each panel (`panel-id`, `panel-orientation`: horizontal/
+vertical, `panel-column-span`) holds `widgets[]`. Three render modes:
+`RegistryView` (view/edit a live record, one section editable at a time),
+`CRView` (read-only change-request review, NEW/OLD diff, no Edit Details),
+`IntakeForm` (accordion multi-section draft intake, form handle for
+validate/submit, supporting-docs hidden).
+
+**Widget catalog — verify against the pinned ref, not just the docs site.**
+The public docs (`docs.openg2p.org`) list 22 built-ins, but this repo pins
+`registry-platform` branch **`1.2`** (`ui/staff-ui/deps.json`), which matches
+the backend image tag `1.2.2-rc.625` (`docker/celery/Dockerfile`'s
+`BASE_IMAGE_VERSION`). Confirmed by reading that branch's actual source
+(`ui/ui-widgets/src/registry/defaultWidgets.ts` — the widget package lives at
+`ui/ui-widgets` inside `registry-platform`, not a separately-named
+`registry-widgets` folder): this ref ships **24** widgets — the docs' 22
+*plus* two undocumented ones, `financial-address-details`
+(`FinancialAddressDetailsWidget.tsx`) and `bank-branch` (exported from the
+same file). `ui/ui-widgets/package.json` pins the npm package
+`@openg2p/registry-widgets` itself at `1.2.1-dev.1` at that commit, and
+`ui/staff-ui/package.json` depends on that exact version — so this is a
+moving branch, not an immutable tag; when precision matters (e.g. authoring
+a `section_ui_schema` that uses a widget not in the docs), re-check the live
+branch rather than trusting a cached list, including this one, as the repo
+pin advances past the commit this was checked against
+(`017a654d771f60f81a160d2fafba3ff61e410c07`). These are SPAR-style
+financial-address capture widgets — confirmed by reading
+`FinancialAddressDetailsWidget.tsx` directly (there's no doc page or example
+schema for either; `example-ui-schema/widgets/` has 30 files and none is
+named for financial/bank, so any `section_ui_schema` entry must be authored
+from the source, not copied from an example):
+  - `bank-branch` is **not a distinct widget** — it's a thin wrapper that
+    renders `FinancialAddressDetailsWidget` unchanged. The two registered
+    names share one component; which UI it shows is decided at runtime, not
+    by which name you put in `"widget"`.
+  - `widget-data-path` is a **single string**, like most widgets — *not* a
+    multi-key object the way `profile`/`header-section`/`geo-hierarchy` are.
+    The whole stored value at that path is one `details` object.
+  - Mode is driven by a `FINANCIAL_ADDRESS_TYPE` attribute lookup
+    (`dataSourceRequestHandler('attributes','values','POST',{attribute_id:
+    'FINANCIAL_ADDRESS_TYPE'})`), not by `widget-data-source` in the schema:
+    if the selected type's `details_schema.properties.ifsc` exists → **IFSC
+    mode** (cascading Bank → Branch pickers, India-style); if it has other
+    properties → **JSON mode** (a raw JSON textarea, label from
+    `widget-label`, default `"details"`); no type/no properties → renders
+    nothing unless a provider is required. There is **no built-in account
+    number/IBAN/SWIFT/routing/mobile-wallet field** — any such field is
+    free-text JSON-mode keys defined by the type's `details_schema`, which
+    lives in attribute-value metadata, not in the UI schema.
+  - IFSC-mode config keys read directly off the widget config (all optional
+    with the defaults shown): `widget-address-type` (fixes the type,
+    skipping the row lookup), `widget-type-field` (default
+    `financial_address_type`, the row column holding the type code),
+    `widget-row-values` (the row object; reads `provider_code` + `details`
+    from it), `widget-service` (default `attributes`), `widget-attribute-id`
+    (default `IFSC_DIRECTORY`), `widget-provider-path` (default
+    `provider_code`), `widget-ifsc-path` (default `details.ifsc`, where the
+    chosen branch code is written on `onChange`). Bank search uses
+    `parent_value_id: ''`; branch search is scoped to the chosen bank's
+    `value_id` as `parent_value_id` and is disabled until a bank is picked.
+    A provider `<select>` additionally appears when the type has
+    `provider_required` and mode isn't `ifsc`, filtered to providers whose
+    `services[]` include the type's `kind`.
+  - Validation is minimal and internal: JSON mode requires `JSON.parse` to
+    succeed into a non-array object (else flagged invalid); IFSC mode's Bank/
+    Branch are marked required for display but not enforced in code; no IFSC
+    format check. Don't rely on `widget-data-validation` alone for these two
+    — the real gating is the type's `details_schema`.
+
+**Widget catalog (22 documented + 2 undocumented, per above):** inputs —
+`text`, `textarea`, `number`, `phone`, `date`, `datetime`, `file`, `select`,
+`multi-select`, `radio`, `checkbox`, `boolean`, `geo-hierarchy`; lookups —
+`register-lookup`, `parent-lookup`; display/identity — `display`, `profile`,
+`header-section`, `scores-display`; tables — `table`, `dialog-table`;
+domain — `id-authentication`, `financial-address-details`, `bank-branch`.
+Every widget config is `BaseWidgetConfig`: required `widget` + `widget-id`,
+plus `widget-type` (`input`|`layout`|`table`|`group`), `widget-label`,
+`widget-data-path` (a string for single-value widgets, or an object of
+logical-key → store-path for multi-field widgets like `profile`,
+`header-section`, `geo-hierarchy`, `id-authentication`), `widget-required`,
+`widget-readonly`, `widget-column-span`, `widget-data-validation`,
+`widget-data-format`, `widget-data-source`, `widget-data-options`,
+`widget-cascade`. Data paths are dot-notation keyed by the register/section
+UUID, e.g. `"<section_register_id>.record_name"` — confirmed in this repo's
+own seed data (see below).
+
+**Validation / conditional display / data sources:**
+- Validation (`widget-data-validation`): `required`, `min/maxLength`,
+  `min/max`, `pattern` (+`patternMessage`, takes precedence over
+  `validationType`), `validationType` (`email`|`phone`|`url`), or a real Zod
+  instance via `zodSchema`.
+- Conditional logic (`widget-data-options`): single rule `{ action,
+  condition: { field, operator, value } }` or multiple via `actions[]`.
+  Actions: `show`/`hide`/`enable`/`disable`/`require`. Operators: `equals`,
+  `notEquals`, `empty`, `notEmpty`, `greaterThan`, `lessThan`, `contains`,
+  `notContains`. In a `dialog-table` column, conditions evaluate against the
+  *row*, not the whole form.
+- Data sources (`widget-data-source`): `static` (`options[]`), `api`
+  (`service`+`endpoint`, preferred over the deprecated `url`), `schema`
+  (reads another path in `schemaData`). Dependent/cascading loads: prefer
+  `widget-cascade` (`listenTo[]`, `onEvent`, `clearOnChange`/`reloadOnChange`,
+  `debounce`) over the older `dependsOn` — it's the documented recommendation.
+- `geo-hierarchy` is the cascading-location pattern (region→zone→woreda):
+  multi-path `value` (deepest selected level id) + `hierarchy` (serialized
+  path for re-hydration), data source needs `levelsEndpoint` +
+  `valuesEndpoint`.
+
+**Worked example — this repo's house style for a `dialog-table` section**
+(confirmed live in `g2p_register_sections.sql`, section-id `farmer_crops`,
+widget-id `crops_table`; use this as the template rather than inventing a
+new shape):
+- A `dialog-table` widget's own `widget-data-path` points at the record-list
+  path (`"<section_register_id>.records"`); each column entry under
+  `widget-data-columns` then uses **`column-key`** for its field name —
+  *not* `widget-data-path` — because the column operates on the row object,
+  not the top-level form.
+- Every code-list-backed dropdown (`select`/`multi-select`) in this repo
+  sources from the shared reference-data service, not ad-hoc static lists:
+  `"widget-data-source": {"type": "api", "method": "POST", "service":
+  "attributes", "endpoint": "values", "params": {"attribute_id":
+  "<CODE_LIST_NAME>"}, "labelKey": "value_display", "valueKey":
+  "value_code"}` — the same `attributes`/`values` service the
+  `financial-address-details` widget above uses internally for its type and
+  bank/branch lookups. Only genuinely fixed two-option fields (e.g. a
+  yes/no `is_diseased` toggle) use `"type": "static"` with literal
+  `options[]`.
+- Row-scoped conditional display: a column's `widget-data-options.actions[]`
+  condition (e.g. `{"action": "show", "condition": {"field": "is_diseased",
+  "operator": "equals", "value": true}}`) evaluates against sibling columns
+  *in the same row* — confirming the general rule above in a real,
+  already-seeded example.
+- `widget-data-add-label` names the "add row" button; `widget-data-operations`
+  (`add`/`edit`/`remove`, each a plain boolean) turns table actions on/off —
+  set `widget-readonly: true` instead when a table should be view-only.
+
+**Role-based homepage (Staff Portal only, not the intake/edit forms):** the
+backend — not the browser — decides which screen a role sees.
+`POST /homepage/get_primary_screen` returns one screen JSON per role
+(several roles can map to the same screen by configured precedence); each
+widget on it carries `permission` (resource:action, e.g.
+`intakeSubmission:view`), `scope` (whether it follows the context bar's
+register/geography/time/comparison selection), and `data.source` (a logical
+key the host maps to a homepage data call, not a URL). The browser's
+`filterScreenByPermission` is **display-only** — the API re-checks every
+permission on every data call, so never treat client-side widget filtering
+as the security boundary. Roles → primary screen: Intake Officer→Intake,
+Intake/Data Validator→Queue, Data Editor→Locate, Data/Ops Supervisor→Command,
+Integration Manager→Messages, Schema Designer/Integration/Reference-Data/
+Technical Administrator→Operations. A logged-in user can personalize their
+own layout (`GET/PUT/DELETE /homepage/layout`) on top of the role default,
+but can never add a widget their role's permissions don't allow.
+
+**UI extendability — this repo's actual mechanism:** `ui/staff-ui` and
+`ui/agent-ui` are thin wrappers, not forks. `deps.json` pins the upstream
+`registry-platform` repo + branch/tag + path (this repo's actual
+`ui/staff-ui/deps.json`: `{"repo":
+"https://github.com/OpenG2P/registry-platform.git", "ref": "1.2", "path":
+"ui/staff-ui"}` — `ref` is a *branch* because platform release candidates
+aren't tagged, so this repo's UI stays pinned to the same platform revision
+its backend is built from). `npm install`/`npm run dev` materializes the
+pinned app into a gitignored `.app/`, then copies every file under
+`overrides/<same relative path as .app/src/...>` on top of it — a whole-file
+replace, never a line patch. `npm run reset` wipes and rematerializes
+(required after `deps.json`'s `ref` changes, or after deleting an override).
+**Decision order before reaching for a file override** (overrides are the
+last resort): section-field/layout change → edit `section_ui_schema`
+metadata; color → registry theme; label/translation → language pack; a
+genuinely new field type → `widgetRegistry.register(...)`; only a behavior
+no existing extension point covers → an `overrides/` file. This repo's own
+`ui/staff-ui/overrides/src/oan/widgets/register.ts` is the worked example:
+it registers OAN-specific widgets (`oan-file-cell`, `oan-geo-point`,
+`oan-enumerator-position`, `oan-local-name`, a Fayda-ID text variant) and
+re-wraps a few upstream widget names (`header-section`, `file`,
+`parent-lookup`) behind a `widget-variant` switch so most instances still
+render the upstream component unchanged — copy this pattern rather than
+forking a whole widget.
+
+**Generating metadata to check into this repo:** section/widget schemas are
+**not** UI code — they're data, seeded via SQL upserts. The real file is
+`farmer-extension/src/openg2p_registry_farmer_extension/meta_data/
+register-metadata/g2p_register_sections.sql`: one `INSERT ... VALUES` row per
+section, with `section_ui_schema` as a JSONB literal holding exactly the
+`{ "section-id", "section-title", "section-editable", "panels": [...] }`
+shape from the widget-reference doc above. When asked to add/change a
+register's UI, the workflow is: (1) design the `panels`/`widgets` JSON using
+the catalog and schema keys above, using existing rows in this same file as
+the style/convention reference (e.g. the `household_header`/
+`household_computation_score` rows); (2) if a field needs a widget type this
+register's extension doesn't have yet, add it to
+`ui/staff-ui/overrides/src/oan/widgets/register.ts` following the
+variant-wrapping pattern, *before* the schema references it; (3) upsert the
+new/changed row into `g2p_register_sections.sql` (comment at the top of that
+file: every seed run upserts these rows, so edits reach existing databases;
+*removing* a row additionally needs its id added to
+`data_migrations/22_retired_rows.sql`); (4) never hand-edit the live
+`g2p_register_sections` table — this file is the source of truth and the
+seed step is what applies it, consistent with section 7's change-management
+invariant. Treat a request to "configure the UI" as a request to edit/author
+this JSON metadata (and, only if genuinely new, a widget registration file),
+not to write page/component code.
+
+## 10. The Gotcha (veteran insight)
 
 **Reconciliation, not disbursement, is where G2P systems fail in production.**
 Money leaves the system asynchronously and the rail's success callback can be

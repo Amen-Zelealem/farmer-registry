@@ -151,6 +151,11 @@ def test_native_worker_probe_accepts_existing_hosted_ci_and_jenkins_only():
     assert not worker.permitted_ci("linux", {})
 
 
+def test_native_worker_probe_accepts_the_main_job_that_builds_for_prod():
+    # main runs dev.groovy's Build (ci/build/images.sh) before prod is deployed from it by the operator job.
+    assert worker.permitted_ci("linux", {**JENKINS, "JOB_NAME": "OAN Registries/farmer-registry/main", "BRANCH_NAME": "main"})
+
+
 @pytest.mark.parametrize("key,value", [
     ("JENKINS_URL", ""), ("JOB_NAME", "another/job"), ("JOB_NAME", "Gen2-Package/farmer-registry/develop"),
     ("BRANCH_NAME", "staging"),

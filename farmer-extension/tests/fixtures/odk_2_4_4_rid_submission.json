@@ -1,0 +1,120 @@
+{
+ "consent_form_section": {
+  "consent_form": "agree"
+ },
+ "household_questions": {
+  "household_head": "no",
+  "is_psnp_user": "yes",
+  "head_registered": "no"
+ },
+ "national_id_section": {
+  "national_id": "no",
+  "national_rid": "12345678901234567890123456789",
+  "national_rid_confirm": "12345678901234567890123456789"
+ },
+ "basic_info": {
+  "locale_info": {
+   "region": "ET04",
+   "zone": "ET0408",
+   "woreda": "other",
+   "other_woreda": "Sample Woreda",
+   "kebele": "other",
+   "other_kebele": "Sample Kebele",
+   "language": "other",
+   "other_language": "Sample Tongue",
+   "local_language": "other",
+   "other_local_language": "Sample Local"
+  },
+  "personal_info": {
+   "first_name_english": "Sample",
+   "father_name_english": "First",
+   "grandfather_name_english": "Farmer",
+   "gender": "male",
+   "know_birth_date": "no",
+   "phone_number": "no",
+   "farming_type": "livestock_farming",
+   "first_name_other": "Alpha",
+   "father_name_other": "Beta",
+   "grandfather_name_other": "Gamma",
+   "age": "43",
+   "other_phone_number": "251933000001"
+  }
+ },
+ "socio_economic_data": {
+  "marital_status": "married",
+  "number_of_males_in_family": "2",
+  "number_of_females_in_family": "2",
+  "number_of_children_in_family": "2",
+  "size_of_family": "4",
+  "education_level": "read_write",
+  "income_source": "crop livestock gov_ngo other",
+  "other_income_source": "Sample trade",
+  "animal": "cattle goat"
+ },
+ "land_info": {
+  "land_info_repeat": [
+   {
+    "land_ownership": "owner",
+    "land_kebele": "140101101001",
+    "land_id": "LAND-1",
+    "total_land_area": "1.5",
+    "land_certificate": "certificate-1.jpg"
+   },
+   {
+    "land_ownership": "crop_share",
+    "land_kebele": "other",
+    "other_land_kebele": "Sample Kebele",
+    "total_land_area": "0.5"
+   }
+  ]
+ },
+ "farmer_reference_id_section": {
+  "farmer_reference_id": "SMP-2026-0001"
+ },
+ "other_farmers_in_hh": {
+  "other_farmers_in_hh_section": {
+   "additional_farmers": "no"
+  }
+ },
+ "farmer_location": {
+  "location": {
+   "type": "Point",
+   "properties": {
+    "accuracy": 4.5
+   },
+   "coordinates": [
+    38.74,
+    9.03,
+    2355
+   ]
+  }
+ },
+ "submission_time": "2026-12-16T10:08:11.000Z",
+ "meta": {
+  "instanceID": "uuid:00000000-0000-4000-8000-000000000245"
+ },
+ "__id": "uuid:00000000-0000-4000-8000-000000000245",
+ "__system": {
+  "submitterId": "7",
+  "submitterName": "Sample Enumerator",
+  "submissionDate": "2026-12-16T10:08:11.000Z"
+ },
+ "membership": {},
+ "crop_information": {},
+ "livestock_info": {},
+ "agricultural_input": {
+  "fertilizer_utilized": null,
+  "pesticide_utilized": null,
+  "insecticide_utilized": null,
+  "improved_seed_utilized": null
+ },
+ "access_to_resource": {
+  "machinery_access": null,
+  "type_of_machinery": null
+ },
+ "access_to_finance": {
+  "finance_access": null,
+  "finance": null
+ },
+ "other_hh_members": {}
+}

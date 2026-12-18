@@ -118,7 +118,7 @@ SECTION_DEFS: dict[str, dict[str, Any]] = {
             "soil_fertility": "MEDIUM",
             "current_land_use": "AGRICULTURAL",
             "farming_type": "crop_farming",
-            "year_of_acquisition": 2015,
+            "year_of_acquisition": "2015-01-01",
             "means_of_acquisition": "INHERITANCE",
         },
     },

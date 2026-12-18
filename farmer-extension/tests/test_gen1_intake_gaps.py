@@ -43,6 +43,17 @@ def test_the_relationship_is_a_farmer_field_checked_against_its_list():
     assert CHOICES["relationship_to_head"][0] == "RELATIONSHIP_TO_HEAD"
 
 
+def test_the_gps_accuracy_is_kept_with_the_farmer():
+    from openg2p_registry_farmer_extension.register_domain.models import G2PIntakeFormFarmer, G2PRegisterFarmer
+
+    data = example()
+    data["farmer_location"] = {"location": "9.03 38.74 2350 4.5"}
+    location = intake_sections(data)["farmer_location"][0]
+    assert (location["latitude"], location["altitude"], location["accuracy"]) == (9.03, 2350.0, 4.5)
+    assert "accuracy" in G2PIntakeFormFarmer.__table__.columns
+    assert "accuracy" in G2PRegisterFarmer.__table__.columns
+
+
 _INDEX = {"140101101001": {"level_mnemonic": "kebele", "level_value_id": "140101101001",
                            "level_value_mnemonic": "Kebele Ten", "parent_level_value_id": None}}
 

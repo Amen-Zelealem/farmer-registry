@@ -19,6 +19,21 @@ the git log and the pull requests.
 
 ### Changed
 
+- National ID Information shows the RID as it shows the Fayda ID: expiry date (it was in the Data migration related
+  fields), status, validated, description and response. RID validated and RID response are new Farmer columns, set
+  when NIDP checks the RID (nidp_lookup.py, nidp_message.py). The FIN status and description are no longer shown: the
+  FIN is not shown on any screen. Their values are kept and NIDP still sets them.
+- The farmer's Data migration related fields also show, read-only, the legacy state, registration date and occupation,
+  each land's certificate flag, each crop's and livestock row's Ethiopian-calendar date and each household member's
+  registration date, so staff can check migrated data.
+- The dev connector definition for ODK project 7 polls the form `farmer_profile_test` (the Gen1 form published there),
+  so a Farmer upgrade no longer resets its form id.
+- The Farmer intake forms ask, as the ODK form does and in metadata only: Location Information asks the primary
+  language (mother tongue, required) and the Local Language, each with Other typed, in place of one Farmer's
+  language; the household questions say "Are you the household head?" and show the household search only for a
+  farmer who is not the head; Personal Information asks "Do you have a personal phone number?" (required); a land's
+  unit is Hectare and read-only (lands from earlier systems keep theirs); and Access to finance is optional in a
+  Farm Inputs row, which the ODK form does not ask.
 - NRLAIS land changes and NIDP Fayda profile changes to a registered farmer, and the Lands table's Validate, are
   approved by AWE itself: every stage skips for these by their `change_source` and section (`awe_change_source.py`,
   `awe_meta_data/61_partner_auto_approve.sql`), so each is approved at once and kept in AWE's history. The

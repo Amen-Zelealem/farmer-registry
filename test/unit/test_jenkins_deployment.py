@@ -461,3 +461,41 @@ def test_first_eoan_deploy_replaces_the_installed_images_of_the_names_before_eoa
     deployment.pod(dashboard)["containers"][0]["image"] = "independent/dashboard:other"
     with pytest.raises(ValueError, match="Dashboard image must be retained"):
         deployment.validate(before, after, ECR, TAG, images=images)
+
+
+@pytest.mark.parametrize("case", [
+    "match", "wrong from", "wrong to", "unlisted container", "unlisted kind",
+    "unlisted workload", "another environment", "empty list", "empty file", "missing file",
+])
+def test_expected_optional_image_change_is_exact(release, monkeypatch, tmp_path, case):
+    _, after = release
+    digest = "sha256:" + "b" * 64
+    images = {c: {"tag": TAG, "digest": digest} for _, _, c in deployment.COMPONENTS.values()}
+    for doc in after:
+        for container in deployment.pod(doc).get("containers", []):
+            if "/eoan/farmer-registry/" in container["image"]:
+                container["image"] += "@" + digest
+    before = copy.deepcopy(after)
+    baseline = "registry.gitlab.com/openg2p/platform-services/id-generator/openg2p-id-generator:0.0.0-develop.42"
+    candidate = "openg2p/openg2p-id-generator:1.1.2"
+    kind = "StatefulSet" if case == "unlisted kind" else "Deployment"
+    suffix = "other" if case == "unlisted workload" else "id-generator"
+    container_name = "sidecar" if case == "unlisted container" else "id-generator"
+    for manifest, image in (
+        (before, "example.org/id-generator:other" if case == "wrong from" else baseline),
+        (after, "openg2p/openg2p-id-generator:1.1.3" if case == "wrong to" else candidate),
+    ):
+        resource = workload(kind, suffix, image)
+        deployment.pod(resource)["containers"][0]["name"] = container_name
+        manifest.append(resource)
+    if case in {"empty list", "empty file", "missing file"}:
+        path = tmp_path / "expected-image-changes.json"
+        monkeypatch.setattr(deployment, "EXPECTED_IMAGE_CHANGES", path)
+        if case != "missing file":
+            path.write_text("[]" if case == "empty list" else "", encoding="utf-8")
+    if case == "match":
+        deployment.validate(before, after, ECR, TAG, images=images)
+    else:
+        environment = "staging" if case == "another environment" else "dev"
+        with pytest.raises(ValueError, match="Optional component image changed"):
+            deployment.validate(before, after, ECR, TAG, images=images, environment=environment)

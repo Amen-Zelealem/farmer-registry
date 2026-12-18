@@ -1,5 +1,5 @@
-"""The Legacy ID is a column of both the Farmer and the Household register: an editable text box in the
-household information, and read only in the farmer's data migration related fields."""
+"""The Legacy ID is a column of both the Farmer and the Household register, set by the migration: both are shown
+read only in the farmer's data migration related fields, and the household information does not ask it."""
 
 import sys
 from pathlib import Path
@@ -29,11 +29,12 @@ def _widget(section_id, widget_id):
     return next(w for w in definitions.widgets(schema) if w.get("widget-id") == widget_id)
 
 
-def test_legacy_id_widget_is_editable_text_in_the_household_section():
-    widget = _widget("household_information", "legacy_id")
-    assert widget["widget-data-path"] == f"{HOUSEHOLD}.legacy_id"
-    assert widget["widget"] == "text" and widget["widget-readonly"] is False
-    assert widget["widget-required"] is False
+def test_the_households_legacy_id_is_read_only_in_the_data_migration_section_not_in_household_information():
+    schema = definitions.section("household_information")["section_ui_schema"]
+    assert not [w for w in definitions.widgets(schema) if str(w.get("widget-data-path", "")).endswith(".legacy_id")]
+    widget = _widget("farmer_data_migration", "household_legacy_id")
+    assert widget["widget-data-path"] == f"{HOUSEHOLD}.legacy_id" and widget["widget-readonly"] is True
+    assert widget["widget-data-options"]["actions"][0]["action"] == "disable"
 
 
 def test_the_farmers_legacy_id_is_read_only_in_the_data_migration_section():

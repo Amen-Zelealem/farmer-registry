@@ -18,6 +18,9 @@ CHECKS = ROOT / "ci/validation/seed_checks"
 FARMER = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 LAND = "493153d5-07ef-4743-8efd-07f4099772b9"
 PHONE = "c4f1d8e2-7a9b-4c5d-8e6f-1a2b3c4d5e6f"
+CROP = "5fa096f8-ffdc-4b0a-ab16-9ca386c23310"
+LIVESTOCK = "4bcb88a3-fc5e-44d2-abc6-e2c68670c5bb"
+MEMBER = "52979fdd-220c-48dd-8de0-0a434e786427"
 SECTION = "farmer_data_migration"
 
 
@@ -77,15 +80,17 @@ def test_one_read_only_section_not_scored():
     assert not {"farmer_data_migration_lands", "farmer_data_migration_phones"} & set(definitions.sections())
 
 
-def test_it_shows_every_field_the_lands_and_the_phones_as_tables():
+def test_it_shows_only_the_migration_fields_and_no_table():
+    """The integrations' fields are in their own sections (National ID Information, Import Information,
+    Identity, Land Information); the migration's own fields stay here; each field is on one section only."""
     ui = _section(SECTION)[3]
     shown = {w.get("widget-id") or w.get("column-key") for w in _widgets(ui)}
-    assert {"legacy_id", "fayda_validated", "fayda_response", "foundational_id_status", "import_sources", "foundational_id_expiry_date", "is_orphan", "enrichment_status",
-            "enrichment_remark", "land_id", "nrlais_status", "nrlais_checked_at", "phone_number",
-            "date_collected"} <= shown
-    tables = {w["widget-data-path"] for w in _widgets(ui) if w["widget"] in ("table", "dialog-table")}
-    assert tables == {f"{LAND}.records", f"{PHONE}.records"}
-    assert "import_source" not in shown  # the channel a record came in by; Source DBs is the migration's field
+    assert {"legacy_id", "legacy_farmer_id", "household_legacy_id", "enrichment_status",
+            "enrichment_remark", "legacy_state", "registration_date", "occupation"} <= shown
+    assert not {"fayda_validated", "fayda_response", "foundational_id_status", "foundational_id_expiry_date",
+                "foundational_id_description", "rid_status", "rid_description", "rid_expiry_date", "import_sources", "psut",
+                "is_orphan", "land_id", "nrlais_status", "nrlais_checked_at", "phone_number", "date_collected"} & shown
+    assert not [w for w in _widgets(ui) if w["widget"] in ("table", "dialog-table")]
 
 
 def test_it_sits_below_the_documents_on_the_record_and_the_migration_form():
@@ -97,11 +102,36 @@ def test_it_sits_below_the_documents_on_the_record_and_the_migration_form():
     assert placed[f"farmer_migration_intake__{SECTION}"] == (SECTION, "110")
 
 
-def test_the_phones_table_is_unchanged():
-    """The collection date is shown only in the data migration block; the NRLAIS check is also on the
-    Lands table."""
-    assert "date_collected" not in _shown("farmer_lands", "farmer_phones")
-    assert not any(str(name).startswith("nrlais") for name in _shown("farmer_phones"))
+def test_the_migration_check_fields_are_read_only_where_staff_check_them():
+    """The legacy state, registration date and occupation of the farmer, the certificate of each land, the
+    Ethiopian-calendar dates of each crop and livestock row and the registration date of each member."""
+    ui = _section(SECTION)[3]
+    placed = {}
+    for section in ("farmer_lands", "farmer_phones", "farmer_crops_intake", "farmer_livestock_intake",
+                    "household_household_household_member_section_02"):
+        for table in (w for w in _widgets(_section(section)[3]) if w["widget"] == "dialog-table"):
+            placed[table["widget-data-path"]] = {c["column-key"]: c for c in table["widget-data-columns"]}
+    # Each row's migration check is a read-only column of its own table.
+    for path, column in ((f"{LAND}.records", "certificate_provided"), (f"{PHONE}.records", "date_collected"),
+                         (f"{CROP}.records", "planted_date_ec"), (f"{LIVESTOCK}.records", "collected_date_ec"),
+                         (f"{MEMBER}.records", "registration_date")):
+        assert placed[path][column]["widget-readonly"] is True, column
+    assert "certificate_provided" in placed[f"{LAND}.records"]
+    assert "planted_date_ec" in placed[f"{CROP}.records"]
+    assert "collected_date_ec" in placed[f"{LIVESTOCK}.records"]
+    assert "registration_date" in placed[f"{MEMBER}.records"]
+    own = {w["widget-id"]: w["widget-data-path"] for w in _widgets(ui) if w.get("widget-id")}
+    for field in ("legacy_state", "registration_date", "occupation"):
+        assert own[field] == f"{FARMER}.{field}", field
+    # Internal, or hidden for another reason (the FIN stays hidden; disability is not migrated).
+    assert not {"odk_instance_id", "is_duplicated", "national_id_masked", "fin_expiry_date", "is_disabled"} & _shown()
+
+
+def test_the_phones_table_shows_the_collection_date():
+    """The collection date the data import sends is a read-only column of the phones table; the NRLAIS
+    check is on the Lands table only."""
+    assert "date_collected" in _shown("farmer_phones") and "date_collected" not in _shown(SECTION)
+    assert not any(str(name).startswith("nrlais") for name in _shown("farmer_phones", SECTION))
 
 
 def test_the_seed_checks_know_the_sections():
@@ -111,7 +141,8 @@ def test_the_seed_checks_know_the_sections():
 
 def test_they_have_labels():
     labels = ("farmer_data_migration", "fin", "fayda_validated", "fayda_response", "foundational_id_status", "import_sources", "foundational_id_expiry_date", "enrichment_status",
-              "enrichment_remark", "is_orphan", "date_collected", "nrlais_status", "nrlais_checked_at")
+              "enrichment_remark", "is_orphan", "date_collected", "nrlais_status", "nrlais_checked_at", "legacy_state",
+              "registration_date", "occupation", "certificate_provided", "planted_date_ec", "collected_date_ec")
     for label in labels:
         assert definitions.translations().get(label), label
 
@@ -160,16 +191,16 @@ def test_the_server_keeps_the_fin_to_12_digits_and_optional():
     assert 'if register in ("Farmer", "HouseholdMember"):' in text
 
 
-def test_the_fayda_check_sits_above_the_expiry_date():
-    """Gen1 shows Status, Fayda Validated and Fayda Response on the ID, next to its expiry date."""
-    ui = _section(SECTION)[3]
-    order = [w.get("widget-id") for w in _widgets(ui) if w.get("widget-id")]
-    at = order.index("foundational_id_expiry_date")
-    assert order[at - 3:at] == ["fayda_validated", "fayda_response", "foundational_id_status"]
+def test_the_fayda_check_is_in_national_id_information_only():
+    """NIDP's answer (status, validated, response, expiry) is shown with the Fayda ID, not in the migration block."""
+    nid = {w.get("widget-data-path", "").split(".")[-1] for w in _widgets(_section("farmer_identity")[3])
+           if isinstance(w.get("widget-data-path"), str)}
+    assert {"foundational_id_expiry_date", "foundational_id_status", "fayda_validated", "fayda_response"} <= nid
+    assert not {"fayda_validated", "fayda_response", "foundational_id_status"} & _shown(SECTION)
 
 
 def test_fayda_validated_is_yes_or_no():
-    section_register, _, _, ui = _section(SECTION)
+    section_register, _, _, ui = _section("farmer_identity")
     rules = _widget_rules()
     rule = rules.collect_rules([(section_register, ui)])[FARMER]["fayda_validated"]
     for value in (True, False, None):
@@ -195,22 +226,31 @@ def test_each_fayda_identifier_has_its_status_description_and_expiry_date():
     farmer = _fields_block("Farmer")
     for column in ('"foundational_id_description": (Text, str)',
                    '"fin_status": (String, str)', '"fin_description": (Text, str)', '"fin_expiry_date": (Date, date)',
-                   '"rid_status": (String, str)', '"rid_description": (Text, str)', '"rid_expiry_date": (Date, date)'):
+                   '"rid_status": (String, str)', '"rid_description": (Text, str)', '"rid_expiry_date": (Date, date)',
+                   '"rid_validated": (Boolean, bool)', '"rid_response": (String, str)'):
         assert column in farmer, column
 
 
 def test_the_fan_and_rid_details_are_shown_read_only_and_the_fin_details_are_not():
-    ui = _section(SECTION)[3]
-    shown = {w.get("widget-id"): w for w in _widgets(ui) if w.get("widget-id")}
-    for name in ("foundational_id_description", "rid_status", "rid_description", "rid_expiry_date"):
+    """NIDP's FAN and RID details, the RID expiry date with them, are in National ID Information; the FIN's are
+    not on any form (their values are kept)."""
+    shown = {w["widget-data-path"].split(".")[-1]: w for w in _widgets(_section("farmer_identity")[3])
+             if isinstance(w.get("widget-data-path"), str)}
+    for name in ("foundational_id_description", "rid_status", "rid_description", "rid_expiry_date", "rid_validated",
+                 "rid_response"):
         assert shown[name]["widget-readonly"] is True and shown[name]["widget-data-path"] == f"{FARMER}.{name}", name
     assert shown["rid_expiry_date"]["widget"] == "date"
+    order = [path.split(".")[-1] for path in (w.get("widget-data-path") for w in _widgets(_section("farmer_identity")[3]))
+             if isinstance(path, str) and path.split(".")[-1].startswith("rid_")]
+    assert order == ["rid_expiry_date", "rid_status", "rid_validated", "rid_description", "rid_response"]  # as the Fayda ID's
     assert not {"fin_status", "fin_description", "fin_expiry_date"} & _shown()
+    assert not {"fin_status", "fin_description", "fin_expiry_date"} & set(shown)
     assert "^fin(_status|_description|_expiry_date)?$" in (CHECKS / "90_checks.sql").read_text(encoding="utf-8")
 
 
 def test_the_fan_and_rid_details_have_labels():
-    for label in ("foundational_id_description", "rid_status", "rid_description", "rid_expiry_date"):
+    for label in ("foundational_id_description", "rid_status", "rid_description", "rid_expiry_date", "rid_validated",
+                  "rid_response"):
         assert definitions.translations().get(label), label
 
 
@@ -223,3 +263,21 @@ def test_the_gen1_farmer_id_is_kept_for_reference():
     widget = next(w for w in _widgets(ui) if w.get("widget-id") == "legacy_farmer_id")
     assert widget["widget-readonly"] is True and widget["widget-data-path"] == f"{FARMER}.legacy_farmer_id"
     assert definitions.translations()["legacy_farmer_id"] == "Legacy Farmer Id"
+
+
+def test_a_changed_rid_clears_the_rids_validated_and_response_with_its_other_details():
+    """The trigger that resets the Fayda status on an ID change must reset every RID column the form shows."""
+    sql = (EXT / "data_migrations/67_fayda_id_changed.sql").read_text(encoding="utf-8")
+    block = sql[sql.index("IF rid_changed THEN"):sql.index("END IF;", sql.index("IF rid_changed THEN"))]
+    for column in ("rid_status", "rid_description", "rid_expiry_date", "rid_validated", "rid_response"):
+        assert f"NEW.{column} := NULL;" in block, column
+        assert f"'{column}'" in sql, column
+
+
+def test_is_orphan_is_a_read_only_column_of_the_lands_table():
+    """Shown in the Lands table, not as a separate field beside it."""
+    ui = _section("farmer_lands")[3]
+    tables = [w for w in _widgets(ui) if w["widget"] == "dialog-table"]
+    column = next(c for c in tables[0]["widget-data-columns"] if c["column-key"] == "is_orphan")
+    assert column["widget-readonly"] is True
+    assert "lands_is_orphan" not in {w.get("widget-id") for w in _widgets(ui)}

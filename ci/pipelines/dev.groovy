@@ -1,4 +1,10 @@
-def call() {
+def call(boolean operatorRun = false) {
+    if (!operatorRun && env.BRANCH_NAME == 'develop' && !env.CHANGE_ID) {
+        properties([parameters([
+            choice(name: 'DELIVERY_ACTION', choices: ['deploy', 'fresh-install'],
+                description: 'Deploy normally, or archive and drop the Dev registry databases before reinstalling.')
+        ])])
+    }
 pipeline {
     agent any
     options {
@@ -35,8 +41,8 @@ pipeline {
                     env.IMAGE_TAG = sh(returnStdout: true,
                         script: 'python3 ci/deploy/image_names.py tag "$BRANCH_NAME" "$BUILD_NUMBER"').trim()
                     env.SOURCE_COMMIT = commit
-                    // Branch-index builds may not yet have the parameter definition, and a build started
-                    // before this change still offers the retired publish-only choice: both mean deploy.
+                    // The first build and SCM builds can omit the parameter. The resolver defaults to deploy
+                    // and also accepts the retired publish-only choice as deploy.
                     env.DELIVERY_ACTION = sh(returnStdout: true,
                         script: 'python3 ci/delivery.py action').trim()
                 }
@@ -178,6 +184,9 @@ pipeline {
                             docker build -t "oan-ci/validation:$IMAGE_TAG" ci/validation
                             bash ci/deploy/fresh-install-dev.sh
                             '''
+                                }
+                                if (sh(returnStatus: true, script: 'LOAD_SAMPLE_DATA=true bash ci/deploy/sample-data-summary.sh') != 0) {
+                                  unstable('Sample farmer loading did not report success')
                                 }
                               } else {
                                 sh '''

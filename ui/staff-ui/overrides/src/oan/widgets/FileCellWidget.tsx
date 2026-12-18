@@ -90,7 +90,7 @@ export function FileCellWidget({ config, value, onChange, onBlur, isEnabled = tr
     const cell = (
         <div className="oan-file-cell">
             <style>{`
-                .oan-file-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
+                .oan-file-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
                 .oan-file-cell button {
                     height: 30px; padding: 0 12px; font-size: 14px; cursor: pointer; white-space: nowrap;
                     background: var(--owt-btn-secondary-bg, #fff);
@@ -99,7 +99,7 @@ export function FileCellWidget({ config, value, onChange, onBlur, isEnabled = tr
                 }
                 .oan-file-cell button:disabled { opacity: 0.5; cursor: default; }
                 .oan-file-cell-name {
-                    font-size: 12px; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                    font-size: 12px; flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
                 }
                 .oan-file-cell-error { font-size: 11px; color: var(--owt-widget-error-color, #dc2626); }
             `}</style>

@@ -29,9 +29,9 @@ PROFILE_FIELDS = frozenset({*NAME_FIELDS, "local_name_from_fayda", "gender", "bi
                             "foundational_id", "fin", "has_national_id"})
 STATUS_FIELDS = frozenset({"fayda_validated", "fayda_response",
                            "foundational_id_status", "foundational_id_description", "foundational_id_expiry_date",
-                           "fin_status", "fin_description", "rid_status", "rid_description",
+                           "fin_status", "fin_description", "rid_status", "rid_description", "rid_validated", "rid_response",
                            "enrichment_status", "enrichment_remark"})
-BOOLEANS = frozenset({"fayda_validated", "has_national_id", "local_name_from_fayda"})
+BOOLEANS = frozenset({"fayda_validated", "rid_validated", "has_national_id", "local_name_from_fayda"})
 DATES = frozenset({"birth_date", "foundational_id_expiry_date"})
 PHOTO_FIELD = "record_image_document_id"
 # Worked out from the old birth date; cleared with a new one where the section lets them be edited.
@@ -124,6 +124,8 @@ def parse_result(payload: Any) -> FaydaResult:
         photo = {"name": _text("photo.name", photo.get("name") or "fayda_photo.jpg"),
                  "type": _text("photo.type", photo.get("type") or "image/jpeg"), "data": photo["data"]}
     status = {key: value for key, value in clean.items() if key in STATUS_FIELDS}
+    if column == "rid":  # the RID's own result, as nidp_lookup.py writes it
+        status.update({"rid_" + key[6:]: status[key] for key in ("fayda_validated", "fayda_response") if key in status})
     return FaydaResult(record, compact(checked), column, verdict, profile, status, photo)
 
 

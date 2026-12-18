@@ -2,8 +2,7 @@
 // On main it deploys prod (ci/pipelines/prod.groovy): prod-dry-run, then prod-deploy.
 // Job setup (done once by ASMIT, who is the only person who runs this job): a multibranch job whose Script Path is
 // "Jenkinsfile.operator", with automatic branch and webhook triggering suppressed. Every build asks for approval by
-// 'admin' before anything runs. Merges to develop and staging never reach this file: ci/pipelines/dev.groovy and
-// ci/pipelines/staging.groovy have no parameters and run the default path on their own.
+// 'admin' before anything runs. Merges to develop and staging run their default delivery paths independently.
 def call() {
     properties([parameters([
         choice(name: 'OPERATOR_ACTION', choices: ['fresh-install', 'deploy-with-commons-identity', 'deploy-without-services', 'validate-only', 'deploy-with-services', 'prod-dry-run', 'prod-deploy'],
@@ -46,6 +45,10 @@ def call() {
         delivery = load("ci/pipelines/${environment}.groovy")
     }
     currentBuild.description = "Operator action: ${params.OPERATOR_ACTION}"
-    delivery.call()
+    if (env.BRANCH_NAME == 'develop') {
+        delivery.call(true)
+    } else {
+        delivery.call()
+    }
 }
 return this

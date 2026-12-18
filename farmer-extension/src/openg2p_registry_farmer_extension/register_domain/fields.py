@@ -59,6 +59,12 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "family_male_members": (Integer, int),
         "family_female_members": (Integer, int),
         "family_children": (Integer, int),
+        # The ODK form's other farmer questions: whether the farmer knows their exact date of birth
+        # (No: the age is asked instead), and the commodities produced in the past two years and the
+        # livestock types owned (Master Data CROP_COMMODITY and LIVESTOCK_TYPE codes).
+        "knows_exact_birth_date": (Boolean, bool),
+        "commodities_past_two_years": (JSON, list[str]),
+        "livestock_types_owned": (JSON, list[str]),
         # A farmer who is not the head: how they are related to them (RELATIONSHIP_TO_HEAD).
         "relationship_to_head": (String, str),
         # Ethiopian calendar twin of birth_date, derived from it.
@@ -79,6 +85,9 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # the Pula (Mavuno) ID, for a later Pula update to the same farmer.
         "rid": (String, str),
         "odk_farmer_id": (String, str),
+        # The Member ODK ACK ID of a farmer who was also listed as another farmer's household member;
+        # the data import sends it on the farmer. A household member row keeps its own odk_member_id.
+        "odk_member_id": (String, str),
         "pula_id": (String, str),
         # The identifier the farmer had in an earlier system, carried over by the
         # migration; shown read-only in the data migration section (register-metadata/g2p_register_sections.sql).
@@ -95,6 +104,9 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "enumerator_longitude": (Numeric(10, 7), float),
         "enumerator_altitude": (Numeric(10, 2), float),
         "enumerator_accuracy": (Numeric(10, 2), float),
+        # The accuracy, in metres, of the farmer's map pin (latitude, longitude and
+        # altitude are upstream's), as the ODK form's GPS reading gives it.
+        "accuracy": (Numeric(10, 2), float),
         # Derived from the farmer's active lands, in hectares rounded to 6 decimals
         # (the farmer list shows the stored value as it is). Floats, like the land
         # sizes they add up: a fixed numeric refused large sizes from earlier systems.
@@ -155,8 +167,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # Each Fayda identifier's status, description and expiry date, as the previous
         # registry kept them on the ID (g2p.reg.id: status, description, expiry_date): the
         # FAN's status and expiry date are above. Set by the migration and the integrations,
-        # never by staff: the FAN's and the RID's are shown read-only in the data migration
-        # section (register-metadata/g2p_register_sections.sql); the FIN's are hidden, like the FIN itself.
+        # never by staff: the FAN's and the RID's are shown read-only in National ID Information
+        # (register-metadata/g2p_register_sections.sql); the FIN's are hidden, like the FIN itself.
         "foundational_id_description": (Text, str),
         "fin_status": (String, str),
         "fin_description": (Text, str),
@@ -164,6 +176,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "rid_status": (String, str),
         "rid_description": (Text, str),
         "rid_expiry_date": (Date, date),
+        "rid_validated": (Boolean, bool),
+        "rid_response": (String, str),
         # The source databases the record was imported or enriched from (Gen1's "Source
         # DBs"). import_source above is how the record came in (ODK, Pula, ...): one value.
         "import_sources": (JSON, list[str]),
@@ -225,6 +239,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # read-only in the farmer's data migration related fields (register-metadata/g2p_register_sections.sql).
         "nrlais_status": (String, str),
         "nrlais_checked_at": (DateTime(timezone=True), datetime),
+        # What NRLAIS answered for the land (its message on a failure), as the API field mapping keeps it.
+        "nrlais_response": (Text, str),
     },
     "Crop": {
         "water_sources": (JSON, list[str]),

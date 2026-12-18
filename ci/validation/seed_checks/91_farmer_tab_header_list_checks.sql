@@ -5,6 +5,7 @@
 DO $$
 DECLARE
   f constant text := 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';
+  h constant text := '9055ab43-c85d-4833-bd00-ca657bb72644';
   found text;
 BEGIN
   -- Header: OAN's copy with captions of its own is on the Farmer tab, and
@@ -44,6 +45,28 @@ BEGIN
     RAISE EXCEPTION 'Farmer header captions without text (87_zz_farmer_tab_text.sql): %', found;
   END IF;
 
+  -- The Household summary uses the same Household ID as the register list.
+  IF NOT EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t
+                 JOIN "public"."g2p_register_sections" s
+                   ON s.register_id = t.register_id AND s.section_id = t.section_id
+                 WHERE t.register_id = h AND t.tab_id = 'household_household_tab'
+                   AND s.section_mnemonic = 'hh_header'
+                   AND s.section_ui_schema #>> '{panels,0,panels,0,widgets,0,widget-data-path,functionalId}'
+                       = h || '.functional_record_id') THEN
+    RAISE EXCEPTION 'Household header does not read the Household functional record ID';
+  END IF;
+
+  -- The score card translates the stored score type through the registry language.
+  SELECT string_agg(language_code, ', ' ORDER BY language_code) INTO found
+  FROM "public"."registry_languages"
+  WHERE domain_translation::jsonb ? 'household_computation_scores'
+    AND (NULLIF(btrim(domain_translation::jsonb ->> 'POVERTY'), '') IS NULL
+         OR domain_translation::jsonb ->> 'POVERTY'
+            IS DISTINCT FROM domain_translation::jsonb ->> 'household_computation_scores');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Poverty score card labels missing or inconsistent for languages: %', found;
+  END IF;
+
   -- List: the six columns the portal shows first, then the rest.
   IF (SELECT array_agg(e->>'field_name' ORDER BY (e->>'order')::int)
       FROM "public"."g2p_register_schemas" d, json_array_elements(d.search_result_schema) e
@@ -75,8 +98,7 @@ BEGIN
   -- Read-only and required settings, by section and widget-id.
   SELECT string_agg(c.section_id || '.' || c.wid, ', ') INTO found
   FROM (VALUES
-    ('farmer_identity', 'odk_farmer_id', 'readonly'), ('farmer_identity', 'pula_id', 'readonly'),
-    ('farmer_location', 'country_code', 'readonly'),
+    ('farmer_reference_id', 'odk_farmer_id', 'readonly'), ('farmer_ids', 'pula_id', 'readonly'),
     ('farmer_personal_details', 'birth_date_ec', 'readonly'),
     ('farmer_membership', 'farmer_cluster_role', 'editable'),
     ('farmer_membership', 'primary_cooperative_name', 'optional'),
@@ -96,8 +118,8 @@ BEGIN
   -- Fields shown only under a condition carry a show action.
   SELECT string_agg(c.section_id || '.' || c.wid, ', ') INTO found
   FROM (VALUES
-    ('farmer_identity', 'rid'), ('farmer_identity', 'foundational_id'), ('farmer_identity', 'odk_farmer_id'),
-    ('farmer_identity', 'pula_id'), ('farmer_personal_details', 'birth_date_ec'),
+    ('farmer_identity', 'rid'), ('farmer_identity', 'foundational_id'),
+    ('farmer_personal_details', 'birth_date_ec'),
     ('farmer_membership', 'primary_cooperative_name'), ('farmer_membership', 'cooperative_union_name')
   ) c(section_id, wid)
   LEFT JOIN "public"."g2p_register_sections" s ON s.section_id = c.section_id
@@ -112,9 +134,9 @@ BEGIN
   -- "No" as empty, so a required question could not be answered No and a rule on "No" never matched;
   -- a radio with static true/false options keeps the answer.
   SELECT string_agg(c.section_id || '.' || c.wid, ', ') INTO found
-  FROM (VALUES ('farmer_socio_economic_health', 'disabled'), ('farmer_socio_economic_health', 'is_psnp_user'),
+  FROM (VALUES ('farmer_household_lookup', 'is_psnp_user'),
                ('farmer_socio_economic_health', 'is_farmer'), ('farmer_identity', 'has_national_id'),
-               ('household_information', 'other_land_owner'), ('household_information', 'other_farmer_in_household'),
+               ('household_information', 'other_land_owner'), ('household_other_farmers', 'other_farmer_in_household'),
                ('household_information', 'father_included'), ('household_information', 'mother_included')) c(section_id, wid)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_register_sections" s
           WHERE s.section_id = c.section_id AND jsonb_path_exists(s.section_ui_schema,

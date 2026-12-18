@@ -85,8 +85,8 @@ class G2PRegisterDomainServiceHouseholdMember(G2PRegisterDomainService):
             # request editing another field) — nothing to check here.
             return
         # The form hides relationship once is_head is ticked, but a value chosen
-        # first is still submitted. Drop it so the head is stored without one.
-        self._clear_relationship_when_head(record)
+        # first is still submitted. The head is stored as Head, as the ODK form keeps it.
+        self._set_head_relationship(record)
         if self._is_head(record):
             return
         relationship = record.get("relationship_to_the_head")
@@ -100,12 +100,12 @@ class G2PRegisterDomainServiceHouseholdMember(G2PRegisterDomainService):
             )
 
     @staticmethod
-    def _clear_relationship_when_head(record: dict) -> bool:
+    def _set_head_relationship(record: dict) -> bool:
         if "is_head" not in record:
             return False
         if as_bool(record.get("is_head")) is not True:
             return False
-        record["relationship_to_the_head"] = None
+        record["relationship_to_the_head"] = _HEAD_RELATIONSHIP
         return True
 
     # ── set-level rules ──────────────────────────────────────────────────────
@@ -203,16 +203,16 @@ class G2PRegisterDomainServiceHouseholdMember(G2PRegisterDomainService):
             G2PRegisterChangeRequestPayload, change_request.change_request_id
         )
         if payload_obj and payload_obj.change_payload:
-            cleared = False
+            changed = False
             for record in payload_obj.change_payload:
                 if record.get("edit_action") in {
                     ChangeActionEnum.DELETE.value,
                     ChangeActionEnum.NO_CHANGE.value,
                 }:
                     continue
-                if self._clear_relationship_when_head(record):
-                    cleared = True
-            if cleared:
+                if self._set_head_relationship(record):
+                    changed = True
+            if changed:
                 flag_modified(payload_obj, "change_payload")
 
         await recompute_households_for_change_request(

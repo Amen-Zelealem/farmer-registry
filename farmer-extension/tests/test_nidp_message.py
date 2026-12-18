@@ -54,6 +54,13 @@ def test_verified_result_splits_profile_and_status():
     assert result.photo['data'] == 'aGk='
 
 
+def test_a_rid_result_is_the_rids_own_result_too():
+    result = m.parse_result(payload(checked_id='1' * 29, checked_id_column='rid', verdict='invalid', photo=None,
+                                    values={'fayda_validated': False, 'fayda_response': 'REJECTED'}))
+    assert (result.status['rid_validated'], result.status['rid_response']) == (False, 'REJECTED')
+    assert 'rid_validated' not in m.parse_result(payload()).status
+
+
 def test_status_only_result():
     result = m.parse_result(payload(verdict='invalid', photo=None, values={
         'fayda_validated': False, 'fayda_response': 'REJECTED', 'fin_status': 'invalid', 'fin_description': 'nope'}))

@@ -1,0 +1,121 @@
+{
+ "consent_form_section": {
+  "consent_form": "agree"
+ },
+ "household_questions": {
+  "household_head": "yes",
+  "is_psnp_user": "no",
+  "member_registered": "yes",
+  "relationship_to_head": "Wife",
+  "member_reference_id": "SMP-2026-0901",
+  "member_reference_id_confirm": "SMP-2026-0901"
+ },
+ "national_id_section": {
+  "national_id": "yes",
+  "national_fan": "1234567890123456",
+  "national_fan_confirm": "1234567890123456"
+ },
+ "basic_info": {
+  "locale_info": {
+   "region": "ET14",
+   "zone": "ET1401",
+   "woreda": "140101",
+   "kebele": "140101101001",
+   "language": "Afaan Oromoo",
+   "local_language": "Amharic"
+  },
+  "personal_info": {
+   "first_name_english": "Sample",
+   "father_name_english": "First",
+   "grandfather_name_english": "Farmer",
+   "first_name_amharic": "ሰላም",
+   "father_name_amharic": "አንደኛ",
+   "grandfather_name_amharic": "አያት",
+   "gender": "male",
+   "know_birth_date": "yes",
+   "date_of_birth": "1980-02-03",
+   "phone_number": "yes",
+   "primary_phone_number": "251911000001",
+   "secondary_phone_number": "251922000001",
+   "farming_type": "mixed_farming"
+  }
+ },
+ "socio_economic_data": {
+  "marital_status": "married",
+  "number_of_males_in_family": "2",
+  "number_of_females_in_family": "2",
+  "number_of_children_in_family": "2",
+  "size_of_family": "4",
+  "education_level": "read_write",
+  "income_source": "crop livestock gov_ngo other",
+  "other_income_source": "Sample trade",
+  "crop_name": "maize wheat malt_barley false_banana",
+  "animal": "cattle goat"
+ },
+ "land_info": {
+  "land_info_repeat": [
+   {
+    "land_ownership": "owner",
+    "land_kebele": "140101101001",
+    "land_id": "LAND-1",
+    "total_land_area": "1.5",
+    "land_certificate": "certificate-1.jpg"
+   },
+   {
+    "land_ownership": "crop_share",
+    "land_kebele": "other",
+    "other_land_kebele": "Sample Kebele",
+    "total_land_area": "0.5"
+   }
+  ]
+ },
+ "farmer_reference_id_section": {
+  "farmer_reference_id": "SMP-2026-0001"
+ },
+ "other_farmers_in_hh": {
+  "other_farmers_in_hh_section": {
+   "additional_farmers": "no"
+  }
+ },
+ "farmer_location": {
+  "location": {
+   "type": "Point",
+   "properties": {
+    "accuracy": 4.5
+   },
+   "coordinates": [
+    38.74,
+    9.03,
+    2355
+   ]
+  }
+ },
+ "submission_time": "2026-12-16T10:08:11.000Z",
+ "meta": {
+  "instanceID": "uuid:00000000-0000-4000-8000-000000000247"
+ },
+ "__id": "uuid:00000000-0000-4000-8000-000000000247",
+ "__system": {
+  "submitterId": "7",
+  "submitterName": "Sample Enumerator",
+  "submissionDate": "2026-12-16T10:08:11.000Z"
+ },
+ "membership": {},
+ "crop_information": {},
+ "livestock_info": {},
+ "agricultural_input": {
+  "fertilizer_utilized": null,
+  "pesticide_utilized": null,
+  "insecticide_utilized": null,
+  "improved_seed_utilized": null
+ },
+ "access_to_resource": {
+  "machinery_access": null,
+  "type_of_machinery": null
+ },
+ "access_to_finance": {
+  "finance_access": null,
+  "finance": null
+ },
+ "other_hh_members": {}
+}

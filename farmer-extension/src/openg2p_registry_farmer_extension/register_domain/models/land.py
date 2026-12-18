@@ -1,5 +1,7 @@
+from datetime import date
+
 from openg2p_registry_core.models.g2p_intake_form import G2PIntakeForm
-from sqlalchemy import Float, Integer, String, Text, select
+from sqlalchemy import Date, Float, String, Text, select
 from sqlalchemy.orm import Mapped, mapped_column
 from openg2p_registry_core.models import (
     G2PRegister, G2PRegisterHistory, G2PGeo, G2PGeoShape,
@@ -16,7 +18,7 @@ class G2PLand:
     soil_fertility: Mapped[str] = mapped_column(String, nullable=True)
     current_land_use: Mapped[str] = mapped_column(String, nullable=True)  # Master Data CURRENT_LAND_USE
     farming_type: Mapped[str] = mapped_column(String, nullable=True)  # Master Data FARMING_TYPE
-    year_of_acquisition: Mapped[int] = mapped_column(Integer, nullable=True)
+    year_of_acquisition: Mapped[date] = mapped_column(Date, nullable=True)
     means_of_acquisition: Mapped[str] = mapped_column(String, nullable=True)  # Attribute lookup
 
 

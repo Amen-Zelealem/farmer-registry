@@ -23,4 +23,5 @@ UPDATE public.approval_stage s
        ]}'::json,
        updated_at = NOW()
   FROM public.approval_policy p
- WHERE p.id = s.policy_id AND p.policy_key = 'registry.change_request.farmer.default';
+ WHERE p.id = s.policy_id
+   AND p.policy_key IN ('registry.change_request.farmer.default', 'registry.change_request.farmer.validator-supervisor');

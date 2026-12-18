@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Optional
 
 from openg2p_registry_core.schemas import (
@@ -17,7 +18,7 @@ class G2PSchemaLand:
     soil_fertility: Optional[str] = None
     current_land_use: Optional[str] = None
     farming_type: Optional[str] = None
-    year_of_acquisition: Optional[int] = None
+    year_of_acquisition: Optional[date] = None
     means_of_acquisition: Optional[str] = None
 
 

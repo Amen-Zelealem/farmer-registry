@@ -172,6 +172,18 @@ def prepare_sections(raw, household_of):
             raise ValueError("Intake household: a member joins its head's household and cannot enter a new one")
         lookup[0]["link_internal_record_id"] = household_of(head, source)
     sections["farmer_household_lookup"] = lookup
+    # The photo is shown in the data migration related fields, which are not on the form an intake
+    # saves to: it travels in the identity row (as odk/transform.py sends it), before the Fayda lookup,
+    # which then keeps the partner's photo.
+    photo = next((row.get("record_image_document_id") for row in sections.pop("farmer_photo", [])
+                  if row.get("record_image_document_id")), None)
+    if photo is not None:
+        identity["record_image_document_id"] = photo
+    # Likewise the email address: the Email section is not on the intake forms either.
+    for row in sections.pop("farmer_email", []):
+        for key in ("email", "emails"):
+            if row.get(key) not in (None, ""):
+                identity.setdefault(key, row[key])
     return sections, source
 
 

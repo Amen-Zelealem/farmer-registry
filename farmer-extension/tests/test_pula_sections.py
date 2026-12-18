@@ -81,6 +81,13 @@ class PulaSectionsTests(unittest.TestCase):
         for name in sections.INTAKE_SECTIONS - {'farmer_email'}:
             self.assertIn(f'"{name}"', text)
 
+    def test_an_email_in_the_email_section_is_kept_on_the_identity_row(self):
+        value = message()
+        value['sections']['farmer_email'] = [{'email': 'farmer@example.org'}]
+        out = prepare(value, no_household)
+        self.assertNotIn('farmer_email', out)
+        self.assertEqual(out['farmer_identity'][0]['email'], 'farmer@example.org')
+
     def test_lands_get_new_ids_and_children_are_left_to_the_farmer(self):
         out = prepare(message(), no_household)
         lands = out['farmer_lands']
@@ -214,7 +221,8 @@ class PulaDocumentTests(unittest.TestCase):
         value['sections']['farmer_photo'] = [{'record_image_document_id': photo}]
         out = sections.G2PDciFarmerCreateEnricherService().enrich(value, self.session)
 
-        stored = out['oan_intake_sections']['farmer_photo'][0]['record_image_document_id']
+        self.assertNotIn('farmer_photo', out['oan_intake_sections'])
+        stored = out['oan_intake_sections']['farmer_identity'][0]['record_image_document_id']
         upload = self.handler.upload.call_args.kwargs
         self.assertEqual(upload['data'].read(), b'jpeg-bytes')
         self.assertEqual(upload['bucket'], DocumentBucket.DOCUMENTS)

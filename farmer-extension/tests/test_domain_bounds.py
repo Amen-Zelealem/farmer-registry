@@ -2,8 +2,6 @@ import importlib.util
 from datetime import date
 from pathlib import Path
 
-import pytest
-
 SERVICES = (
     Path(__file__).parents[1]
     / "src/openg2p_registry_farmer_extension/register_domain/services"
@@ -23,23 +21,31 @@ say = widgets._Say(
 )
 
 
-@pytest.mark.parametrize("year", [1900, 2026, 2026.0, "2026", "2026.0"])
-def test_acquisition_year_in_range(year):
+def test_acquisition_date_today_and_past():
     assert (
         bounds.check_domain_bounds(
-            [{"year_of_acquisition": year}], "Land", {}, say, date(2026, 10, 25)
+            [{"year_of_acquisition": "2026-10-25"}], "Land", {}, say, date(2026, 10, 25)
+        )
+        == []
+    )
+    assert (
+        bounds.check_domain_bounds(
+            [{"year_of_acquisition": "1900-01-01"}], "Land", {}, say, date(2026, 10, 25)
         )
         == []
     )
 
 
-@pytest.mark.parametrize("year", [1899, 2027, True, "bad", 2025.5])
-def test_acquisition_year_outside_range(year):
+def test_acquisition_date_future():
     assert bounds.check_domain_bounds(
-        [{"year_of_acquisition": year}], "Land", {}, say, date(2026, 10, 25)
-    ) == [
-        "Year of Acquisition: enter a whole year from 1900 to 2026, or leave it empty."
-    ]
+        [{"year_of_acquisition": "2026-10-26"}], "Land", {}, say, date(2026, 10, 25)
+    ) == ["Year of Acquisition: the date is in the future. Choose today or an earlier date."]
+
+
+def test_acquisition_date_malformed():
+    assert bounds.check_domain_bounds(
+        [{"year_of_acquisition": "bad"}], "Land", {}, say, date(2026, 10, 25)
+    ) == ['Year of Acquisition: "bad" is not a date. Pick the date from the calendar (DD/MM/YYYY).']
 
 
 def test_count_date_today_and_future():

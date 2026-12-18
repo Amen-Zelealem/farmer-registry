@@ -34,6 +34,7 @@ deployment, so the test names what broke:
 | Test | Guards |
 | --- | --- |
 | `test_metadata_consistency.py` | The column list of the platform's base models matches the platform pin in `docker/*/Dockerfile`. |
+| `test_source_ids_not_editable.py` | The ODK survey ID and the import source stay read-only and show only when set, so a manual intake cannot edit them. |
 | `test_seed_on_conflict.py` | Every INSERT in `meta_data/` and `awe_meta_data/` has ON CONFLICT, so the db-seed can replay. |
 | `test_consent_scopes.py` | Every consent scope id named in the repository is a top-level key of the DCI search response. Known invalid ids are listed in the test. |
 | `test_search_text.py` | `search_text` is built only from real columns, and raw register INSERTs write it. |

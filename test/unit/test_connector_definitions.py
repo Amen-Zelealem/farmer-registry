@@ -42,6 +42,12 @@ def test_environment_definitions_name_secrets_only(environment):
     assert odk["source_config"]["form_id"] == "farmer_profile"
 
 
+def test_gen1_definition_polls_the_form_published_in_project_7():
+    values = yaml.safe_load((ROOT / "helm/environments/dev/farmer-connector-definitions.yaml").read_text())
+    gen1 = next(d for d in values["definitions"] if d["source_config"]["project_id"] == 7)
+    assert gen1["source_config"]["form_id"] == "farmer_profile_test"
+
+
 def test_odk_definition_polls_on_both_environments():
     # Staging was paused until its Master Data served the ETH-OAN pack geography; the cutover is done.
     for environment in ("dev", "staging"):

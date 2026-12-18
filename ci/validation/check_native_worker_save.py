@@ -140,10 +140,22 @@ async def save_probe(Engine, task):
         binding = (await session.execute(text("SELECT register_id,intake_form_id FROM incoming_model_semantic_patterns WHERE data_model_id='odk_to_farmer_intake'"))).one()
         classified = SimpleNamespace(register_id=binding[0], intake_form_id=binding[1], partner_id=None)
         sections = await task._get_ordered_form_sections(classified.intake_form_id, session)
-        # The email section is on the form but has no ODK section of its own: the
-        # address travels in the personal details row (email and emails).
-        bound = list(SECTIONS)
-        bound.insert(bound.index("farmer_phones") + 1, "farmer_email")
+        # The form's sections in the ODK form's order.
+        bound = ["farmer_consent", "farmer_household_lookup", "farmer_identity", "farmer_ids", "farmer_location",
+                 "farmer_personal_details", "farmer_photo", "farmer_phones", "farmer_socio_economic_health",
+                 "farmer_membership", "farmer_lands", "farmer_crops_intake", "farmer_livestock_intake",
+                 "farmer_farm_inputs_intake", "household_information", "hh_members",
+                 "household_other_farmers", "farmer_gps_location", "farmer_import_information", "farmer_enumerator",
+                 "farmer_documents"]
+        # The reference ID and the GPS point travel in the identity and location rows (one Farmer record),
+        # the other farmers question in the household information row (one Household record).
+        # The photo section is on the form for web entry only: ODK sends no photo (it still lands in the identity row).
+        # Identity, Import Information and Enumerator only show, read-only, fields of the Farmer record.
+        # The reference ID travels in the identity row; the Identity section shows it.
+        expect(sorted(bound), sorted(list(SECTIONS) + ["farmer_gps_location",
+                                                       "household_other_farmers", "farmer_photo", "farmer_ids",
+                                                       "farmer_import_information", "farmer_enumerator"]),
+               "ODK writes every section of the form")
         expect([s.section_mnemonic for s in sections], bound, "ordered native section binding")
         finance_section = next(section for section in sections if section.section_mnemonic == SECTIONS[SECTIONS.index("farmer_farm_inputs_intake")])
         seeded_rules = collect_rules((section.section_register_id, section.section_ui_schema) for section in sections)

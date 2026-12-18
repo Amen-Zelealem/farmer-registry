@@ -15,7 +15,7 @@ def _widgets(section_id):
 
 
 def test_farmer_photo_metadata_limits():
-    photo = next(w for w in _widgets("farmer_photo") if w.get("widget-variant") == "oan-farmer-photo")
+    photo = next(w for w in _widgets("farmer_data_migration") if w.get("widget-variant") == "oan-farmer-photo")
 
     assert photo["widget-data-format"]["maxDimension"] == 750
     assert photo["widget-data-format"]["aspectRatio"] == "4:5"

@@ -36,7 +36,15 @@ spec:
             - |
               set -eu
               attempts=0
-              until [ "$(psql -qtAX -v ON_ERROR_STOP=1 -c "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='g2p_register_farmers' AND column_name='income_sources')")" = t ]; do
+              # Two separate readiness signals, both required: income_sources existing means the
+              # OAN column migration (add_oan_columns) has run; year_of_acquisition already being
+              # `date` means data_migrations/89_year_of_acquisition_to_date.sql has run too. This
+              # view is DROP+CREATE, not CREATE OR REPLACE, so it bakes in whatever type the live
+              # column has at the moment this job runs -- without the second check, this job could
+              # win a race against staff-api's own boot-time migration and rebuild fr_rpt_land with
+              # year_of_acquisition still `integer`, which a later `REFRESH MATERIALIZED VIEW` could
+              # then fail to reconcile against the now-`date` live column.
+              until [ "$(psql -qtAX -v ON_ERROR_STOP=1 -c "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='g2p_register_farmers' AND column_name='income_sources') AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='g2p_register_lands' AND column_name='year_of_acquisition' AND data_type='date')")" = t ]; do
                 attempts=$((attempts + 1))
                 if [ "$attempts" -ge {{ div $settings.waitForSchemaSeconds 5 }} ]; then
                   echo 'Reporting blocked: native/OAN schema migration is incomplete' >&2

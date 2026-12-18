@@ -14,8 +14,8 @@ BEGIN
     FROM (VALUES
       ('farmer_land_summary', 'total_land_area', 6), ('farmer_land_summary', 'total_land_owned_area', 6),
       ('farmer_land_summary', 'total_land_rent_area', 6), ('farmer_land_summary', 'total_land_crop_sharing_area', 6),
-      ('farmer_enumerator', 'enumerator_latitude', 6), ('farmer_enumerator', 'enumerator_longitude', 6),
-      ('farmer_enumerator', 'enumerator_altitude', 1), ('farmer_enumerator', 'enumerator_accuracy', 1)
+      ('farmer_gps_location', 'enumerator_latitude', 6), ('farmer_gps_location', 'enumerator_longitude', 6),
+      ('farmer_gps_location', 'enumerator_altitude', 1), ('farmer_gps_location', 'enumerator_accuracy', 1)
     ) r(section_id, widget_id, places)
     WHERE NOT EXISTS (
       SELECT 1 FROM "public"."g2p_register_sections" s,
@@ -47,9 +47,10 @@ BEGIN
   SELECT string_agg(s.section_id, ', ') INTO found
   FROM "public"."g2p_register_sections" s
   JOIN (VALUES
-    ('farmer_lands', ARRAY['land_id', 'land_ownership_type', 'land_size', 'unit', 'area_in_hectare', 'soil_fertility',
-        'current_land_use', 'farming_type', 'year_of_acquisition', 'means_of_acquisition', 'land_kebele',
-        'certificate_storage_id', 'remark', 'nrlais_status', 'nrlais_checked_at', 'shape_type',
+    -- Lands and the intake farm inputs: the ODK form's order first.
+    ('farmer_lands', ARRAY['land_ownership_type', 'land_kebele', 'land_id', 'land_size', 'unit', 'area_in_hectare',
+        'certificate_storage_id', 'soil_fertility', 'current_land_use', 'farming_type', 'year_of_acquisition',
+        'means_of_acquisition', 'remark', 'nrlais_status', 'nrlais_checked_at', 'nrlais_response', 'is_orphan', 'certificate_provided', 'shape_type',
         'shape_coordinates_json', 'internal_record_id']),
     ('farmer_farm_inputs', ARRAY['fertilizer_use', 'amount_fertilizer_utilized',
         'pesticide_use', 'amount_pesticide_utilized', 'insecticide_use', 'amount_insecticide_utilized',
@@ -58,13 +59,15 @@ BEGIN
         'livestock_water_sources']),
     ('farmer_farm_inputs_intake', ARRAY['fertilizer_use', 'amount_fertilizer_utilized',
         'pesticide_use', 'amount_pesticide_utilized', 'insecticide_use', 'amount_insecticide_utilized',
-        'improved_seed_use', 'amount_improved_seed_utilized', 'water_sources', 'irrigation_type',
+        'improved_seed_use', 'amount_improved_seed_utilized',
         'access_to_machinery', 'machinery_types', 'access_to_finance', 'finance_access_types',
-        'livestock_water_sources']),
-    ('farmer_phones', ARRAY['is_own_phone', 'phone_type', 'phone_number', 'phone_e164', 'country_code', 'is_primary'])
+        'water_sources', 'irrigation_type', 'livestock_water_sources']),
+    ('farmer_phones', ARRAY['is_own_phone', 'phone_type', 'phone_number', 'phone_e164', 'country_code', 'is_primary', 'date_collected'])
   ) e(section_id, expected) ON e.section_id = s.section_id
+  -- The section's table, wherever it sits (Land Information shows the farmer's NRLAIS orphan flag above it).
   WHERE (SELECT array_agg(c ->> 'column-key' ORDER BY ord)
-         FROM jsonb_array_elements(s.section_ui_schema::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}')
+         FROM jsonb_array_elements(jsonb_path_query_first(s.section_ui_schema::jsonb,
+                'lax $.** ? (@.widget == "dialog-table" || @.widget == "table")') -> 'widget-data-columns')
               WITH ORDINALITY x(c, ord)) IS DISTINCT FROM e.expected;
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Table columns are not in the agreed order: %', found;
@@ -80,7 +83,7 @@ BEGIN
       ('farmer_livestock_intake', 'disease_type', 'LIVESTOCK_DISEASE', 'multi-select')) r(section_id, column_key, list, widget)
     WHERE NOT EXISTS (
       SELECT 1 FROM "public"."g2p_register_sections" s,
-        jsonb_array_elements(s.section_ui_schema::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}') c
+        jsonb_array_elements(jsonb_path_query_first(s.section_ui_schema::jsonb, 'lax $.** ? (@.widget == "dialog-table" || @.widget == "table")') -> 'widget-data-columns') c
       WHERE s.section_id = r.section_id AND c ->> 'column-key' = r.column_key AND c ->> 'widget' = r.widget
         AND c #>> '{widget-data-source,params,attribute_id}' = r.list
         AND c #>> '{widget-data-source,valueKey}' = 'value_code')) m;
@@ -94,7 +97,7 @@ BEGIN
   FROM unnest(ARRAY['soil_fertility', 'current_land_use', 'means_of_acquisition']) k
   WHERE NOT EXISTS (
     SELECT 1 FROM "public"."g2p_register_sections" s,
-      jsonb_array_elements(s.section_ui_schema::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}') c
+      jsonb_array_elements(jsonb_path_query_first(s.section_ui_schema::jsonb, 'lax $.** ? (@.widget == "dialog-table" || @.widget == "table")') -> 'widget-data-columns') c
     WHERE s.section_id = 'farmer_lands' AND c ->> 'column-key' = k AND c ->> 'widget' = 'text'
       AND NOT c ? 'widget-data-source');
   IF found IS NOT NULL THEN
@@ -103,7 +106,7 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM "public"."g2p_register_sections" s,
-      jsonb_array_elements(s.section_ui_schema::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}') c
+      jsonb_array_elements(jsonb_path_query_first(s.section_ui_schema::jsonb, 'lax $.** ? (@.widget == "dialog-table" || @.widget == "table")') -> 'widget-data-columns') c
     WHERE s.section_id = 'farmer_phones' AND c ->> 'column-key' = 'is_primary' AND c ->> 'widget' = 'select') THEN
     RAISE EXCEPTION 'The primary phone column is not a yes/no select';
   END IF;
@@ -122,13 +125,30 @@ BEGIN
   SELECT string_agg(id, ', ') INTO found FROM (
     SELECT s.section_id || '.' || (c ->> 'column-key') AS id
     FROM "public"."g2p_register_sections" s,
-      jsonb_array_elements(s.section_ui_schema::jsonb #> '{panels,0,panels,0,widgets,0,widget-data-columns}') c
+      jsonb_array_elements(jsonb_path_query_first(s.section_ui_schema::jsonb, 'lax $.** ? (@.widget == "dialog-table" || @.widget == "table")') -> 'widget-data-columns') c
     WHERE s.section_id IN ('farmer_crops', 'farmer_crops_intake', 'farmer_livestock', 'farmer_livestock_intake')
       AND c ->> 'column-key' IN ('planted_date', 'collected_date')
       AND (c #>> '{widget-data-format,calendar}' IS DISTINCT FROM 'ethiopic'
            OR c #>> '{widget-data-format,dateFormat}' IS DISTINCT FROM 'DD/MM/YYYY')) m;
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Table dates are not formatted in the Ethiopian calendar: %', found;
+  END IF;
+
+  -- The Household members tables show the member's ODK id, and the map pin's latitude keeps its decimals.
+  SELECT string_agg(s.section_id, ', ') INTO found
+  FROM "public"."g2p_register_sections" s
+  WHERE s.section_id IN ('household_household_household_member_section_02', 'farmer_household_household_member_section_02')
+    AND NOT EXISTS (
+      SELECT 1 FROM jsonb_path_query(s.section_ui_schema::jsonb, 'strict $.**."widget-data-columns"[*]') c
+      WHERE c ->> 'column-key' = 'odk_member_id' AND c ->> 'column-visible-in-table' = 'true');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'The Household members table does not show the member ODK id: %', found;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM "public"."g2p_register_sections" s,
+      jsonb_path_query(s.section_ui_schema::jsonb, 'strict $.**.widgets[*] ? (@."widget-id" == "farmer_latitude")') w
+    WHERE s.section_id = 'farmer_gps_location' AND w #>> '{widget-data-format,decimalPlaces}' = '6') THEN
+    RAISE EXCEPTION 'The map pin latitude does not keep 6 decimals';
   END IF;
 
   -- Labels staff read.

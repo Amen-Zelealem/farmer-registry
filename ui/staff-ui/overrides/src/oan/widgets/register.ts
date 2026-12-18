@@ -9,6 +9,7 @@ import { FARMER_PHOTO_VARIANT, FarmerPhotoWidget } from './FarmerPhotoWidget';
 import { GeoPointWidget } from './GeoPointWidget';
 import { LAND_ACTIONS_VARIANT, LandActionsWidget } from './LandActionsWidget';
 import { LAND_CERTIFICATE_VARIANT, LandCertificateWidget } from './LandCertificateWidget';
+import { LAND_KEBELE_VARIANT, LandKebeleWidget } from './LandKebeleWidget';
 import { LocalNameWidget } from './LocalNameWidget';
 import { PARCEL_SHAPE_VARIANT, ParcelShapeWidget } from './ParcelShapeWidget';
 import { installCalendarPopupPlacement } from './calendarPopup';
@@ -59,10 +60,12 @@ widgetRegistry.register({ widget: 'oan-local-name', component: LocalNameWidget a
 // Lands table cells drawn in the table as well as in the row's dialog: the table
 // renders a cell's widget only for "select" and "parent-lookup" columns, so these
 // are parent-lookup variants. The parcel shape (View map), the certificate
-// (Preview, and the file cell in the dialog) and the Actions column (Validate).
+// (Preview, and the file cell in the dialog), the kebele (the farmer's woreda's kebeles from Master Data)
+// and the Actions column (Validate).
 const PARENT_LOOKUP_VARIANTS: Record<string, ComponentType<any>> = {
     [PARCEL_SHAPE_VARIANT]: ParcelShapeWidget,
     [LAND_CERTIFICATE_VARIANT]: LandCertificateWidget,
+    [LAND_KEBELE_VARIANT]: LandKebeleWidget,
     [LAND_ACTIONS_VARIANT]: LandActionsWidget,
 };
 

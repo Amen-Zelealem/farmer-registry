@@ -12,7 +12,8 @@ CREATE OR REPLACE FUNCTION pg_temp.oan_section_ids() RETURNS text[] LANGUAGE sql
     'farmer_household_lookup', 'household_information', 'farmer_membership', 'farmer_lands',
     'farmer_land_summary', 'farmer_crops', 'farmer_crops_intake', 'farmer_livestock', 'farmer_livestock_intake',
     'farmer_farm_inputs', 'farmer_farm_inputs_intake', 'farmer_enumerator', 'farmer_email',
-    'farmer_data_migration']
+    'farmer_data_migration', 'farmer_consent', 'farmer_reference_id', 'farmer_gps_location',
+    'household_other_farmers', 'farmer_ids', 'farmer_import_information']
 $$;
 
 -- Names: an OAN section's id, mnemonic and UI section-id are one string; an
@@ -167,25 +168,26 @@ BEGIN
     ('farmer_personal_details', 'first_name'),
     ('farmer_personal_details', 'first_name_local'),
     ('farmer_personal_details', 'last_name_local'),
-    ('farmer_personal_details', 'language_spoken'),
+    ('farmer_location', 'mother_tongue'),
+    ('farmer_location', 'local_language'),
     ('farmer_personal_details', 'birth_date'),
-    ('farmer_personal_details', 'marital_status'),
-    ('farmer_personal_details', 'education_level'),
-    ('farmer_photo', 'farmer-photo'),
-    ('farmer_socio_economic_health', 'is_psnp_user'),
+    ('farmer_socio_economic_health', 'marital_status'),
+    ('farmer_socio_economic_health', 'education_level'),
+    ('farmer_data_migration', 'farmer-photo'),
+    ('farmer_household_lookup', 'is_psnp_user'),
+    ('farmer_consent', 'consent_form'),
     ('farmer_membership', 'primary_commodity'),
     ('farmer_lands', 'land_id'),
     ('farmer_lands', 'remark'),
     ('farmer_livestock', 'production_type'),
-    ('farmer_livestock_intake', 'production_type'),
     ('farmer_farm_inputs', 'amount_improved_seed_utilized'),
     ('farmer_farm_inputs_intake', 'amount_improved_seed_utilized'),
     ('farmer_socio_economic_health', 'source_of_income_other'),
     ('farmer_household_lookup', 'is_household_head'),
     ('household_information', 'father_included'),
-    ('farmer_location', 'farmer_geo_point'),
+    ('farmer_gps_location', 'farmer_geo_point'),
     ('farmer_location', 'farmer_geo_hierarchy'),
-    ('farmer_photo', 'enumerator-position'),
+    ('farmer_gps_location', 'enumerator-position'),
     ('farmer_lands', 'certificate_storage_id'),
     ('farmer_crops', 'is_diseased'),
     ('farmer_crops_intake', 'disease_type'),
@@ -197,7 +199,7 @@ BEGIN
     ('farmer_farm_inputs_intake', 'finance_access_types'),
     ('farmer_identity', 'has_national_id'),
     ('farmer_socio_economic_health', 'farming_type'),
-    ('household_information', 'other_farmer_in_household'),
+    ('household_other_farmers', 'other_farmer_in_household'),
     ('farmer_household_lookup', 'is_household_head'),
     ('household_information', 'number_of_male_members'),
     ('household_information', 'number_of_female_members'),
@@ -207,7 +209,8 @@ BEGIN
     ('farmer_email', 'email'),
     ('farmer_identity', 'foundational_id'),
     ('farmer_identity', 'rid'),
-    ('farmer_identity', 'pula_id'),
+    ('farmer_ids', 'pula_id'),
+    ('farmer_import_information', 'import_source'),
     ('farmer_land_summary', 'total_land_area'),
     ('farmer_enumerator', 'enumerator_name')
   ) e(section_id, field)
@@ -249,9 +252,9 @@ BEGIN
    FROM (VALUES ('farmer_identity'), ('farmer_personal_details'),
                 ('farmer_socio_economic_health'),
                ('farmer_membership'), ('farmer_lands'), ('farmer_livestock_intake'),
-               ('farmer_farm_inputs_intake'), ('farmer_photo'),
+               ('farmer_farm_inputs_intake'), ('farmer_consent'),
                ('household_information'), ('farmer_location'), ('farmer_crops_intake'),
-               ('farmer_phones'), ('farmer_email'), ('farmer_documents'),
+               ('farmer_phones'), ('farmer_documents'),
                ('farmer_data_migration')) e(section_id)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" t WHERE t.section_id = e.section_id);
   IF missing IS NOT NULL THEN
@@ -293,7 +296,8 @@ BEGIN
 
   -- The household is asked on the farmer's intake form (register-metadata/g2p_register_ui_tab_sections.sql).
   SELECT string_agg(section_id, ', ') INTO missing
-  FROM (VALUES ('household_information'), ('household_household_household_member_section_02')) e(section_id)
+  FROM (VALUES ('household_information'), ('household_household_household_member_section_02'),
+               ('household_other_farmers')) e(section_id)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" t
                     WHERE t.section_id = e.section_id AND t.tab_id = 'a1a4d25a-1cd4-4356-abac-72482721');
   IF missing IS NOT NULL THEN
@@ -425,15 +429,19 @@ BEGIN
     SELECT 1
     FROM (
       SELECT
+        max(section_order) FILTER (WHERE section_id = 'farmer_consent') AS consent_order,
+        max(section_order) FILTER (WHERE section_id = 'farmer_household_lookup') AS household_order,
         max(section_order) FILTER (WHERE section_id = 'farmer_identity') AS identity_order,
-        max(section_order) FILTER (WHERE section_id = 'farmer_personal_details') AS details_order,
-        max(section_order) FILTER (WHERE section_id = 'farmer_photo') AS photo_order
+        max(section_order) FILTER (WHERE section_id = 'farmer_location') AS location_order,
+        max(section_order) FILTER (WHERE section_id = 'farmer_personal_details') AS details_order
       FROM "public"."g2p_intake_form_ui_tab_sections"
       WHERE tab_id = 'a1a4d25a-1cd4-4356-abac-72482721'
     ) o
-    WHERE NOT (identity_order < details_order AND details_order < photo_order)
+    -- The ODK form's order: consent, household, national ID, location, personal information.
+    WHERE NOT (consent_order < household_order AND household_order < identity_order
+               AND identity_order < location_order AND location_order < details_order)
   ) THEN
-    RAISE EXCEPTION 'Farmer intake Personal Information sections are out of order before photo';
+    RAISE EXCEPTION 'Farmer intake sections are not in the ODK form''s order (consent, household, identity, location, personal information)';
   END IF;
 END $$;
 
@@ -452,10 +460,9 @@ BEGIN
     SELECT 1 FROM public.g2p_register_sections s,
       jsonb_path_query(s.section_ui_schema,
         'lax $.** ? (@."column-key" == "year_of_acquisition" || @."widget-id" == "year_of_acquisition")') w
-    WHERE (w #>> '{widget-data-validation,min}') IS DISTINCT FROM '1900'
-       OR (w #>> '{widget-data-validation,max}') IS DISTINCT FROM EXTRACT(YEAR FROM CURRENT_DATE)::integer::text
+    WHERE (w #>> '{widget-data-format,dateConstraint}') IS DISTINCT FROM 'past-only'
   ) THEN
-    RAISE EXCEPTION 'Year of Acquisition widgets must allow 1900 through the current year';
+    RAISE EXCEPTION 'Year of Acquisition widgets must block future dates';
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.g2p_register_sections s,
@@ -549,9 +556,9 @@ BEGIN
   SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
   FROM "public"."g2p_register_sections" s
   WHERE s.section_id = ANY (pg_temp.oan_section_ids())
-    AND jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@."widget-id" == "local_language")');
+    AND jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@."widget-id" == "language_spoken")');
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'The second language question is retired; the farmer has one language: %', found;
+    RAISE EXCEPTION 'The farmer''s language is asked as the ODK form asks it (mother tongue and local language), not as one question: %', found;
   END IF;
 END $$;
 
@@ -674,24 +681,46 @@ BEGIN
     RAISE EXCEPTION 'Fields every farmer must have are not required in the section metadata: %', found;
   END IF;
 
-  -- Nothing else is required, and no rule makes a field required: a field is
-  -- mandatory only where Gen1 makes it so (the names above; a land row's
-  -- ownership type and area; a crop; a livestock row's type and number; a
-  -- phone row's number and type), plus the parent link and the land unit.
+  -- Nothing else is required: a field is mandatory where the ODK form (farmer_profile 2.4.4)
+  -- makes it so and the web can say it the same way, always or by a "require" rule on an answer of
+  -- the same section or row; plus Gen1's names, a crop, a livestock row's type and number, a phone
+  -- row's number and type, the parent link and the land unit.
   SELECT string_agg(DISTINCT s.section_id || '.' || COALESCE(w->>'widget-id', w->>'column-key'), ', ') INTO found
   FROM public.g2p_register_sections s,
     jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-required" == true)') w
   WHERE COALESCE(w->>'widget-id', w->>'column-key') NOT IN
-    ('first_name', 'middle_name', 'link_internal_record_id', 'land_ownership_type', 'land_size', 'unit',
-     'commodity', 'livestock_type', 'head_count', 'phone_number', 'phone_type');
+    ('first_name', 'middle_name', 'last_name', 'link_internal_record_id', 'land_ownership_type', 'unit',
+     'commodity', 'livestock_type', 'head_count', 'phone_number', 'phone_type', 'consent_form',
+     'is_household_head', 'is_psnp_user', 'has_national_id',
+     'knows_exact_birth_date', 'farmer_geo_hierarchy', 'mother_tongue', 'gender',
+     'farming_type', 'marital_status', 'education_level', 'income_sources', 'land_kebele',
+     'access_to_finance', 'has_personal_phone',
+     -- ODK 2.4.4 requires a phone (the primary or the other number). The pinned latitude is required
+     -- by a rule below (only for a farmer entered on the web). The Local Language is optional in
+     -- 2.4.4, so it is not here.
+     'phones_table');
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'Fields that Gen1 does not require are required in the section metadata: %', found;
+    RAISE EXCEPTION 'Fields that the ODK form does not require are required in the section metadata: %', found;
   END IF;
-  SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
-  FROM public.g2p_register_sections s
-  WHERE jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@.action == "require")');
+  SELECT string_agg(DISTINCT s.section_id || '.' || COALESCE(w->>'widget-id', w->>'column-key'), ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema, 'lax $.** ? (exists(@."widget-data-options".actions[*] ? (@.action == "require")))') w
+  WHERE COALESCE(w->>'widget-id', w->>'column-key') NOT IN
+    ('foundational_id', 'rid', 'birth_date', 'estimated_age',
+     'source_of_income_other', 'finance_access_types', 'land_id', 'land_size', 'relationship_to_head',
+     'other_language', 'other_local_language',
+     -- ODK 2.4.4: the Amharic names when the Local Language is Amharic, the
+     -- livestock types for livestock farming (the commodities are not required: the form hides an other
+     -- farmer's crop section), a land's certificate for an owner or a
+     -- tenant, and "another farmer in the household" of a household head. The names in the farmer's
+     -- language are optional: 2.4.4 asks them only for a language that is neither empty nor Amharic,
+     -- which one condition cannot say, and a migrated farmer without a language must not be held.
+     'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic',
+     'livestock_types_owned', 'certificate_storage_id', 'other_farmer_in_household',
+     -- the map pin of a farmer entered on the web; an ODK or imported record holds what its source asked.
+     'farmer_latitude');
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'Sections with a "require" rule, which Gen1 has no counterpart for: %', found;
+    RAISE EXCEPTION 'Fields with a "require" rule that the ODK form has no counterpart for: %', found;
   END IF;
 
   -- No field of the membership, documents or photo sections is required.

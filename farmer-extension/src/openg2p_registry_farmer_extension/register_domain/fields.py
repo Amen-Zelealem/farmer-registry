@@ -167,8 +167,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         # Each Fayda identifier's status, description and expiry date, as the previous
         # registry kept them on the ID (g2p.reg.id: status, description, expiry_date): the
         # FAN's status and expiry date are above. Set by the migration and the integrations,
-        # never by staff: the FAN's and the RID's are shown read-only in the data migration
-        # section (register-metadata/g2p_register_sections.sql); the FIN's are hidden, like the FIN itself.
+        # never by staff: the FAN's and the RID's are shown read-only in National ID Information
+        # (register-metadata/g2p_register_sections.sql); the FIN's are hidden, like the FIN itself.
         "foundational_id_description": (Text, str),
         "fin_status": (String, str),
         "fin_description": (Text, str),
@@ -176,6 +176,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "rid_status": (String, str),
         "rid_description": (Text, str),
         "rid_expiry_date": (Date, date),
+        "rid_validated": (Boolean, bool),
+        "rid_response": (String, str),
         # The source databases the record was imported or enriched from (Gen1's "Source
         # DBs"). import_source above is how the record came in (ODK, Pula, ...): one value.
         "import_sources": (JSON, list[str]),

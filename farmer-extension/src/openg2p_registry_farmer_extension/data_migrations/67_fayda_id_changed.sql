@@ -44,6 +44,8 @@ BEGIN
     NEW.rid_status := NULL;
     NEW.rid_description := NULL;
     NEW.rid_expiry_date := NULL;
+    NEW.rid_validated := NULL;
+    NEW.rid_response := NULL;
   END IF;
   RETURN NEW;
 END $$;
@@ -57,7 +59,7 @@ DECLARE
                          'enrichment_status', 'enrichment_remark',
                          'foundational_id_status', 'foundational_id_description', 'foundational_id_expiry_date',
                          'fin_status', 'fin_description', 'fin_expiry_date',
-                         'rid_status', 'rid_description', 'rid_expiry_date'];
+                         'rid_status', 'rid_description', 'rid_expiry_date', 'rid_validated', 'rid_response'];
 BEGIN
   FOREACH t IN ARRAY ARRAY['g2p_register_farmers', 'g2p_intake_form_farmers'] LOOP
     IF (SELECT count(*) FROM information_schema.columns

@@ -1218,15 +1218,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.legacy_id",
          "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "9055ab43-c85d-4833-bd00-ca657bb72644.legacy_id", "operator": "notEquals", "value": "__never__"}}]}
-        },
-        {
-         "widget": "date",
-         "widget-id": "rid_expiry_date",
-         "widget-type": "input",
-         "widget-label": "rid_expiry_date",
-         "widget-readonly": true,
-         "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.rid_expiry_date",
-         "widget-data-format": {"dateFormat": "DD/MM/YYYY"}
         }
        ],
        "panel-id": "farmer_data_migration_col_1",
@@ -4853,6 +4844,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.fayda_response", "operator": "notEquals", "value": "__never__"}}]}
         },
 {
+       "widget": "date",
+       "widget-id": "national_id_rid_expiry_date",
+       "widget-type": "input",
+       "widget-label": "rid_expiry_date",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.rid_expiry_date",
+       "widget-data-format": {"dateFormat": "DD/MM/YYYY"},
+       "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.rid_expiry_date", "operator": "notEquals", "value": "__never__"}}]}
+      },
+      {
        "widget": "text",
        "widget-id": "national_id_rid_status",
        "widget-type": "input",
@@ -4861,6 +4863,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.rid_status",
        "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.rid_status", "operator": "notEquals", "value": "__never__"}}]}
+      },
+      {
+       "widget": "select",
+       "widget-id": "national_id_rid_validated",
+       "widget-type": "input",
+       "widget-label": "rid_validated",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.rid_validated",
+       "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]},
+       "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.rid_validated", "operator": "notEquals", "value": "__never__"}}]}
       },
       {
        "widget": "text",
@@ -4874,23 +4887,13 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
       },
       {
        "widget": "text",
-       "widget-id": "national_id_fin_status",
+       "widget-id": "national_id_rid_response",
        "widget-type": "input",
-       "widget-label": "fin_status",
+       "widget-label": "rid_response",
        "widget-readonly": true,
        "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.fin_status",
-       "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.fin_status", "operator": "notEquals", "value": "__never__"}}]}
-      },
-      {
-       "widget": "text",
-       "widget-id": "national_id_fin_description",
-       "widget-type": "input",
-       "widget-label": "fin_description",
-       "widget-readonly": true,
-       "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.fin_description",
-       "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.fin_description", "operator": "notEquals", "value": "__never__"}}]}
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.rid_response",
+       "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.rid_response", "operator": "notEquals", "value": "__never__"}}]}
       }
      ],
      "panel-id": "farmer_identity_col_2",

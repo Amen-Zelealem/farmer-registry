@@ -248,7 +248,17 @@ class NidpLookupTest(unittest.TestCase):
         identity = self.identity((200, answer(id_=RID)), value={'farmer_identity': [{'rid': RID}]})
         self.assertEqual(json.loads(self.stub.requests[0].content)['request'], [{'id': RID}])
         self.assertEqual((identity['rid_status'], identity['foundational_id']), ('valid', FAN))
+        self.assertEqual((identity['rid_validated'], identity['rid_response']), (True, 'PROCESSED'))
         self.assertNotIn('fin', identity)
+
+    def test_a_rid_check_is_the_rids_own_result_too(self):
+        identity = self.identity((200, answer('REJECTED', data=None, message='nope', id_=RID)),
+                                 value={'farmer_identity': [{'rid': RID}]})
+        self.assertEqual({k: identity[k] for k in ('rid_validated', 'rid_response', 'rid_status', 'rid_description')},
+                         {'rid_validated': False, 'rid_response': 'REJECTED', 'rid_status': 'invalid',
+                          'rid_description': 'nope'})
+        unanswered = self.identity(httpx.ConnectError('down'), value={'farmer_identity': [{'rid': RID}]})
+        self.assertEqual((unanswered['rid_validated'], unanswered['rid_response']), (False, 'NIDP_ERROR'))
 
     def test_the_fan_is_asked_before_the_fin(self):
         identity = self.identity((200, answer('REJECTED', data=None, message='nope', id_=FAN)),

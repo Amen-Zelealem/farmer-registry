@@ -1168,6 +1168,8 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "production_type": "Production type",
  "request_created": "Request created",
  "rid_description": "RID description",
+ "rid_validated": "RID validated",
+ "rid_response": "RID response",
  "fin_status": "FIN status",
  "fin_description": "FIN description",
  "rid_expiry_date": "RID expiry date",

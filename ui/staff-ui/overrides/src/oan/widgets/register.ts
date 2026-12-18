@@ -4,6 +4,7 @@ import { AGE_FROM_BIRTH_DATE_WIDGET, AgeFromBirthDateWidget } from './AgeFromBir
 import { DOCUMENT_SLOT_VARIANT, DOCUMENTS_VARIANT, DocumentsWidget } from './DocumentsWidget';
 import { EnumeratorPositionWidget } from './EnumeratorPositionWidget';
 import { FAYDA_ID_WIDGET, FaydaIdWidget } from './FaydaIdWidget';
+import { EthiopianTwinWidget } from './EthiopianTwinWidget';
 import { FileCellWidget } from './FileCellWidget';
 import { FARMER_PHOTO_VARIANT, FarmerPhotoWidget } from './FarmerPhotoWidget';
 import { GeoPointWidget } from './GeoPointWidget';
@@ -45,13 +46,14 @@ function FileOrVariant(props: Props) {
 
 widgetRegistry.register({ widget: 'file', component: FileOrVariant });
 
-// Dates use upstream's date widget, set to the Ethiopian calendar in metadata
-// ("widget-data-format": {"calendar": "ethiopic"}, register-metadata/g2p_register_sections.sql).
+// Dates use upstream's date widget, set to the Gregorian calendar in metadata
+// ("widget-data-format": {"calendar": "gregory"}, register-metadata/g2p_register_sections.sql).
 
 // OAN's own widget types. A widget with an object "widget-data-path" saves
 // every field it names (sectionSnapshot.ts), so each of these saves its pair
 // or set of fields with the section. A table cell widget gets the cell value
 // and onChange from the table.
+widgetRegistry.register({ widget: 'oan-ethiopian-twin', component: EthiopianTwinWidget as never });
 widgetRegistry.register({ widget: 'oan-file-cell', component: FileCellWidget as never });
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
 widgetRegistry.register({ widget: 'oan-enumerator-position', component: EnumeratorPositionWidget as never });

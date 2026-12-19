@@ -23,12 +23,10 @@ def test_the_seed_holds_openg2p_folders_only():
 
 
 def test_the_normal_and_migration_intake_forms_show_the_same_sections():
-    """The migration form is the normal one plus the data migration related fields, minus the Farmer photo
-    section (the photo is shown in those fields); both are rows."""
+    """The migration form is the normal one plus, at its end, farm inputs and the data migration related fields."""
     normal = definitions.attached("a1a4d25a-1cd4-4356-abac-72482721")
     migration = definitions.attached("b447ab26-cef8-4fee-b7d6-b9165c066da3")
-    assert "farmer_photo" in normal and "farmer_photo" not in migration
-    assert migration == [s for s in normal if s != "farmer_photo"] + ["farmer_data_migration"]
+    assert migration == normal + ["farmer_farm_inputs_intake", "farmer_data_migration"]
     assert "farmer_data_migration" not in normal
 
 

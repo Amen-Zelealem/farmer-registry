@@ -148,7 +148,6 @@
 
 {#- One record each in the single-record sections, as the ODK intake sends them (odk/transform.py): the platform
     refuses an intake whose subject section holds no record, so an empty answer is an empty record. -#}
-{% set documents = [{'identity_document_type': mds('identity_document_type', cell['identity_document_type'])}] if cell.get('identity_document_type') else [{}] %}
 
 {{ {
   'farmer_household_lookup': [{'is_household_head': is_head}],
@@ -162,8 +161,6 @@
   'farmer_location': [geo],
   'farmer_lands': lands,
   'farmer_crops_intake': [],
-  'farmer_farm_inputs_intake': [],
   'farmer_livestock_intake': [],
   'farmer_membership': [membership],
-  'farmer_documents': documents,
 } | tojson }}

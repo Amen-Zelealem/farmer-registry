@@ -173,7 +173,7 @@ BEGIN
     ('farmer_personal_details', 'birth_date'),
     ('farmer_socio_economic_health', 'marital_status'),
     ('farmer_socio_economic_health', 'education_level'),
-    ('farmer_data_migration', 'farmer-photo'),
+    ('farmer_identity', 'farmer-photo'),
     ('farmer_household_lookup', 'is_psnp_user'),
     ('farmer_consent', 'consent_form'),
     ('farmer_membership', 'primary_commodity'),
@@ -254,7 +254,7 @@ BEGIN
                ('farmer_membership'), ('farmer_lands'), ('farmer_livestock_intake'),
                ('farmer_farm_inputs_intake'), ('farmer_consent'),
                ('household_information'), ('farmer_location'), ('farmer_crops_intake'),
-               ('farmer_phones'), ('farmer_documents'),
+               ('farmer_phones'),
                ('farmer_data_migration')) e(section_id)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" t WHERE t.section_id = e.section_id);
   IF missing IS NOT NULL THEN
@@ -609,12 +609,12 @@ BEGIN
     RAISE EXCEPTION 'The Fayda ID must take a 16-digit FAN only: %', found;
   END IF;
 
-  -- FIN and its status, description and expiry date: kept, never shown (the
-  -- FIN's 12-digit rule is on the server, coded_values.fin_problem).
+  -- The FIN itself: kept, never shown (its 12-digit rule is on the server,
+  -- coded_values.fin_problem). Its check details are in the data migration related fields.
   SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
   FROM public.g2p_register_sections s,
-    jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@.widget != null && (@."widget-id" like_regex "^fin(_status|_description|_expiry_date)?$"
-                                                          || @."column-key" like_regex "^fin(_status|_description|_expiry_date)?$"))') w;
+    jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@.widget != null && (@."widget-id" like_regex "^fin$"
+                                                          || @."column-key" like_regex "^fin$"))') w;
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'The FIN is not shown on any screen: %', found;
   END IF;
@@ -695,6 +695,15 @@ BEGIN
      'knows_exact_birth_date', 'farmer_geo_hierarchy', 'mother_tongue', 'gender',
      'farming_type', 'marital_status', 'education_level', 'income_sources', 'land_kebele',
      'access_to_finance', 'has_personal_phone',
+     -- "Another farmer in the household?" is shown only to a household head, who must answer it (ODK 2.4.4);
+     -- required by its flag as well as its rule, so the radio offers no "no answer" choice.
+     'other_farmer_in_household',
+     -- Another land owner in the household: answered Yes or No on Farmer registration (it starts at No); the
+     -- data migration form asks it optionally (register_domain/services/migration_form.py).
+     'other_land_owner',
+     -- The household's size and its male and female members, which the household's server rule requires
+     -- (g2p_register_domain_service_household.py).
+     'size_of_group', 'number_of_male_members', 'number_of_female_members',
      -- ODK 2.4.4 requires a phone (the primary or the other number). The pinned latitude is required
      -- by a rule below (only for a farmer entered on the web). The Local Language is optional in
      -- 2.4.4, so it is not here.

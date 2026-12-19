@@ -213,9 +213,15 @@ WHERE u."tab_section_id" = r.upstream_tab_section_id
 DELETE FROM "public"."g2p_intake_form_ui_tab_sections"
 WHERE "tab_id" = 'a1a4d25a-1cd4-4356-abac-72482721' AND "section_id" = 'farmer_data_migration';
 
--- The farmer photo is in the data migration related fields of the migration form, where the Farmer photo
--- section is off. The registration form keeps the section (web entry only; ODK sends no photo).
-DELETE FROM "public"."g2p_intake_form_ui_tab_sections" WHERE "tab_section_id" = 'farmer_migration_intake__farmer_photo';
+-- The farmer photo is in National ID Information, after the FAN and RID, on both intake forms: the Farmer
+-- photo section is off both (the section stays: ingestion moves its photo into the identity row).
+DELETE FROM "public"."g2p_intake_form_ui_tab_sections"
+WHERE "tab_section_id" IN ('farmer_migration_intake__farmer_photo', 'farmer_intake__farmer_photo');
+
+-- The Documents section is off both intake forms: a farmer's documents are added on the record (its Documents
+-- section stays there). The ODK and file import templates no longer send it.
+DELETE FROM "public"."g2p_intake_form_ui_tab_sections"
+WHERE "tab_section_id" IN ('farmer_intake__farmer_documents', 'farmer_migration_intake__farmer_documents');
 
 -- The ODK form does not ask the email address: the Email section is off both intake forms (it stays on the record).
 DELETE FROM "public"."g2p_intake_form_ui_tab_sections"
@@ -226,3 +232,8 @@ WHERE "tab_section_id" IN ('farmer_intake__farmer_email', 'farmer_migration_inta
 DELETE FROM "public"."g2p_intake_form_ui_tab_sections"
 WHERE "tab_section_id" IN ('farmer_intake__farmer_reference_id', 'farmer_migration_intake__farmer_reference_id');
 DELETE FROM "public"."g2p_register_ui_tab_sections" WHERE "tab_section_id" = 'farmer_farmer_tab__farmer_reference_id';
+
+-- Farm inputs (Agricultural Input, Access to Resource and Access to Finance) is asked on the data migration form
+-- only, at its end: ODK, Pula, file import and imported records no longer send it (their templates leave it out).
+DELETE FROM "public"."g2p_intake_form_ui_tab_sections"
+WHERE "tab_section_id" = 'farmer_intake__farmer_farm_inputs_intake';

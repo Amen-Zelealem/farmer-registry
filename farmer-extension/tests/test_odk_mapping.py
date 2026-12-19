@@ -32,7 +32,7 @@ def example():
 def test_prepared_sections_render_as_native_json_with_mds_codes_and_exact_roster():
     sections = intake_sections(example())
     template = Environment(undefined=StrictUndefined).from_string((ROOT/"src/openg2p_registry_farmer_extension/templates/odk_to_farmer_intake.j2").read_text())
-    assert json.loads(template.render(expanded={"oan_intake_sections":sections})) == sections
+    assert json.loads(template.render(expanded={"oan_intake_sections":sections})) == {k:v for k,v in sections.items() if k not in ('farmer_documents','farmer_farm_inputs_intake')}
     assert set(sections) == set(SECTIONS) and len(SECTIONS) == 15
     assert sections['farmer_identity'][0]['fin'] == '001234567890'  # a FIN: the Fayda ID takes the FAN only
     assert sections['farmer_phones'][0]['country_code'] == 'ET'

@@ -149,11 +149,11 @@ def test_the_farmer_sections_carry_the_person_and_their_farm(loader):
     assert s["farmer_location"][0]["geo_code_hierarchy_json"]["hierarchy"][-1]["level_value_id"] == "ET01010102"
     assert all(r["link_internal_record_id"] == farmer_id and "land_ref" not in r for r in s["farmer_lands"])
     assert [r.get("area_in_hectare") for r in s["farmer_lands"]] == [0.5, None]
-    # Crop, livestock and farm-input rows belong to the farmer, as the intake form requires.
-    for section in ("farmer_crops_intake", "farmer_livestock_intake", "farmer_farm_inputs_intake"):
+    # Crop and livestock rows belong to the farmer, as the intake form requires.
+    for section in ("farmer_crops_intake", "farmer_livestock_intake"):
         assert s[section] and all(r["link_internal_record_id"] == farmer_id and "land_ref" not in r for r in s[section])
     assert s["farmer_membership"][0]["link_internal_record_id"] == farmer_id
-    assert s["farmer_documents"] == [{"internal_record_id": farmer_id, "identity_document_type": "FAYDA"}]
+    assert "farmer_documents" not in s
     child = plan(loader)[1]["sections"]
     assert "farmer_lands" not in child and "farmer_membership" not in child
 

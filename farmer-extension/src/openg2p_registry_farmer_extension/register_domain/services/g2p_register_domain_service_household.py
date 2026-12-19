@@ -5,7 +5,7 @@ from openg2p_registry_core.services import G2PRegisterDomainService
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from .domain_validation_utils import as_bool, as_int, fallback_record_name, is_blank, validation_error
+from .domain_validation_utils import as_int, fallback_record_name, is_blank, validation_error
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -15,7 +15,6 @@ _REQUIRED_FIELDS = {
     "size_of_group": "Size of Group",
     "number_of_male_members": "Number of Male Members",
     "number_of_female_members": "Number of Female Members",
-    "other_land_owner": "Other Land Owner",
 }
 
 
@@ -50,8 +49,6 @@ class G2PRegisterDomainServiceHousehold(G2PRegisterDomainService):
         ]
         if missing:
             validation_error(f"Required household fields missing: {', '.join(missing)}")
-        if as_bool(record.get("other_land_owner")) is None:
-            validation_error("other_land_owner must be Yes or No")
 
     def _validate_household_size(self, record: dict) -> None:
         size_of_group = as_int(record.get("size_of_group"))

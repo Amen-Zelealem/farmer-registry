@@ -22,7 +22,8 @@ async def main():
         d={"basic_info":{"personal_info":{"first_name_english":"Synthetic","father_name_english":"ODK","grandfather_name_english":"Check","gender":"male","date_of_birth":"1980-01-01"}},"household_questions":{"household_head":"yes"},"national_id_section":{"national_fan":"0099000001234567","national_fin":"009900000123","identity_document_type":"FAYDA","identity_document":document_id},"land_info":{"land_info_repeat":[{"land_id":"PLOT-1","oan_land_id":str(uuid4()),"land_ownership":"owner","total_land_area":1.0}]},"crop_information":{"crop_repeat":[{"crop_name_rep":"wheat","crop_season":"meher"}]}}
         classified=SimpleNamespace(register_id="a1a4d25a-1cd4-4356-abac-985a0b3c6bcd",intake_form_id="a1a4d25a-1cd4-4356-abac-8782382649",partner_id=None)
         sections=await worker._get_ordered_form_sections(classified.intake_form_id,session)
-        transformed=worker._validate_transformed_data_json(classified,SimpleNamespace(transformed_data_json=intake_sections(d)),sections)
+        data=intake_sections(d);data.pop("farmer_documents",None);data.pop("farmer_farm_inputs_intake",None)  # as the ODK template does: not on the form
+        transformed=worker._validate_transformed_data_json(classified,SimpleNamespace(transformed_data_json=data),sections)
         submission_id=await worker._create_submission_async(classified,session)
         await worker._save_sections_async(submission_id,classified,sections,transformed,session)
         farmer=(await session.execute(select(G2PIntakeFormFarmer).where(G2PIntakeFormFarmer.submission_id==submission_id))).scalar_one()
@@ -31,8 +32,8 @@ async def main():
         docs=(await session.execute(select(G2PIntakeFormSectionDocuments).where(G2PIntakeFormSectionDocuments.submission_id==submission_id))).scalars().all()
         assert (farmer.foundational_id,farmer.fin)==("0099000001234567","009900000123")  # the FAN is the Fayda ID, the FIN is fin
         assert crop.link_internal_record_id==land.internal_record_id
-        assert len(docs)==1 and docs[0].label=="identity_document_1" and docs[0].section_id=="farmer_documents"
+        assert docs==[]  # the Documents section is not on the intake form
         await session.rollback()
         assert await session.get(G2PRegistryDocument,document_id) is None
-        print(json.dumps({"native_worker_save":"PASS","sections":len(sections),"land_link":True,"scoped_identity_document":True,"rolled_back":True,"finalized":False}))
+        print(json.dumps({"native_worker_save":"PASS","sections":len(sections),"land_link":True,"identity_document_attached":False,"rolled_back":True,"finalized":False}))
 asyncio.run(main())

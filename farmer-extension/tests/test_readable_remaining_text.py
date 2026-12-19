@@ -43,7 +43,7 @@ def test_task_and_history_words_are_sentence_case():
 
 def test_the_fourth_pass_labels_say_what_the_field_holds():
     block = _DOMAIN
-    assert block["other_land_owner"] == "Another land owner in the household"
+    assert block["other_land_owner"] == "Other land owner"
     assert block["enumerator_accuracy"] == "GPS accuracy when collected (m)"
     assert block["farmer_document"] == "Farmer or cooperative document"
     assert block["total_land_crop_sharing_area"] == "Crop-sharing or other land (ha)"

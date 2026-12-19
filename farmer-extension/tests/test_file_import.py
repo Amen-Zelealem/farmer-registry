@@ -25,8 +25,7 @@ REQUIRED = {'first_name', 'last_name', 'gender', 'is_household_head'}
 BASE = {'first_name': 'Sample', 'last_name': 'Farmer', 'gender': 'MALE', 'is_household_head': 'yes'}
 SECTIONS = ("farmer_household_lookup", "farmer_identity", "farmer_personal_details", "farmer_photo", "farmer_phones",
             "farmer_socio_economic_health", "household_information", "hh_members", "farmer_location", "farmer_lands",
-            "farmer_crops_intake", "farmer_farm_inputs_intake", "farmer_livestock_intake", "farmer_membership",
-            "farmer_documents")
+            "farmer_crops_intake", "farmer_livestock_intake", "farmer_membership")
 
 
 def sql(folder, name):
@@ -119,8 +118,7 @@ def test_every_column_is_read_and_the_sections_are_the_odk_intake_sections():
     land = result['farmer_lands'][0]
     assert re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}', land['internal_record_id'])
     assert (land['land_size'], land['unit'], land['land_ownership_type'], land['farming_type']) == (1.5, 'HECTARE', 'owner', 'crop_farming')
-    assert result['farmer_documents'] == [{'identity_document_type': 'FAYDA'}]
-    for section in ('farmer_crops_intake', 'farmer_farm_inputs_intake', 'farmer_livestock_intake'):
+    for section in ('farmer_crops_intake', 'farmer_livestock_intake'):
         assert result[section] == []
 
 
@@ -270,6 +268,5 @@ def test_a_minimal_row_sends_one_record_in_every_single_record_section():
     # ODK intake sends them; an empty answer is an empty record.
     result = render({**BASE, 'is_household_head': 'no'})
     for section in ('farmer_household_lookup', 'farmer_identity', 'farmer_personal_details', 'farmer_photo',
-                    'farmer_socio_economic_health', 'farmer_location', 'farmer_membership', 'farmer_documents'):
+                    'farmer_socio_economic_health', 'farmer_location', 'farmer_membership'):
         assert len(result[section]) == 1, section
-    assert result['farmer_documents'] == [{}]

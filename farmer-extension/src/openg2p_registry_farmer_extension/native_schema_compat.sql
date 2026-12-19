@@ -29,6 +29,8 @@ BEGIN
       EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS psut varchar(100)', prefix || 'farmers');
       EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS odk_member_id varchar', prefix || 'farmers');
       EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS rid_validated boolean', prefix || 'farmers');
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS fin_validated boolean', prefix || 'farmers');
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS fin_response varchar', prefix || 'farmers');
       EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS rid_response varchar', prefix || 'farmers');
     END IF;
     IF to_regclass('public.' || prefix || 'lands') IS NOT NULL THEN

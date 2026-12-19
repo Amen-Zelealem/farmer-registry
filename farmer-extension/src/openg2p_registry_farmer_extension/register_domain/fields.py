@@ -173,6 +173,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "fin_status": (String, str),
         "fin_description": (Text, str),
         "fin_expiry_date": (Date, date),
+        "fin_validated": (Boolean, bool),
+        "fin_response": (String, str),
         "rid_status": (String, str),
         "rid_description": (Text, str),
         "rid_expiry_date": (Date, date),

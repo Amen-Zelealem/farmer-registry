@@ -101,6 +101,7 @@ class NidpLookupTest(unittest.TestCase):
             'fin': FIN, 'pula_id': 'P1', 'foundational_id': FAN, 'has_national_id': True,
             'fayda_validated': True, 'fayda_response': 'PROCESSED', 'foundational_id_status': 'valid',
             'foundational_id_expiry_date': '2027-12-12', 'fin_status': 'valid', 'fin_description': 'ok',
+            'fin_validated': True, 'fin_response': 'PROCESSED',
             'enrichment_status': 'COMPLETED', 'enrichment_remark': 'Fayda: verified',
             'record_image_document_id': 'doc-1'}])
         self.assertEqual(result['farmer_personal_details'], [{

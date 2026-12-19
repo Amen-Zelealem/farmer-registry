@@ -124,7 +124,7 @@ def test_the_migration_check_fields_are_read_only_where_staff_check_them():
     for field in ("legacy_state", "registration_date", "occupation"):
         assert own[field] == f"{FARMER}.{field}", field
     # Internal, or hidden for another reason (the FIN stays hidden; disability is not migrated).
-    assert not {"odk_instance_id", "is_duplicated", "national_id_masked", "fin_expiry_date", "is_disabled"} & _shown()
+    assert not {"odk_instance_id", "is_duplicated", "national_id_masked", "is_disabled"} & _shown()
 
 
 def test_the_phones_table_shows_the_collection_date():
@@ -243,9 +243,8 @@ def test_the_fan_and_rid_details_are_shown_read_only_and_the_fin_details_are_not
     order = [path.split(".")[-1] for path in (w.get("widget-data-path") for w in _widgets(_section("farmer_identity")[3]))
              if isinstance(path, str) and path.split(".")[-1].startswith("rid_")]
     assert order == ["rid_expiry_date", "rid_status", "rid_validated", "rid_description", "rid_response"]  # as the Fayda ID's
-    assert not {"fin_status", "fin_description", "fin_expiry_date"} & _shown()
-    assert not {"fin_status", "fin_description", "fin_expiry_date"} & set(shown)
-    assert "^fin(_status|_description|_expiry_date)?$" in (CHECKS / "90_checks.sql").read_text(encoding="utf-8")
+    assert "fin" not in _shown()  # the FIN itself; its details are in the data migration related fields
+    assert '"^fin$"' in (CHECKS / "90_checks.sql").read_text(encoding="utf-8")
 
 
 def test_the_fan_and_rid_details_have_labels():

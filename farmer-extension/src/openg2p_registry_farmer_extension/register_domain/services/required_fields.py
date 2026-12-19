@@ -36,6 +36,7 @@ from openg2p_registry_farmer_extension.register_domain.services.domain_validatio
     validation_error,
 )
 
+from .migration_form import for_form
 from .form_integrity import (
     OPTIONAL_HOUSEHOLD_REGISTERS,
     _Messages,
@@ -137,13 +138,13 @@ class RequiredFieldsMixin:
                 record[field] = None
 
     async def refuse_missing_on_save(
-        self, submission_id, section_id, section_payload, section_register_id, documents, session
+        self, submission_id, section_id, section_payload, section_register_id, documents, session, form_id=None
     ) -> None:
         """Raise the platform validation error naming the section's required
         fields that are empty, as the staff UI evaluates them."""
         section = await self._get_section_or_error(section_id, session)
         surviving = [dict(r) for r in (section_payload or []) if (r or {}).get("edit_action") != "DELETE"]
-        schema = section.section_ui_schema or {}
+        schema = for_form(form_id, section.section_ui_schema) or {}
         existing = {}
         if submission_id:
             intake_class = await self._resolve_intake_form_class(section_register_id, session)
@@ -207,7 +208,7 @@ class RequiredFieldsMixin:
             await self.blank_hidden_on_save(
                 submission_id, section_id, section_payload, section_register_id, session)
             await self.refuse_missing_on_save(
-                submission_id, section_id, section_payload, section_register_id, documents, session)
+                submission_id, section_id, section_payload, section_register_id, documents, session, form_id=form_id)
         return await super().save_intake_form_submission_with_session(
             submission_id, section_id, section_payload, section_register_id, form_id,
             register_id, created_by, session, documents=documents)

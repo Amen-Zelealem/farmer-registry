@@ -307,9 +307,9 @@ INSERT INTO "public"."g2p_register_schemas" ("register_id","deduplicate_schema",
 ]'),
 ('a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','[
  {"weight": 0.3, "field_name": "first_name", "match_type": "fuzzy"},
- {"weight": 0.2, "field_name": "middle_name", "match_type": "fuzzy"},
+ {"weight": 0.1, "field_name": "middle_name", "match_type": "fuzzy"},
  {"weight": 0.2, "field_name": "last_name", "match_type": "fuzzy"},
- {"weight": 0.3, "field_name": "birth_date", "match_type": "exact"}
+ {"weight": 0.4, "field_name": "birth_date", "match_type": "date_range", "range_days": 7}
 ]','[
  {"order": 1, "field_name": "functional_record_id", "display_label": "Farmer ID"},
  {"order": 2, "field_name": "first_name", "display_label": "First name"},

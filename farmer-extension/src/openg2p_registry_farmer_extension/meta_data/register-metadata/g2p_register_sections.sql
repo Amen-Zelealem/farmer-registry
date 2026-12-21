@@ -1072,7 +1072,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-label": "other_land_owner",
        "widget-readonly": false,
        "widget-required": true,
-       "widget-data-default": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.other_land_owner",
        "widget-data-format": {"layout": "horizontal"},
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}

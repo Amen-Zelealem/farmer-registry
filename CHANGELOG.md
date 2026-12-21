@@ -19,6 +19,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- Household information: "Other land owner" (a required Yes/No radio) has no default. The default No was drawn as
+  ticked but not kept as the answer, so Next reported it required until Yes and then No were clicked; the officer
+  now picks Yes or No, as for the other required radios.
 - The Farmer record shows what the intake forms ask: the Farmer tab lists its sections in the intake order
   (consent, National ID, Fayda ID verification, identity, location, personal, phones, socio economic, GPS, import
   information), and the Documents, Email and Data migration related fields sections are off the record (their

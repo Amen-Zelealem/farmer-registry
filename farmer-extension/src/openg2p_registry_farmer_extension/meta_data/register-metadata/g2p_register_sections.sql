@@ -173,7 +173,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.latitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "allowSigned": true,
         "numericType": "decimal",
         "decimalPlaces": 6,
@@ -191,7 +191,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.longitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "allowSigned": true,
         "numericType": "decimal",
         "decimalPlaces": 6,
@@ -209,7 +209,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.altitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "numericType": "decimal",
         "decimalPlaces": 2,
         "decimalSeparator": ".",
@@ -313,7 +313,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-type": "input",
        "widget-label": "estimated_age",
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.estimated_age",
-       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+       "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       },
       {
        "widget": "select",
@@ -491,7 +491,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.size_of_group",
-       "widget-data-format": {"minimum": 1, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","},
+       "widget-data-format": {"minimum": 1, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","},
        "widget-data-helptext": "size_of_group_helptext"
       },
       {
@@ -502,7 +502,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_children",
-       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+       "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
      "panel-id": "vertical_panel_household_info_1",
@@ -518,7 +518,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_female_members",
-       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+       "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       },
       {
        "widget": "number",
@@ -528,7 +528,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_male_members",
-       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+       "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
      "panel-id": "vertical_panel_household_info_2",
@@ -544,7 +544,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_elderly_members",
-       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+       "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       },
       {
        "widget": "boolean",
@@ -792,7 +792,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": false,
          "widget-data-path": "estimated_age",
-         "widget-data-format": {"textAlign": "right", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "left", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
          "widget-data-helptext": "member_birth_date_or_age",
          "widget-data-validation": {"max": 120, "min": 0},
          "column-visible-in-table": false
@@ -936,7 +936,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.latitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "allowSigned": true,
         "numericType": "decimal",
         "decimalPlaces": 6,
@@ -954,7 +954,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.longitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "allowSigned": true,
         "numericType": "decimal",
         "decimalPlaces": 6,
@@ -972,7 +972,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.altitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "numericType": "decimal",
         "decimalPlaces": 2,
         "decimalSeparator": ".",
@@ -1020,7 +1020,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.size_of_group",
-       "widget-data-format": {"minimum": 1, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","},
+       "widget-data-format": {"minimum": 1, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","},
        "widget-data-helptext": "size_of_group_helptext"
       },
       {
@@ -1031,7 +1031,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_children",
-       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+       "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
      "panel-id": "household_information_col_1",
@@ -1047,7 +1047,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_male_members",
-       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+       "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       },
       {
        "widget": "number",
@@ -1057,7 +1057,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_female_members",
-       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+       "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
      "panel-id": "household_information_col_2",
@@ -1673,7 +1673,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.latitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "numericType": "decimal",
         "decimalPlaces": 6,
         "decimalSeparator": ".",
@@ -1699,7 +1699,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.enumerator_latitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "numericType": "decimal",
         "decimalPlaces": 6,
         "decimalSeparator": ".",
@@ -1726,7 +1726,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.enumerator_longitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "numericType": "decimal",
         "decimalPlaces": 6,
         "decimalSeparator": ".",
@@ -1753,7 +1753,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.enumerator_altitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "numericType": "decimal",
         "decimalPlaces": 1,
         "decimalSeparator": ".",
@@ -1780,7 +1780,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.enumerator_accuracy",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "numericType": "decimal",
         "decimalPlaces": 1,
         "decimalSeparator": ".",
@@ -1932,7 +1932,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.total_land_area",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "numericType": "decimal",
         "decimalPlaces": 6,
         "decimalSeparator": ".",
@@ -1969,7 +1969,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.total_land_owned_area",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "numericType": "decimal",
         "decimalPlaces": 6,
         "decimalSeparator": ".",
@@ -1984,7 +1984,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.total_land_rent_area",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "numericType": "decimal",
         "decimalPlaces": 6,
         "decimalSeparator": ".",
@@ -2005,7 +2005,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.total_land_crop_sharing_area",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "numericType": "decimal",
         "decimalPlaces": 6,
         "decimalSeparator": ".",
@@ -2114,14 +2114,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
-         "column-key": "phone_e164",
-         "widget-type": "input",
-         "widget-label": "phone_number_international",
-         "widget-readonly": true,
-         "widget-data-path": "phone_e164"
-        },
-        {
-         "widget": "text",
          "column-key": "country_code",
          "widget-type": "input",
          "widget-label": "phone_country_code",
@@ -2140,13 +2132,23 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
         },
         {
+         "widget": "text",
+         "column-key": "phone_e164",
+         "widget-type": "input",
+         "widget-label": "phone_number_international",
+         "widget-readonly": true,
+         "widget-data-path": "phone_e164",
+         "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "phone_e164", "operator": "notEmpty"}}]}
+        },
+        {
         "widget": "date",
         "column-key": "date_collected",
         "widget-type": "input",
         "widget-label": "date_collected",
         "widget-readonly": true,
         "widget-data-path": "date_collected",
-        "widget-data-format": {"dateFormat": "DD/MM/YYYY"}
+        "widget-data-format": {"dateFormat": "DD/MM/YYYY"},
+        "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "date_collected", "operator": "notEmpty"}}]}
         }
        ],
        "widget-data-add-label": "add_phone_number",
@@ -2751,7 +2753,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-required": false,
          "widget-data-path": "land_size",
          "widget-data-format": {
-          "textAlign": "right",
+          "textAlign": "left",
           "allowSigned": false,
           "numericType": "decimal",
           "decimalPlaces": 6,
@@ -3147,7 +3149,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "amount_fertilizer_utilized",
          "widget-data-format": {
-          "textAlign": "right",
+          "textAlign": "left",
           "allowSigned": false,
           "numericType": "decimal",
           "decimalPlaces": 3,
@@ -3176,7 +3178,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "amount_pesticide_utilized",
          "widget-data-format": {
-          "textAlign": "right",
+          "textAlign": "left",
           "allowSigned": false,
           "numericType": "decimal",
           "decimalPlaces": 3,
@@ -3205,7 +3207,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "amount_insecticide_utilized",
          "widget-data-format": {
-          "textAlign": "right",
+          "textAlign": "left",
           "allowSigned": false,
           "numericType": "decimal",
           "decimalPlaces": 3,
@@ -3234,7 +3236,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "amount_improved_seed_utilized",
          "widget-data-format": {
-          "textAlign": "right",
+          "textAlign": "left",
           "allowSigned": false,
           "numericType": "decimal",
           "decimalPlaces": 3,
@@ -3399,7 +3401,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "amount_fertilizer_utilized",
          "widget-data-format": {
-          "textAlign": "right",
+          "textAlign": "left",
           "allowSigned": false,
           "numericType": "decimal",
           "decimalPlaces": 3,
@@ -3428,7 +3430,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "amount_pesticide_utilized",
          "widget-data-format": {
-          "textAlign": "right",
+          "textAlign": "left",
           "allowSigned": false,
           "numericType": "decimal",
           "decimalPlaces": 3,
@@ -3457,7 +3459,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "amount_insecticide_utilized",
          "widget-data-format": {
-          "textAlign": "right",
+          "textAlign": "left",
           "allowSigned": false,
           "numericType": "decimal",
           "decimalPlaces": 3,
@@ -3486,7 +3488,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "amount_improved_seed_utilized",
          "widget-data-format": {
-          "textAlign": "right",
+          "textAlign": "left",
           "allowSigned": false,
           "numericType": "decimal",
           "decimalPlaces": 3,
@@ -3714,7 +3716,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.latitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "allowSigned": true,
         "numericType": "decimal",
         "decimalPlaces": 6,
@@ -3732,7 +3734,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.longitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "allowSigned": true,
         "numericType": "decimal",
         "decimalPlaces": 6,
@@ -3750,7 +3752,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.altitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "numericType": "decimal",
         "decimalPlaces": 2,
         "decimalSeparator": ".",
@@ -3855,7 +3857,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-type": "input",
        "widget-label": "estimated_age",
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.estimated_age",
-       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","},
+       "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","},
        "widget-data-options": {
         "action": "disable",
         "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date", "operator": "notEmpty"}
@@ -4127,7 +4129,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.size_of_group",
-       "widget-data-format": {"minimum": 1, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","},
+       "widget-data-format": {"minimum": 1, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","},
        "widget-data-helptext": "size_of_group_helptext"
       },
       {
@@ -4138,7 +4140,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_children",
-       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+       "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
      "panel-id": "vertical_panel_household_info_1",
@@ -4154,7 +4156,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_female_members",
-       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+       "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       },
       {
        "widget": "number",
@@ -4164,7 +4166,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_male_members",
-       "widget-data-format": {"minimum": 0, "textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+       "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
      "panel-id": "vertical_panel_household_info_2",
@@ -4371,7 +4373,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": false,
          "widget-data-path": "estimated_age",
-         "widget-data-format": {"textAlign": "right", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "left", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
          "widget-data-helptext": "member_birth_date_or_age",
          "widget-data-validation": {"max": 120, "min": 0},
          "column-visible-in-table": false
@@ -4550,7 +4552,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.latitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "allowSigned": true,
         "numericType": "decimal",
         "decimalPlaces": 6,
@@ -4568,7 +4570,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.longitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "allowSigned": true,
         "numericType": "decimal",
         "decimalPlaces": 6,
@@ -4586,7 +4588,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.altitude",
        "widget-data-format": {
-        "textAlign": "right",
+        "textAlign": "left",
         "numericType": "decimal",
         "decimalPlaces": 2,
         "decimalSeparator": ".",
@@ -4849,7 +4851,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget": "header-section",
          "widget-id": "farmer-photo",
          "widget-type": "group",
-         "widget-label": "farmer_photo",
          "widget-variant": "oan-farmer-photo",
          "widget-readonly": false,
          "widget-required": false,
@@ -5055,7 +5056,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-required": false,
          "widget-data-path": "land_size",
          "widget-data-format": {
-          "textAlign": "right",
+          "textAlign": "left",
           "allowSigned": false,
           "numericType": "decimal",
           "decimalPlaces": 6,
@@ -5096,7 +5097,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "area_in_hectare",
          "widget-data-format": {
-          "textAlign": "right",
+          "textAlign": "left",
           "numericType": "decimal",
           "decimalPlaces": 6,
           "decimalSeparator": ".",
@@ -5298,7 +5299,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "head_count",
-         "widget-data-format": {"textAlign": "right", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "left", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
          "widget-data-validation": {"min": 0}
         },
         {
@@ -5497,7 +5498,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "head_count",
-         "widget-data-format": {"textAlign": "right", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "left", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
          "widget-data-validation": {"min": 0}
         },
         {
@@ -5685,7 +5686,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "head_count",
-         "widget-data-format": {"textAlign": "right", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "left", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
          "widget-data-validation": {"min": 0}
         },
         {
@@ -5801,7 +5802,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "head_count",
-         "widget-data-format": {"textAlign": "right", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "left", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
          "widget-data-validation": {"min": 0}
         },
         {
@@ -6382,6 +6383,68 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "maxLength": 100,
         "patternMessage": "Use letters only; spaces, apostrophes and hyphens are allowed."
        }
+      },
+      {
+       "widget": "select",
+       "widget-id": "gender",
+       "widget-type": "input",
+       "widget-label": "gender",
+       "widget-required": true,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.gender",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"attribute_id": "GENDER"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       },
+       "widget-data-options": {
+        "action": "disable",
+        "condition": {
+         "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_authentication_status",
+         "value": "SUCCESS",
+         "operator": "equals"
+        }
+       }
+      },
+      {
+       "widget": "radio",
+       "widget-id": "knows_exact_birth_date",
+       "widget-type": "input",
+       "widget-label": "knows_exact_birth_date",
+       "widget-readonly": false,
+       "widget-required": true,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.knows_exact_birth_date",
+       "widget-data-format": {"layout": "horizontal"},
+       "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
+      },
+      {
+       "widget": "date",
+       "widget-id": "birth_date",
+       "widget-type": "input",
+       "widget-label": "birth_date",
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date",
+       "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "dateConstraint": "past-only"},
+       "widget-data-options": {
+        "maxDate": "today",
+        "minDate": "1900-01-01",
+        "actions": [
+         {
+          "action": "disable",
+          "condition": {
+           "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_authentication_status",
+           "value": "SUCCESS",
+           "operator": "equals"
+          }
+         },
+         {
+          "action": "require",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.knows_exact_birth_date", "operator": "equals", "value": true}
+         }
+        ]
+       }
       }
      ],
      "panel-id": "farmer_personal_details_col_1",
@@ -6433,6 +6496,61 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "maxLength": 100,
         "patternMessage": "Use Amharic (Ethiopic script) letters only, with single spaces between words."
        }
+      },
+      {
+       "widget": "oan-ethiopian-twin",
+       "widget-id": "birth_date_ec",
+       "widget-gregorian-field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date",
+       "widget-type": "input",
+       "widget-label": "birth_date_ec",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date_ec",
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "show",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date", "operator": "notEmpty"}
+         }
+        ]
+       }
+      },
+      {
+       "widget": "oan-age-from-birth-date",
+       "widget-id": "age_from_birth_date",
+       "widget-type": "input",
+       "widget-label": "farmer_age",
+       "widget-readonly": false,
+       "widget-required": false,
+       "widget-data-path": {
+        "age": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.estimated_age",
+        "birthDate": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date"
+       }
+      },
+      {
+       "widget": "number",
+       "widget-id": "estimated_age",
+       "widget-type": "input",
+       "widget-label": "farmer_age",
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.estimated_age",
+       "widget-data-format": {"textAlign": "left", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
+       "widget-data-options": {
+        "actions": [
+         {
+          "action": "disable",
+          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date", "operator": "notEmpty"}
+         },
+         {
+          "action": "require",
+          "condition": {
+           "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.knows_exact_birth_date",
+           "operator": "equals",
+           "value": false
+          }
+         }
+        ]
+       },
+       "widget-data-validation": {"max": 122, "min": 0}
       }
      ],
      "panel-id": "farmer_personal_details_col_3",
@@ -6508,129 +6626,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "language": "Amharic",
         "languagePath": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.local_language"
        }
-      }
-     ],
-     "panel-id": "farmer_personal_details_col_2",
-     "panel-orientation": "vertical"
-    },
-    {
-     "widgets": [
-      {
-       "widget": "select",
-       "widget-id": "gender",
-       "widget-type": "input",
-       "widget-label": "gender",
-       "widget-required": true,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.gender",
-       "widget-data-source": {
-        "type": "api",
-        "method": "POST",
-        "params": {"attribute_id": "GENDER"},
-        "service": "attributes",
-        "endpoint": "values",
-        "labelKey": "value_display",
-        "valueKey": "value_code"
-       },
-       "widget-data-options": {
-        "action": "disable",
-        "condition": {
-         "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_authentication_status",
-         "value": "SUCCESS",
-         "operator": "equals"
-        }
-       }
-      },
-      {
-       "widget": "radio",
-       "widget-id": "knows_exact_birth_date",
-       "widget-type": "input",
-       "widget-label": "knows_exact_birth_date",
-       "widget-readonly": false,
-       "widget-required": true,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.knows_exact_birth_date",
-       "widget-data-format": {"layout": "horizontal"},
-       "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
-      },
-      {
-       "widget": "date",
-       "widget-id": "birth_date",
-       "widget-type": "input",
-       "widget-label": "birth_date",
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date",
-       "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "dateConstraint": "past-only"},
-       "widget-data-options": {
-        "maxDate": "today",
-        "minDate": "1900-01-01",
-        "actions": [
-         {
-          "action": "disable",
-          "condition": {
-           "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.last_authentication_status",
-           "value": "SUCCESS",
-           "operator": "equals"
-          }
-         },
-         {
-          "action": "require",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.knows_exact_birth_date", "operator": "equals", "value": true}
-         }
-        ]
-       }
-      },
-      {
-       "widget": "oan-ethiopian-twin",
-       "widget-id": "birth_date_ec",
-       "widget-gregorian-field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date",
-       "widget-type": "input",
-       "widget-label": "birth_date_ec",
-       "widget-readonly": true,
-       "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date_ec",
-       "widget-data-options": {
-        "actions": [
-         {
-          "action": "show",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date", "operator": "notEmpty"}
-         }
-        ]
-       }
-      },
-      {
-       "widget": "oan-age-from-birth-date",
-       "widget-id": "age_from_birth_date",
-       "widget-type": "input",
-       "widget-label": "farmer_age",
-       "widget-readonly": false,
-       "widget-required": false,
-       "widget-data-path": {
-        "age": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.estimated_age",
-        "birthDate": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date"
-       }
-      },
-      {
-       "widget": "number",
-       "widget-id": "estimated_age",
-       "widget-type": "input",
-       "widget-label": "farmer_age",
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.estimated_age",
-       "widget-data-format": {"textAlign": "right", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
-       "widget-data-options": {
-        "actions": [
-         {
-          "action": "disable",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date", "operator": "notEmpty"}
-         },
-         {
-          "action": "require",
-          "condition": {
-           "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.knows_exact_birth_date",
-           "operator": "equals",
-           "value": false
-          }
-         }
-        ]
-       },
-       "widget-data-validation": {"max": 122, "min": 0}
       },
       {
        "widget": "radio",
@@ -6644,7 +6639,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       }
      ],
-     "panel-id": "farmer_personal_details_col_4",
+     "panel-id": "farmer_personal_details_col_2",
      "panel-orientation": "vertical"
     }
    ],

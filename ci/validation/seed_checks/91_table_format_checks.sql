@@ -62,7 +62,7 @@ BEGIN
         'improved_seed_use', 'amount_improved_seed_utilized',
         'access_to_machinery', 'machinery_types', 'access_to_finance', 'finance_access_types',
         'water_sources', 'irrigation_type', 'livestock_water_sources']),
-    ('farmer_phones', ARRAY['is_own_phone', 'phone_type', 'phone_number', 'phone_e164', 'country_code', 'is_primary', 'date_collected'])
+    ('farmer_phones', ARRAY['is_own_phone', 'phone_type', 'phone_number', 'country_code', 'is_primary', 'phone_e164', 'date_collected'])
   ) e(section_id, expected) ON e.section_id = s.section_id
   -- The section's table, wherever it sits (Land Information shows the farmer's NRLAIS orphan flag above it).
   WHERE (SELECT array_agg(c ->> 'column-key' ORDER BY ord)

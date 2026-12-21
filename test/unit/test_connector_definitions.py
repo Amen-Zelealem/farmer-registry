@@ -2,9 +2,13 @@
 import hashlib
 import json
 from pathlib import Path
+import runpy
 import shutil
+import ssl
 import subprocess
+from unittest.mock import Mock
 
+import certifi
 import pytest
 import yaml
 
@@ -21,6 +25,24 @@ def test_apply_definitions_is_the_crop_and_livestock_script():
     content = (CHART / "files/apply_definitions.py").read_bytes()
     assert b"\r" not in content
     assert hashlib.sha256(content).hexdigest() == APPLY_DEFINITIONS_SHA256
+
+
+def test_kubernetes_secret_request_verifies_tls(tmp_path, monkeypatch):
+    shutil.copyfile(certifi.where(), tmp_path / "ca.crt")
+    (tmp_path / "token").write_text("test-token")
+    read_client_secret = runpy.run_path(str(CHART / "files/apply_definitions.py"))["read_client_secret"]
+    monkeypatch.setitem(read_client_secret.__globals__, "SA_DIR", str(tmp_path))
+    request = Mock(return_value=(200, {"data": {"test-key": "Zml4dHVyZQ=="}}))
+    monkeypatch.setitem(read_client_secret.__globals__, "http", request)
+
+    assert read_client_secret({"clientSecret": {"namespace": "test", "name": "test", "key": "test-key"}}) == "fixture"
+
+    assert request.call_args.args == ("GET", "https://kubernetes.default.svc/api/v1/namespaces/test/secrets/test")
+    context = request.call_args.kwargs["context"]
+    assert context.minimum_version >= ssl.TLSVersion.TLSv1_2
+    assert context.check_hostname
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.cert_store_stats()["x509_ca"] > 0
 
 
 @pytest.mark.parametrize("environment", ["dev", "staging"])

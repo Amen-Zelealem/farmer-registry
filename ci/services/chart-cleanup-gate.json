@@ -9,8 +9,7 @@
   "remainingConsumers": [
     "ci/deploy/deploy-rc.sh",
     "ci/deploy/staging.py",
-    "scripts/bump-rp-version.sh",
-    "ci/deploy/staging-legacy.sh"
+    "scripts/bump-rp-version.sh"
   ],
   "requiredEvidence": [
     "explicit-staging-preservation-and-restore",

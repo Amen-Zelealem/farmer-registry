@@ -25,7 +25,6 @@ The layout follows the OpenG2P registry repositories (`OpenG2P/farmer-registry`)
 | `integrations/` | Registry connector adapters |
 | `odk/` | Source XLSForms, form builders and media |
 | `test/` | `unit/` (offline, CI), `integration/` (shell harnesses, disposable DBs), `runtime/` (inside built images), `sanity/` (sanity-tests image) |
-| `performance-testing/` | Load-test plan, Locust workloads, bulk seeding and report tools |
 | `scripts/` | `bump-rp-version.sh`, `uninstall-registry.sh`, doc-link check and live operations tools |
 | `docs/` | Current guides |
 

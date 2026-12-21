@@ -30,5 +30,4 @@ Start with [the current refactor candidate](refactor-candidate.md).
 
 - [Tests and execution environments](testing/README.md)
 - [Sanity end-to-end suite](testing/sanity.md)
-- [Performance testing](../performance-testing/README.md)
 

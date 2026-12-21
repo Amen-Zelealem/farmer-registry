@@ -272,12 +272,13 @@ async def stored_value_problems(records: list[dict], say, register: str = "Farme
     return (await stored_value_check(records, say, register))[0]
 
 
-async def coded_value_problems(records: list[dict], say, register: str = "Farmer") -> list[str]:
+async def coded_value_problems(records: list[dict], say, register: str = "Farmer",
+                               require_fayda: bool = True) -> list[str]:
     """The problems of a register's records' Master Data values; for the Farmer
     also the location and the Fayda answer; for the Farmer and a household member
     the FIN's format."""
     problems = await stored_value_problems(records, say, register)
-    if register == "Farmer":
+    if register == "Farmer" and require_fayda:
         problems += [problem for problem in (fayda_problem(record, say) for record in records) if problem]
     if register in ("Farmer", "HouseholdMember"):
         problems += [problem for problem in (fin_problem(record, say) for record in records) if problem]

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from .domain_validation_utils import as_bool, as_int, fallback_record_name, is_blank, parse_date, validation_error
+from .migration_form import on_migration_form
 from .utils.household_roster import (
     CHANGED_PERSON_KIND_MEMBER,
     recompute_household_for_ingested_row,
@@ -90,7 +91,7 @@ class G2PRegisterDomainServiceHouseholdMember(G2PRegisterDomainService):
         if self._is_head(record):
             return
         relationship = record.get("relationship_to_the_head")
-        if is_blank(relationship):
+        if is_blank(relationship) and not on_migration_form.get():  # optional on the data migration form
             validation_error(
                 "relationship_to_the_head is required for every member who is not the head"
             )

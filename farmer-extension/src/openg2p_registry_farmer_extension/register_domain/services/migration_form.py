@@ -1,21 +1,20 @@
-"""The Farmer registration (data migration) form asks every Yes/No question as an optional dropdown.
+"""The Farmer registration (data migration) form asks nothing as required, except the farmer's data consent.
 
 Both Farmer forms show the same sections (register-metadata/g2p_register_sections.sql), where the radios and the
-required Yes/No questions are set for Farmer registration. A record from an earlier system may hold none of these
-answers, so on the data migration form, as served and as checked on save and submit: a radio is a dropdown, and no
-Yes/No question is required ("Select" leaves it empty: null). The farmer's data consent is the exception: a required
-radio on both forms. Farmer registration is served and checked unchanged.
+required questions are set for Farmer registration. A record from an earlier system may hold few of these answers,
+so on the data migration form, as served and as checked on save and submit: a radio is a dropdown ("Select" leaves
+it empty: null), no field, table or table column is required, and no rule makes one required. The server's own
+required rules (on_migration_form) are skipped for its saves too. The farmer's data consent is the exception: a
+required radio on both forms. Farmer registration is served and checked unchanged.
 """
 import copy
+from contextvars import ContextVar
 
 MIGRATION_FORM_ID = "2435238a-43be-4547-87a1-711206444afd"
 # Asked as on Farmer registration: required on both forms.
 UNCHANGED = frozenset({"consent_form"})
-
-
-def _yes_no(widget: dict) -> bool:
-    values = [o.get("value") for o in (widget.get("widget-data-source") or {}).get("options") or [] if isinstance(o, dict)]
-    return bool(values) and all(isinstance(v, bool) for v in values)
+# True while a section of the data migration form is saved or validated (household_intake.py).
+on_migration_form = ContextVar("oan_migration_form_save", default=False)
 
 
 def _relax(node):
@@ -31,10 +30,13 @@ def _relax(node):
             node.pop("widget-data-format", None)
             if fmt:
                 node["widget-data-format"] = fmt
-        if node.get("widget") == "select" and _yes_no(node):
+        if node.get("widget"):
             node["widget-required"] = False
+            (node.get("widget-data-validation") or {}).pop("required", None)
             options = node.get("widget-data-options")
-            if isinstance(options, dict) and isinstance(options.get("actions"), list):
+            if isinstance(options, dict) and options.get("action") == "require":
+                node.pop("widget-data-options")
+            elif isinstance(options, dict) and isinstance(options.get("actions"), list):
                 options["actions"] = [a for a in options["actions"] if not (isinstance(a, dict) and a.get("action") == "require")]
         for value in node.values():
             _relax(value)

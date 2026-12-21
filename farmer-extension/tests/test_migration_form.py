@@ -1,4 +1,4 @@
-"""The data migration form asks Yes/No questions as optional dropdowns; Farmer registration is left as it is."""
+"""The data migration form asks nothing as required except the consent; Farmer registration is left as it is."""
 import importlib.util
 from pathlib import Path
 
@@ -46,10 +46,15 @@ def test_the_data_consent_stays_a_required_radio():
     assert w['widget'] == 'radio' and w['widget-required'] is True
 
 
-def test_a_required_question_that_is_not_yes_no_stays_required():
-    text = {'widget': 'text', 'widget-id': 'size_of_group', 'widget-required': True}
-    w = widgets(m.for_form(m.MIGRATION_FORM_ID, section(text)))['size_of_group']
-    assert w['widget-required'] is True
+def test_every_other_field_table_and_column_is_optional():
+    text = {'widget': 'text', 'widget-id': 'size_of_group', 'widget-required': True,
+            'widget-data-options': {'action': 'require', 'condition': {}}}
+    table = {'widget': 'dialog-table', 'widget-id': 'phones_table', 'widget-required': True,
+             'widget-data-columns': [{'widget': 'phone', 'column-key': 'phone_number', 'widget-required': True}]}
+    w = widgets(m.for_form(m.MIGRATION_FORM_ID, section(text, table)))
+    assert w['size_of_group']['widget-required'] is False and 'widget-data-options' not in w['size_of_group']
+    assert w['phones_table']['widget-required'] is False
+    assert w['phones_table']['widget-data-columns'][0]['widget-required'] is False
 
 
 def test_farmer_registration_and_the_stored_schema_are_left_unchanged():

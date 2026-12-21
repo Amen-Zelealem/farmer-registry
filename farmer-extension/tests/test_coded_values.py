@@ -152,6 +152,22 @@ def test_a_partial_update_that_does_not_carry_the_fayda_id_is_not_judged():
     assert coded_values.fayda_problem({"internal_record_id": "f-1", "has_national_id": True}, SAY) is None
 
 
+def test_fayda_required_can_be_skipped_while_other_checks_still_run(monkeypatch):
+    async def no_master_data(records, say, register="Farmer"):
+        return []
+
+    monkeypatch.setattr(coded_values, "stored_value_problems", no_master_data)
+    records = [{"has_national_id": True, "foundational_id": ""}, {"fin": "12345"}]
+    # Farmer registration (default) refuses both the missing Fayda ID and the bad FIN.
+    default_problems = asyncio.run(coded_values.coded_value_problems(records, SAY))
+    assert len(default_problems) == 2
+    assert any("Has a Fayda ID" in p for p in default_problems)
+    assert any("FIN:" in p for p in default_problems)
+    # Data migration form skips the missing Fayda ID but still checks the FIN format.
+    relaxed_problems = asyncio.run(coded_values.coded_value_problems(records, SAY, require_fayda=False))
+    assert len(relaxed_problems) == 1 and "FIN:" in relaxed_problems[0]
+
+
 # --- location ------------------------------------------------------------------
 
 

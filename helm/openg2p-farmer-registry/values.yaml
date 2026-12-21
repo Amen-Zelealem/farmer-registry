@@ -261,7 +261,7 @@ registry:
       tag: 262e0d949a99@sha256:1e6fed7eea0b6f7f2efcee1195f7a15f11069fab6e57dd8d386f2f4237993f36
     regType: Farmer
     regRecordType: spdci-extensions-dci:Farmer
-    searchText: SANITY-FARMER-0001
+    searchText: FR-9999990001
     dataScopes: personal_details
     deniedScopes: farmer_identifiers,contact
     registerId: a1a4d25a-1cd4-4356-abac-985a0b3c6bcd

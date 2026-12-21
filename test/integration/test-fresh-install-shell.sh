@@ -36,6 +36,7 @@ cat > "$TEST_ROOT/bin/kubectl" <<'MOCK'
 printf 'kubectl %s\n' "$*" >> "$CALLS"
 case "$*" in
   'apply -f -') cat > /dev/null ;;
+  'exec -i '*) printf 'stdin %s\n' "$(sed -n 2p)" >> "$CALLS" ;;
   'get pod -n farmer -l job-name='*' -o name') echo pod/archive-pod ;;
   'get pod -n farmer archive-pod -o jsonpath='*) echo Running ;;
   'cp -n farmer archive-pod:/tmp/SHA256SUMS '*)
@@ -89,6 +90,10 @@ grep -q 'docker .*oan_chart.py require-deployable dev' "$CALLS"
 grep -q 'docker .*deployment.py prepare .*/environment-values.yaml ' "$CALLS"
 if grep -q '^helm get values ' "$CALLS"; then exit 1; fi
 if grep -q '^helm upgrade' "$CALLS"; then echo 'Fresh install must not upgrade'; exit 1; fi
+# The hub outlives the databases: after the install the active topics are settled against it.
+settle=$(line_of '^stdin """Settle the active outgoing WebSub topics')
+test -n "$settle" && test "$install" -lt "$settle"
+echo "PASS: topics settled against the hub after the install"
 echo "PASS: archive, uninstall, drop, install in order"
 
 export DELIVERY_ACTION=deploy

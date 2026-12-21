@@ -53,6 +53,8 @@
   "fan": {{ (identifier if identifier | length == 16 else none) | tojson }},
   "approved_at": {{ ((approved if approved.endswith('Z') or '+' in approved else approved ~ 'Z') if approved else none) | tojson }},
   "record_status": {{ source.get('record_status') | tojson }},
+  "record_status_reason": {{ source.get('record_status_reason') | tojson }},
+  "registration_date": {{ source.get('registration_date') | tojson }},
   "has_national_id": {{ source.get('has_national_id') | tojson }},
   "rid": {{ source.get('rid') | tojson }},
   "odk_farmer_id": {{ source.get('odk_farmer_id') | tojson }},

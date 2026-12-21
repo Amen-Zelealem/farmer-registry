@@ -12,6 +12,8 @@
         "Farmer.fin",
         "Farmer.last_approved_at",
         "Farmer.record_status",
+        "Farmer.record_status_reason",
+        "Farmer.registration_date",
         "Farmer.record_image_document_id",
         "Farmer.record_image_url",
         "Farmer.has_national_id",

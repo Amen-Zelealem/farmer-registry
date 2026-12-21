@@ -1,10 +1,1 @@
-[
-  {
-    "environment": "dev",
-    "kind": "Deployment",
-    "name": "farmer-registry-id-generator",
-    "container": "id-generator",
-    "from": "registry.gitlab.com/openg2p/platform-services/id-generator/openg2p-id-generator:0.0.0-develop.42",
-    "to": "openg2p/openg2p-id-generator:1.1.2"
-  }
-]
+[]

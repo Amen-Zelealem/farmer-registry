@@ -179,7 +179,7 @@ BEGIN
     ('farmer_membership', 'primary_commodity'),
     ('farmer_lands', 'land_id'),
     ('farmer_lands', 'remark'),
-    ('farmer_livestock', 'production_type'),
+    ('farmer_livestock', 'collected_date_ec'),
     ('farmer_farm_inputs', 'amount_improved_seed_utilized'),
     ('farmer_farm_inputs_intake', 'amount_improved_seed_utilized'),
     ('farmer_socio_economic_health', 'source_of_income_other'),
@@ -241,8 +241,7 @@ BEGIN
                ('farmer_membership'), ('farmer_lands'), ('farmer_livestock'),
                ('farmer_farm_inputs'), ('farmer_household_lookup'), ('household_information'),
                ('farmer_location'), ('farmer_crops'), ('farmer_phones'),
-               ('farmer_email'), ('farmer_land_summary'), ('farmer_enumerator'), ('farmer_documents'),
-               ('farmer_data_migration')) e(section_id)
+               ('farmer_land_summary'), ('farmer_enumerator')) e(section_id)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t WHERE t.section_id = e.section_id);
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'OAN sections not on any register tab: %', missing;

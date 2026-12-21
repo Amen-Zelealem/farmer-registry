@@ -93,10 +93,8 @@ def test_it_shows_only_the_migration_fields_and_no_table():
     assert not [w for w in _widgets(ui) if w["widget"] in ("table", "dialog-table")]
 
 
-def test_it_sits_below_the_documents_on_the_record_and_the_migration_form():
-    placed = {row["tab_section_id"]: (row["tab_id"], row["section_id"], row["section_order"])
-              for row in definitions.rows("g2p_register_ui_tab_sections")}
-    assert placed[f"farmer_farmer_tab__{SECTION}"] == ("farmer_farmer_tab", SECTION, "40")
+def test_it_is_last_on_the_migration_form_and_off_the_record():
+    assert SECTION not in {row["section_id"] for row in definitions.rows("g2p_register_ui_tab_sections")}
     placed = {row["tab_section_id"]: (row["section_id"], row["section_order"])
               for row in definitions.rows("g2p_intake_form_ui_tab_sections")}
     assert placed[f"farmer_migration_intake__{SECTION}"] == (SECTION, "110")
@@ -136,7 +134,7 @@ def test_the_phones_table_shows_the_collection_date():
 
 def test_the_seed_checks_know_the_sections():
     checks = (CHECKS / "90_checks.sql").read_text(encoding="utf-8")
-    assert checks.count(f"'{SECTION}'") >= 3
+    assert checks.count(f"'{SECTION}'") >= 2
 
 
 def test_they_have_labels():

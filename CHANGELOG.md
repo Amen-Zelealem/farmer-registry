@@ -19,6 +19,13 @@ the git log and the pull requests.
 
 ### Changed
 
+- The Farmer record shows what the intake forms ask: the Farmer tab lists its sections in the intake order
+  (consent, National ID, Fayda ID verification, identity, location, personal, phones, socio economic, GPS, import
+  information), and the Documents, Email and Data migration related fields sections are off the record (their
+  definitions and stored values stay, and the data migration form keeps its section; 22_retired_rows.sql takes them
+  off existing databases). The record's Crops and Livestock
+  tables use the intake's columns: Ethiopian-calendar dates added; End use, Breed, Sex, Body condition and
+  Production type no longer shown.
 - The Farmer registration (data migration) form asks nothing as required except the farmer's data consent: no
   field, table or table column is required, and no rule makes one required, on save, Next, validate and Submit.
   The server's own required rules are skipped while saving or validating that form (migration_form.py's

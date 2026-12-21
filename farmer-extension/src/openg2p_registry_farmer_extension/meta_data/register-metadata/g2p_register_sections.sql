@@ -2493,6 +2493,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-placeholder": "dd_mm_yyyy"
         },
+        {"widget": "oan-ethiopian-twin", "column-key": "planted_date_ec", "widget-gregorian-field": "planted_date", "widget-type": "input", "widget-label": "planted_date_ec", "widget-readonly": true, "widget-data-path": "planted_date_ec"},
         {
          "widget": "select",
          "column-key": "season",
@@ -2512,25 +2513,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
-         "column-key": "end_use",
-         "widget-type": "input",
-         "widget-label": "end_use",
-         "widget-readonly": false,
-         "widget-data-path": "end_use",
-         "widget-data-source": {
-          "type": "api",
-          "method": "POST",
-          "params": {"attribute_id": "CROP_END_USE"},
-          "service": "attributes",
-          "endpoint": "values",
-          "labelKey": "value_display",
-          "valueKey": "value_code"
-         }
-        },
-        {
-         "widget": "select",
          "column-key": "is_diseased",
          "widget-type": "input",
+         "widget-data-default": false,
          "widget-label": "is_diseased",
          "widget-readonly": false,
          "widget-data-path": "is_diseased",
@@ -5275,23 +5260,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         },
         {
-         "widget": "select",
-         "column-key": "breed",
-         "widget-type": "input",
-         "widget-label": "breed",
-         "widget-readonly": false,
-         "widget-data-path": "breed",
-         "widget-data-source": {
-          "type": "api",
-          "method": "POST",
-          "params": {"attribute_id": "LIVESTOCK_BREED"},
-          "service": "attributes",
-          "endpoint": "values",
-          "labelKey": "value_display",
-          "valueKey": "value_code"
-         }
-        },
-        {
          "widget": "number",
          "column-key": "head_count",
          "widget-type": "input",
@@ -5301,6 +5269,23 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "head_count",
          "widget-data-format": {"textAlign": "left", "allowSigned": false, "numericType": "integer", "thousandSeparator": ","},
          "widget-data-validation": {"min": 0}
+        },
+        {
+         "widget": "multi-select",
+         "column-key": "water_sources",
+         "widget-type": "input",
+         "widget-label": "livestock_water_source",
+         "widget-readonly": false,
+         "widget-data-path": "water_sources",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {"attribute_id": "WATER_SOURCE"},
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
         },
         {
          "widget": "select",
@@ -5320,57 +5305,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         },
         {
-         "widget": "select",
-         "column-key": "gender",
-         "widget-type": "input",
-         "widget-label": "livestock_sex",
-         "widget-readonly": false,
-         "widget-data-path": "gender",
-         "widget-data-source": {
-          "type": "api",
-          "method": "POST",
-          "params": {"attribute_id": "GENDER"},
-          "service": "attributes",
-          "endpoint": "values",
-          "labelKey": "value_display",
-          "valueKey": "value_code"
-         }
-        },
-        {
-         "widget": "select",
-         "column-key": "body_condition",
-         "widget-type": "input",
-         "widget-label": "body_condition",
-         "widget-readonly": false,
-         "widget-data-path": "body_condition",
-         "widget-data-source": {
-          "type": "api",
-          "method": "POST",
-          "params": {"attribute_id": "LIVESTOCK_BODY_CONDITION"},
-          "service": "attributes",
-          "endpoint": "values",
-          "labelKey": "value_display",
-          "valueKey": "value_code"
-         }
-        },
-        {
-         "widget": "select",
-         "column-key": "production_type",
-         "widget-type": "input",
-         "widget-label": "production_type",
-         "widget-readonly": false,
-         "widget-data-path": "production_type",
-         "widget-data-source": {
-          "type": "api",
-          "method": "POST",
-          "params": {"attribute_id": "LIVESTOCK_PRODUCTION_TYPE"},
-          "service": "attributes",
-          "endpoint": "values",
-          "labelKey": "value_display",
-          "valueKey": "value_code"
-         }
-        },
-        {
          "widget": "date",
          "column-key": "collected_date",
          "widget-type": "input",
@@ -5379,6 +5313,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "collected_date",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "dateConstraint": "past-only"}
         },
+        {"widget": "oan-ethiopian-twin", "column-key": "collected_date_ec", "widget-gregorian-field": "collected_date", "widget-type": "input", "widget-label": "collected_date_ec", "widget-readonly": true, "widget-data-path": "collected_date_ec"},
         {
          "widget": "select",
          "column-key": "season",
@@ -5400,6 +5335,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget": "select",
          "column-key": "is_diseased",
          "widget-type": "input",
+         "widget-data-default": false,
          "widget-label": "is_diseased",
          "widget-readonly": false,
          "widget-data-path": "is_diseased",
@@ -5422,23 +5358,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "value_code"
          },
          "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "is_diseased", "value": true, "operator": "equals"}}]}
-        },
-        {
-         "widget": "multi-select",
-         "column-key": "water_sources",
-         "widget-type": "input",
-         "widget-label": "livestock_water_source",
-         "widget-readonly": false,
-         "widget-data-path": "water_sources",
-         "widget-data-source": {
-          "type": "api",
-          "method": "POST",
-          "params": {"attribute_id": "WATER_SOURCE"},
-          "service": "attributes",
-          "endpoint": "values",
-          "labelKey": "value_display",
-          "valueKey": "value_code"
-         }
         }
        ],
        "widget-data-add-label": "add_livestock_record",

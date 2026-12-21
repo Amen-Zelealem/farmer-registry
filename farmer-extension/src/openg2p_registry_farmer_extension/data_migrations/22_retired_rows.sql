@@ -237,3 +237,10 @@ DELETE FROM "public"."g2p_register_ui_tab_sections" WHERE "tab_section_id" = 'fa
 -- only, at its end: ODK, Pula, file import and imported records no longer send it (their templates leave it out).
 DELETE FROM "public"."g2p_intake_form_ui_tab_sections"
 WHERE "tab_section_id" = 'farmer_intake__farmer_farm_inputs_intake';
+
+-- The Farmer record shows the sections the intake forms ask: the Documents, Email and Data migration related
+-- fields sections are off the record (their definitions and stored values stay; the data migration form keeps its
+-- section).
+DELETE FROM "public"."g2p_register_ui_tab_sections"
+WHERE "tab_section_id" IN ('farmer_farmer_tab__farmer_documents', 'farmer_farmer_tab__farmer_email',
+                           'farmer_farmer_tab__farmer_data_migration');

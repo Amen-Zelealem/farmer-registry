@@ -19,6 +19,12 @@ the git log and the pull requests.
 
 ### Changed
 
+- The Farmer record no longer shows the Fayda ID verification card (the platform's id-authentication: no
+  authentication service is set up for it; its definition stays, 22_retired_rows.sql takes it off existing
+  databases). PSUT is shown in the Data migration related fields, not in Identity.
+- "Is there any other farmer in the household who has separate land?" is always shown and asked of every farmer
+  (Yes or No, required on Farmer registration, optional on the data migration form); it was shown only once the
+  farmer answered Yes to being the household head.
 - Household information: "Other land owner" (a required Yes/No radio) has no default. The default No was drawn as
   ticked but not kept as the answer, so Next reported it required until Yes and then No were clicked; the officer
   now picks Yes or No, as for the other required radios.

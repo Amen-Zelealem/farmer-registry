@@ -88,7 +88,7 @@ def test_it_shows_only_the_migration_fields_and_no_table():
     assert {"legacy_id", "legacy_farmer_id", "household_legacy_id", "enrichment_status",
             "enrichment_remark", "legacy_state", "registration_date", "occupation"} <= shown
     assert not {"fayda_validated", "fayda_response", "foundational_id_status", "foundational_id_expiry_date",
-                "foundational_id_description", "rid_status", "rid_description", "rid_expiry_date", "import_sources", "psut",
+                "foundational_id_description", "rid_status", "rid_description", "rid_expiry_date", "import_sources",
                 "is_orphan", "land_id", "nrlais_status", "nrlais_checked_at", "phone_number", "date_collected"} & shown
     assert not [w for w in _widgets(ui) if w["widget"] in ("table", "dialog-table")]
 

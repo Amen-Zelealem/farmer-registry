@@ -1126,11 +1126,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": true,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.other_farmer_in_household",
        "widget-data-format": {"layout": "horizontal"},
-       "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]},
-       "widget-data-options": {"actions": [
-        {"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_household_head", "operator": "equals", "value": true}},
-        {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.is_household_head", "operator": "equals", "value": true}}
-       ]}
+       "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       }
      ],
      "panel-id": "household_other_farmers_col_1",
@@ -1218,6 +1214,30 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.legacy_id",
          "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "9055ab43-c85d-4833-bd00-ca657bb72644.legacy_id", "operator": "notEquals", "value": "__never__"}}]}
+        },
+        {
+         "widget": "text",
+         "widget-id": "ids_psut",
+         "widget-type": "input",
+         "widget-label": "psut",
+         "widget-readonly": true,
+         "widget-required": false,
+         "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut",
+         "widget-data-validation": {
+          "maxLength": 100
+         },
+         "widget-data-options": {
+          "actions": [
+           {
+            "action": "disable",
+            "condition": {
+             "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut",
+             "operator": "notEquals",
+             "value": "__never__"
+            }
+           }
+          ]
+         }
         }
        ],
        "panel-id": "farmer_data_migration_col_1",
@@ -1500,30 +1520,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "action": "disable",
           "condition": {
            "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.odk_member_id",
-           "operator": "notEquals",
-           "value": "__never__"
-          }
-         }
-        ]
-       }
-      },
-      {
-       "widget": "text",
-       "widget-id": "ids_psut",
-       "widget-type": "input",
-       "widget-label": "psut",
-       "widget-readonly": true,
-       "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut",
-       "widget-data-validation": {
-        "maxLength": 100
-       },
-       "widget-data-options": {
-        "actions": [
-         {
-          "action": "disable",
-          "condition": {
-           "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut",
            "operator": "notEquals",
            "value": "__never__"
           }

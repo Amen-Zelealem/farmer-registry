@@ -360,19 +360,13 @@ BEGIN
              WHERE jsonb_path_exists(section_ui_schema, 'lax $.** ? (@.widget == "oan-identity-verification")')) THEN
     RAISE EXCEPTION 'The retired OAN verification popup widget is still configured';
   END IF;
-  IF NOT EXISTS (
+  IF EXISTS (
     SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t
     JOIN "public"."g2p_register_sections" s ON s.section_id = t.section_id
-    WHERE t.tab_id = 'farmer_farmer_tab' AND t.section_id = 'farmer_identity_verification'
+    WHERE t.register_id = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd'
       AND jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@.widget == "id-authentication")')
   ) THEN
-    RAISE EXCEPTION 'The id-authentication section is not on the farmer record tab';
-  END IF;
-  IF (SELECT count(*) FROM "public"."g2p_register_ui_tab_sections" t
-      JOIN "public"."g2p_register_sections" s ON s.section_id = t.section_id
-      WHERE t.register_id = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd'
-        AND jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@.widget == "id-authentication")')) <> 1 THEN
-    RAISE EXCEPTION 'The farmer record must have exactly one id-authentication section';
+    RAISE EXCEPTION 'The Fayda ID verification card (id-authentication) is off the farmer record';
   END IF;
   -- Every dropdown's options come from Master Data (widget-data-source type
   -- "api", service "attributes"); a yes/no is a boolean, not a list. The one
@@ -694,8 +688,8 @@ BEGIN
      'knows_exact_birth_date', 'farmer_geo_hierarchy', 'mother_tongue', 'gender',
      'farming_type', 'marital_status', 'education_level', 'income_sources', 'land_kebele',
      'access_to_finance', 'has_personal_phone',
-     -- "Another farmer in the household?" is shown only to a household head, who must answer it (ODK 2.4.4);
-     -- required by its flag as well as its rule, so the radio offers no "no answer" choice.
+     -- "Another farmer in the household?" is always shown and answered Yes or No by every farmer (ODK 2.4.4 asks
+     -- it of a household head only); required by its flag, so the radio offers no "no answer" choice.
      'other_farmer_in_household',
      -- Another land owner in the household: answered Yes or No on Farmer registration (it starts at No); the
      -- data migration form asks it optionally (register_domain/services/migration_form.py).

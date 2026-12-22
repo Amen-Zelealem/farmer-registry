@@ -16,11 +16,8 @@ def test_every_document_slot_has_a_label():
 
 def test_one_fayda_name_for_the_fan_and_the_card():
     domain = _DOMAIN
-    # The Fayda ID field takes the FAN only (the FIN is the record's fin) ...
-    for key in ("fayda_fin", "foundational_id"):
-        assert domain[key] == "Fayda ID (FAN)"
-    # ... and the identity document is the Fayda card, which carries both numbers.
-    assert domain["FAYDA"] == "Fayda ID (FAN or FIN)"
+    for key in ("fayda_fin", "foundational_id", "FAYDA"):
+        assert domain[key] == "Fayda Alias Number (FAN)"
     for key in ("fayda_fin", "foundational_id", "FAYDA"):
         assert "credential" not in domain[key].lower()
 

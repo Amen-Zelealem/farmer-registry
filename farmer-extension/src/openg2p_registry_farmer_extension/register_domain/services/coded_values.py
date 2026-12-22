@@ -111,8 +111,8 @@ def fayda_problem(record: dict, say) -> str | None:
         return None
     if "foundational_id" not in record and record.get("internal_record_id"):
         return None
-    return say("rule_fayda_missing", label=say.text("has_national_id", "Has a Fayda ID"),
-               fayda=say.text("foundational_id", "Fayda ID (FAN)"))
+    return say("rule_fayda_missing", label=say.text("has_national_id", "Has a Fayda Alias Number"),
+               fayda=say.text("foundational_id", "Fayda Alias Number (FAN)"))
 
 
 _FIN = re.compile(r"[0-9]{12}")

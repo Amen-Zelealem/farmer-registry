@@ -581,8 +581,8 @@ BEGIN
   END IF;
 
   IF EXISTS (SELECT 1 FROM "public"."registry_languages" l
-             WHERE l."is_default" AND l."domain_translation"::jsonb ->> 'fayda_fin' IS DISTINCT FROM 'Fayda ID (FAN)') THEN
-    RAISE EXCEPTION 'The Fayda ID label must read "Fayda ID (FAN)"';
+             WHERE l."is_default" AND l."domain_translation"::jsonb ->> 'fayda_fin' IS DISTINCT FROM 'Fayda Alias Number (FAN)') THEN
+    RAISE EXCEPTION 'The Fayda ID label must read "Fayda Alias Number (FAN)"';
   END IF;
 END $$;
 

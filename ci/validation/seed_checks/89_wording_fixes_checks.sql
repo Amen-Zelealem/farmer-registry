@@ -43,7 +43,7 @@ BEGIN
     ('farmer_farm_inputs', 'Agricultural Input, Access to Resource and Access to Finance'),
     ('farmer_memberships', 'Membership'),
     ('enumerator', 'Enumerator details'),
-    ('farmer_identity_verification', 'Fayda ID verification'),
+    ('farmer_identity_verification', 'Fayda Alias Number verification'),
     ('farmer_land_summary', 'Land summary'),
     ('farmer_livestock', 'Livestock records'),
     ('farmer_membership', 'Cooperative and cluster membership'),

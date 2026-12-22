@@ -275,7 +275,7 @@ def test_farmer_has_fayda_without_id_accepted_on_migration_and_refused_on_regist
         # Unknown coded values are still refused on the migration form.
         assert "Gender: choose one of Male, Female." == _refused(
             service.validate_domain_attributes([{**record, "gender": "XYZ"}]))
-    assert "Has a Fayda ID: answered Yes, but no Fayda ID (FAN) is entered." in _refused(
+    assert "Has a Fayda Alias Number: answered Yes, but no Fayda Alias Number (FAN) is entered." in _refused(
         service.validate_domain_attributes([record]))
 
 
@@ -419,7 +419,7 @@ def test_validate_sets_migration_flag_so_blank_migration_rows_pass_and_registrat
         assert "a row has no number" in messages
         assert "Relationship to the head: missing for a member who is not the head." in messages
         assert "Land ownership type" in messages
-        assert "Has a Fayda ID" in messages
+        assert "Has a Fayda Alias Number" in messages
 
 
 def test_validate_resets_migration_flag_after_failure(monkeypatch):

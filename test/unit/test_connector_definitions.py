@@ -51,7 +51,8 @@ def test_environment_definitions_name_secrets_only(environment):
     assert values["adminAuth"]["tokenUrl"].endswith("/realms/staff/protocol/openid-connect/token")
     odk, *more = values["definitions"]
     assert odk["name"] == "Farmer Registry - ODK Central Ingestion"
-    assert [d["source_config"]["project_id"] for d in values["definitions"]] == ([1, 7] if environment == "dev" else [1])
+    assert [d["source_config"]["project_id"] for d in values["definitions"]] == ([1, 7] if environment == "dev" else [1, 1])
+    assert [d["source_config"]["form_id"] for d in values["definitions"]] == ["farmer_profile", "farmer_profile_test"]
     for extra in more:
         assert extra["data_model_mnemonic"] == odk["data_model_mnemonic"]
         assert extra["source_config"]["base_url"] == odk["source_config"]["base_url"]
@@ -62,6 +63,25 @@ def test_environment_definitions_name_secrets_only(environment):
     host = {"dev": "https://odk-central.development.oanstaging.com", "staging": "https://odk-central.qa.oanstaging.com"}
     assert odk["source_config"]["base_url"] == host[environment]
     assert odk["source_config"]["form_id"] == "farmer_profile"
+
+
+def test_staging_definitions_include_both_odk_forms_by_exact_identity():
+    values = yaml.safe_load((ROOT / "helm/environments/staging/farmer-connector-definitions.yaml").read_text())
+    rows = {definition["name"]: definition for definition in values["definitions"]}
+    assert set(rows) == {
+        "Farmer Registry - ODK Central Ingestion",
+        "Farmer Registry - ODK Central Ingestion (Gen1 form)",
+    }
+    expected = {
+        "Farmer Registry - ODK Central Ingestion": ("farmer_profile", 1, False),
+        "Farmer Registry - ODK Central Ingestion (Gen1 form)": ("farmer_profile_test", 1, False),
+    }
+    for name, (form_id, project_id, paused) in expected.items():
+        definition = rows[name]
+        assert definition["name"] == name
+        assert definition["source_config"]["form_id"] == form_id
+        assert definition["source_config"]["project_id"] == project_id
+        assert definition["paused"] is paused
 
 
 def test_gen1_definition_polls_the_form_published_in_project_7():

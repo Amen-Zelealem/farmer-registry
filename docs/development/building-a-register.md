@@ -8,11 +8,23 @@ that already exist) and the
 [repository layout guide](repository-layout.md) (which explains ownership
 outside the extension package).
 
-It is written against this repo's *actual* code, including a couple of
-places where this repo deliberately diverges from the generic
+It is written against this repo's *actual* code. Where it differs from the generic
 ["building a registry" reference pattern](https://docs.openg2p.org/products/registry/registry/developer-zone/building-a-registry)
-published by OpenG2P. Where that's the case, it says so explicitly — follow
-this repo's pattern, not the generic one, when the two disagree.
+published by OpenG2P, follow this repo.
+
+## Order of choice
+
+Make each change at the first level that can do it:
+
+1. **Configuration and metadata**: section, field and layout in `section_ui_schema`, colour in the registry theme,
+   labels and translations in the language pack.
+2. **A registered widget** in `ui/staff-ui/overrides/src/oan/widgets/register.ts`.
+3. **A file override** under `ui/staff-ui/overrides/`, as a last resort. It replaces a whole platform file, so check it
+   again at every platform upgrade.
+4. **Python** in the extension, only when nothing above works. Give the reason in the pull request. CI fails a pull
+   request that adds or grows a Python file under `farmer-extension/src/` unless it has the `python-justified` label.
+
+Never change the platform itself.
 
 ## Contents
 
@@ -34,7 +46,7 @@ is classified in `g2p_register_definitions.register_purpose`:
 | Kind | Meaning | Gets a functional ID? | Examples here |
 |---|---|---|---|
 | `REGISTER` | Top-level entity staff search and raise change requests against | Yes, if `functional_id_generation_required = TRUE` | `Farmer`, `Household` |
-| `TABLE` | Repeating child data, always linked to a parent register; no independent approval workflow | No | `Land`, `Crop`, `Livestock`, `FarmInputs`, `MembershipDetails`, `HouseholdMember` |
+| `TABLE` | Repeating child data, always linked to a parent register; no independent approval workflow | No | `Land`, `Crop`, `Livestock`, `FarmInputs`, `MembershipDetails`, `HouseholdMember`, `FarmerPhone` |
 | `PROGRAM_REGISTER` | Applications for a benefit program within a date range | Typically an Application ID | not used in this repo |
 | `CORE_TABLE` | Uses the platform's own ORM (e.g. `Score`) | No | score tables |
 
@@ -53,8 +65,7 @@ list and their parent relationships.
 
 ### Adding a new register or table
 
-Follow these steps in order. **Step 6 is this repo's own pattern, not the
-generic reference-extension pattern** — see the callout below.
+Follow these steps in order.
 
 1. Pick a CamelCase mnemonic (e.g. `Cooperative`) and freeze a UUID for it.
    This is hard to change later — it becomes a class-name suffix and the
@@ -78,17 +89,16 @@ generic reference-extension pattern** — see the callout below.
    Both `construct_*` methods are **synchronous and cannot query other
    registers**.
 
-6. **Register it in `app.py` — not in a `factory/` module.** The generic
-   OpenG2P reference pattern resolves a mnemonic to its classes dynamically
-   via `importlib` in a `register_domain/factory/g2p_register_domain_factory.py`.
-   **This repo doesn't have that file at all.** Instead,
-   `src/openg2p_registry_farmer_extension/app.py` hardcodes each register's
-   `(register, history, intake)` triple in the `FARMER_REGISTERS` /
-   `OAN_REGISTERS` tuples, and `Initializer.initialize()` instantiates each
-   domain service directly (`G2PRegisterDomainServiceFarmer()`, etc.). Add
-   your new register's triple there and instantiate its service alongside
-   the existing ones — don't go looking for a factory file that isn't in
-   this codebase.
+6. **Export the classes and add the tables.** The platform looks classes up by
+   mnemonic, so export them from the `__init__.py` of `register_domain/models`,
+   `schemas` and `services`: `G2PRegister<Mnemonic>`,
+   `G2PRegisterHistory<Mnemonic>`, `G2PIntakeForm<Mnemonic>`, the three
+   matching `...Schema<Mnemonic>` classes and
+   `G2PRegisterDomainService<Mnemonic>`. Then add the
+   `(register, history, intake)` models to `OAN_REGISTERS` in `app.py`, after
+   the parent register, so that `migrate_database()` creates the tables. No
+   `factory/` module is needed: the platform's own factory finds the service
+   by its name.
 7. Add seed rows in this order under
    `src/openg2p_registry_farmer_extension/meta_data/register-metadata/`:
    1. `g2p_register_definitions.sql`
@@ -103,36 +113,25 @@ generic reference-extension pattern** — see the callout below.
    `registry.idgenerator.idGenerator.appConfig.idTypes.<mnemonic-lowercase>`
    (the key must be the lowercased mnemonic).
 
-> **Why no `factory/` module here, and why it matters if you add one
-> anyway:** `src/openg2p_registry_farmer_extension/__init__.py` installs a
-> custom `MetaPathFinder` (`_PlatformAliasFinder`) specifically because the
-> generic alias-import pattern has an undocumented bug: the platform
-> aliases this package into `sys.modules["openg2p_registry_extensions"]`,
-> and importing a submodule by that alias path when it has no `sys.modules`
-> entry makes Python **execute the module file a second time** — which
-> redeclares the SQLAlchemy tables on the shared `MetaData` and raises
-> `Table 'g2p_register_farmers' is already defined for this MetaData
-> instance`. The finder in `__init__.py` resolves any
-> `openg2p_registry_extensions.*` import back to the already-loaded real
-> module object instead of re-executing it. If you ever reintroduce a
-> dynamic-import factory and see that error again, this is why — don't
-> remove the finder chasing the bug somewhere else.
+> **Keep `_PlatformAliasFinder`.** The platform imports this package as
+> `openg2p_registry_extensions`. Without the finder in `__init__.py`, a
+> submodule imported by that name runs a second time, redeclares its tables and
+> raises `Table 'g2p_register_farmers' is already defined for this MetaData
+> instance`.
 
 ---
 
 ## 2. Using widgets
 
-Registry UIs (`ui/staff-ui`, `ui/agent-ui`) render forms from the
+The staff UI (`ui/staff-ui`) renders forms from the
 `section_ui_schema` JSON on each `g2p_register_sections` row, using the
 `@openg2p/registry-widgets` library — nothing about a form is hand-coded.
 
 ### The widget catalog actually available here
 
-The public OpenG2P docs list 22 built-in widgets, but **this repo pins
-`registry-platform` branch `1.2`** (`ui/staff-ui/deps.json`, matching the
-backend image tag in `docker/celery/Dockerfile`'s `BASE_IMAGE_VERSION`).
-That pinned branch actually ships **24 widgets** — the documented 22, plus
-two undocumented ones:
+The staff UI image is built from the platform commit named by
+`BASE_IMAGE_VERSION` in `docker/staff-ui/Dockerfile` (`29d2a239`). That commit
+has these 22 widgets:
 
 - `text`, `textarea`, `number`, `phone`, `date`, `datetime`, `file`,
   `select`, `multi-select`, `radio`, `checkbox`, `boolean`, `geo-hierarchy`
@@ -140,15 +139,12 @@ two undocumented ones:
 - `display`, `profile`, `header-section`, `scores-display`
 - `table`, `dialog-table`
 - `id-authentication`
-- `financial-address-details`, `bank-branch` *(undocumented — both names
-  share one component; which UI mode it shows — a cascading India-style
-  IFSC bank/branch picker, or a free-text JSON textarea — is decided at
-  runtime by a `FINANCIAL_ADDRESS_TYPE` attribute lookup, not by the widget
-  name)*
 
-Before relying on a widget not in this list — or on exact behavior — check
-the live branch rather than only the public docs, since this is a moving
-branch pin, not an immutable tag.
+`npm run dev` uses `ui/staff-ui/deps.json`, which names the branch `1.2`. The
+branch has moved on and has more widgets (for example
+`financial-address-details`), so a widget that works locally can be missing in
+the image. The image build also patches the widget library once
+(`ui/staff-ui/scripts/patch-registry-widgets.mjs`).
 
 ### Config shape
 
@@ -216,9 +212,7 @@ it under `ui/staff-ui/overrides/src/oan/widgets/` and register it in
 OAN-specific widgets wrap an upstream widget name behind a
 `widget-variant` switch, rather than being a 100% new component) — see
 `FarmerPhotoWidget.tsx`, `LandKebeleWidget.tsx`, etc. for the pattern.
-Decision order before reaching for a custom widget or a raw file override:
-`section_ui_schema` edit → registry theme → language pack →
-`widgetRegistry.register(...)` → file override (last resort).
+See the [order of choice](#order-of-choice).
 
 ---
 
@@ -231,7 +225,6 @@ Two layers, each with a **Register** (live-record) and **IntakeForm**
   `section_register_id` (usually equals `register_id`; different only
   when the section's data lives in *another* register — then the section
   is display-only and cross-register edits are blocked),
-  `is_primary_section` (record can't be created without it),
   `section_mnemonic`, `is_list` (the section holds multiple rows, e.g. a
   farmer's crops), `section_ui_schema` (the widget JSON — see §2),
   `documents_required`, `no_of_verifications_required`, and four
@@ -271,28 +264,18 @@ that sorts after it), never a separate file that might run first.
 
 ## 4. Field-level validation and required vs. optional
 
-Three independent layers — don't conflate them when deciding where a rule
-belongs:
+Two kinds of rule, applied in different places:
 
-| Layer | Where | What it enforces | Enforced by |
-|---|---|---|---|
-| UI | `section_ui_schema`: `widget-required`, `widget-data-validation` | Blocks the *form* from submitting | Client-side + re-checked against the API's Pydantic schema |
-| Section | `g2p_register_sections.is_primary_section` | A whole *section* is mandatory for record creation | Platform, at record-create time |
-| Business rule | `G2PRegisterDomainService<Mnemonic>.validate_domain_attributes(...)` | Cross-field / domain rules, before intake save or change-request create | Your Python code — e.g. `register_domain/services/required_fields.py`, `domain_validation_utils.py` |
+| Where | What it does |
+|---|---|
+| `section_ui_schema`: `widget-required`, `widget-data-validation` | Settings of the web form. The platform applies them on screen. |
+| `register_domain/services/required_fields.py` | This extension applies `widget-required` on the server to intake saves and submissions. |
+| `register_domain/services/widget_rules.py` | This extension applies the `widget-data-validation` rules inside the domain services. |
+| `G2PRegisterDomainService<Mnemonic>.validate_domain_attributes(...)` | Cross-field and domain rules, called by the platform on intake saves and change requests. |
 
-There is **no per-field "mandatory" flag at the metadata layer** — only
-whole sections can be marked mandatory. Most DB columns are nullable with
-no default (verified directly on live data — booleans like `is_diseased`,
-`is_farmer`, `father_included` etc. are all `boolean`, `is_nullable = YES`,
-no column default). **Postgres `NOT NULL` is not how optionality is
-enforced in this system** — enforce it in one of the three layers above,
-matching how strict the rule actually needs to be:
-
-- Want the form to nudge the user but still allow saving a draft? → UI
-  layer only.
-- Want the whole section skippable during intake? → `is_primary_section: false`.
-- Want it genuinely impossible to approve a change request without it? →
-  `validate_domain_attributes`.
+A rule that the data must always satisfy has to be applied by server code. Most
+database columns are nullable with no default, so **Postgres `NOT NULL` is not
+how required fields are enforced here**.
 
 ---
 
@@ -301,26 +284,18 @@ matching how strict the rule actually needs to be:
 Standard git hygiene applies (commit only when asked, never force-push,
 never skip hooks), plus these repo-specific guards:
 
-- **Platform pin lockstep.** `scripts/bump-rp-version.sh -n` previews
-  whether the platform pin (`BASE_IMAGE_VERSION` across every Dockerfile
-  under `docker/`, and the Helm chart dependency) is still consistent.
-  CI enforces this in `.github/workflows/checks.yml` via
-  `ci/validation/check_prod_pin.sh`. **This repo uses GitHub Actions, not
-  GitLab CI** — if you consult the public OpenG2P docs for CI setup, note
-  their examples are GitLab-flavored and don't apply literally here.
-- **Metadata-consistency tests.** `.github/workflows/checks.yml` runs a
-  focused pytest subset (`test_sample_sections_in_seed.py`,
-  `test_sample_required_fields.py`, and others under `test/unit/` and
-  `farmer-extension/tests/`) that check seed metadata is internally
-  consistent before merge — this repo's equivalent of the generic
-  `test_metadata_consistency.py` pattern from the OpenG2P reference docs.
-- **Seed SQL must be idempotent.** Every `INSERT` into a `meta_data/*.sql`
-  file needs `ON CONFLICT` (see the comment at the top of
-  `g2p_register_sections.sql`: "every seed run upserts them"). The seed
-  job runs with `ON_ERROR_STOP=0`, so a plain `INSERT` without a conflict
-  clause can fail partway through a file **and the Job still exits 0** —
-  the next deploy silently has half-applied metadata with no error
-  anywhere.
+- **Platform pin lockstep.** `scripts/bump-rp-version.sh -n <version>` checks a
+  platform version and shows what would change. `test/unit/test_base_image_pin_lockstep.py`
+  checks that the pins agree, and `ci/validation/check_prod_pin.sh` checks what
+  production would install.
+- **Tests.** `bash ci/validation/validate.sh` runs every test in `test/unit/`,
+  including `test_metadata_consistency.py` (field names against model columns)
+  and `test_seed_on_conflict.py`. `.github/workflows/checks.yml` also runs some
+  tests from `farmer-extension/tests/`.
+- **Seed SQL must be idempotent.** Every `INSERT` into a `meta_data/*.sql` file
+  needs `ON CONFLICT`, because the seed runs on every upgrade. The seed job runs
+  with `ON_ERROR_STOP=0`: a failing statement is skipped, with all its rows, the
+  rest of the file runs, **and the job still succeeds**.
 - **Removing** a metadata row additionally needs its id added to
   `farmer-extension/src/openg2p_registry_farmer_extension/data_migrations/22_retired_rows.sql`.
 
@@ -384,7 +359,7 @@ farmer-extension/
         nidp_lookup.py, nrlais_client.py, fayda_recheck.py, land_lookup.py,
         land_recheck.py, farmer_notice_publish.py, fr_id_republish.py,
         import_file_upload.py, runtime.py, worker.py, schema_compat.py
-                                   # top-level modules, each exposing an
+                                   # top-level modules; most expose an
                                    # install() hook wired up individually in
                                    # app.py's Initializer.initialize()
 ```
@@ -411,10 +386,9 @@ touches metadata, templates, or models:
       (except the master register's own fields, which are bare column
       names). An unmatched key is dropped silently — demographics load,
       detail tables stay empty.
-- [ ] Consent scope IDs (`<controller>.<name>`) used in outbound templates
-      actually exist in the scope catalogue. A scope not in the catalogue
-      grants nothing — every field renders null, partner still gets
-      HTTP 200.
+- [ ] A consent scope name is a top-level key of
+      `templates/farmer_dci_search_response.j2`. Another name releases nothing,
+      with no error (`test/unit/test_consent_scopes.py`).
 - [ ] Any row written by raw SQL (a migration, a loader) explicitly sets
       `search_text`/`record_name` and, for `G2PGeo`-based models,
       `geo_lowest_level_value_id` + `geo_code_hierarchy_json`. These are
@@ -422,8 +396,8 @@ touches metadata, templates, or models:
       which **do not fire for raw SQL** — a row missing them is
       permanently unfindable via DCI search and invisible on every map.
 - [ ] Every `INSERT` in new/changed seed SQL has `ON CONFLICT`. Seed runs
-      with `ON_ERROR_STOP=0`: one failing statement aborts the rest of that
-      file, but the Job still exits 0.
+      with `ON_ERROR_STOP=0`: a failing statement is skipped and the job still
+      succeeds.
 - [ ] Every `attribute_id` referenced in a dropdown's `widget-data-source`
       actually exists in the Master Data country pack currently loaded in
       this environment.

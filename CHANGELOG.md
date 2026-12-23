@@ -19,6 +19,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- The staff portal shows the OAN logo, and an OAN icon on the browser tab, in place of the OpenG2P ones: db-seed
+  pins openg2p-data `ab99646` (its PR #115; was `22bdfd8`). The import workbook is rebuilt at the new pin; its code
+  lists are the same.
 - The Farmer record no longer shows the Fayda ID verification card (the platform's id-authentication: no
   authentication service is set up for it; its definition stays, 22_retired_rows.sql takes it off existing
   databases). PSUT is shown in the Data migration related fields, not in Identity.

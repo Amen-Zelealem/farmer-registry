@@ -160,13 +160,16 @@ def whole_number(value):
         return None
 
 
+def is_other(value):
+    return str(value or "").strip().lower() == "other"
+
+
 def land_kebele(land):
-    """The land's kebele: the typed name when the form's list did not have it
-    ("other"); "other" stays when none was typed, so staff see it needs fixing."""
+    """The land's kebele; "other" leaves it empty and keeps the typed name in other_land_kebele."""
     kebele = land.get("land_kebele")
-    if str(kebele or "").strip().lower() == "other":
-        return str(land.get("other_land_kebele") or "").strip() or kebele
-    return kebele
+    if is_other(kebele):
+        return {"land_kebele": None, "other_land_kebele": str(land.get("other_land_kebele") or "").strip() or None}
+    return {"land_kebele": kebele}
 
 
 def intake_sections(d):
@@ -362,7 +365,7 @@ def intake_sections(d):
         output[SECTIONS[9]].append(clean({"internal_record_id":land.get("oan_land_id"),"land_id":land.get("land_id"),
             "land_ownership_type":code(land.get("land_ownership"), LAND_OWNERSHIP),"land_size":number(land.get("total_land_area") or land.get("land_area")),
             "unit":code(land.get("land_unit") or "HECTARE"),"certificate_storage_id":land.get("land_certificate"),
-            "land_kebele":land_kebele(land),"farming_type":code(land.get("farming_type") or personal.get("farming_type"),
+            **land_kebele(land),"farming_type":code(land.get("farming_type") or personal.get("farming_type"),
                 FARMING)}))
     crop_rows = list(rows((d.get("crop_information") or {}).get("crop_repeat")) or rows(d.get("crop_repeat")))
     animal_rows = list(rows((d.get("livestock_info") or {}).get("livestock_repeat")) or rows(d.get("livestock_repeat")))
@@ -417,9 +420,16 @@ def intake_sections(d):
             "livestock_system":code(animal.get("livestock_system")),"gender":code(animal.get("gender")),
             "season":code(animal.get("season"),prefix="SEASON_"),"collected_date":day(animal.get("collected_date")),
             "body_condition":code(animal.get("body_condition")),"production_type":code(animal.get("production_type"))}))
+    primary = membership.get("name_of_primary_cooperative")
+    union = membership.get("name_of_coop_union") or membership.get("name_of_union")
+    other_primary, other_union = is_other(primary), is_other(union)
     output[SECTIONS[13]] = [clean({"is_primary_cooperative_member":boolean(membership.get("primary_cooperative")),
-        "primary_cooperative_name":membership.get("other_primary_cooperative") if str(membership.get("name_of_primary_cooperative", "")).lower()=="other" else membership.get("name_of_primary_cooperative"),
-        "is_cooperative_union_member":boolean(membership.get("coop_union")),"cooperative_union_name":membership.get("other_coop_union") if str(membership.get("name_of_coop_union") or membership.get("name_of_union") or "").lower()=="other" else membership.get("name_of_coop_union") or membership.get("name_of_union"),
+        # Master Data codes; ODK's "other" is Master Data's "Other PC" / "Other CU", with the typed name beside it.
+        "primary_cooperative_name":"Other PC" if other_primary else primary,
+        "other_primary_cooperative":membership.get("other_primary_cooperative") if other_primary else None,
+        "is_cooperative_union_member":boolean(membership.get("coop_union")),
+        "cooperative_union_name":"Other CU" if other_union else union,
+        "other_coop_union":membership.get("other_coop_union") if other_union else None,
         "is_farmer_cluster_member":boolean(membership.get("farmer_cluster")),"farmer_cluster_role":code(membership.get("farmer_role"),ROLES),
         "primary_commodity":code(membership.get("primary_commodity"),CROPS,"CROP_")})]
     doc = national.get("identity_document") or national.get("identity_document_image")

@@ -12,7 +12,7 @@ BEGIN
     ('fayda_fin_hint', '16-digit FAN'),
     ('country_code', 'Country (2-letter code)'),
     ('location_hierarchy', 'Region, zone, woreda and kebele'),
-    ('source_of_income', 'Sources of income'),
+    ('source_of_income', 'Household income'),
     ('estimated_age', 'Estimated age (years)'),
     ('date_must_be_past', 'Choose today or an earlier date.'),
     ('bank_document', 'Bank document'),

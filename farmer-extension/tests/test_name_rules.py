@@ -193,9 +193,11 @@ def test_the_form_and_the_odk_form_apply_the_same_amharic_rule():
     assert "OR E'\\u135D' ~ (w #>> '{widget-data-validation,pattern}')" in checks
 
 
-@pytest.mark.parametrize("field", ["primary_cooperative_name", "cooperative_union_name"])
-def test_cooperative_names_take_letters_only(field):
-    """The cooperative and union names carry the same letters-only rule as a person's name."""
+@pytest.mark.parametrize("field,attribute", [("primary_cooperative_name", "PRIMARY_COOPERATIVE"),
+                                             ("cooperative_union_name", "COOPERATIVE_UNION")])
+def test_cooperative_names_are_picked_or_take_letters_only(field, attribute):
+    """The cooperative and union are picked from Master Data's list, as on ODK; where a name is still typed, it
+    carries the same letters-only rule as a person's name."""
     found = []
     for section in definitions.sections().values():
         stack = [section["section_ui_schema"]]
@@ -203,11 +205,13 @@ def test_cooperative_names_take_letters_only(field):
             node = stack.pop()
             if isinstance(node, dict):
                 if str(node.get("widget-data-path", "")).endswith("." + field):
-                    found.append(node.get("widget-data-validation") or {})
+                    found.append(node)
                 stack.extend(node.values())
             elif isinstance(node, list):
                 stack.extend(node)
-    assert found and all(v.get("pattern") == PATTERN for v in found)
+    picked = [w for w in found if w["widget"] == "select"]
+    assert picked and all(w["widget-data-source"]["params"]["attribute_id"] == attribute for w in picked)
+    assert all((w.get("widget-data-validation") or {}).get("pattern") == PATTERN for w in found if w not in picked)
     assert re.search(PATTERN, "Selam Farmers Cooperative")
     for value in ("563464", "665+6565", ""):
         assert re.search(PATTERN, value) is None

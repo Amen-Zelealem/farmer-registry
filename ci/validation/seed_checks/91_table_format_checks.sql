@@ -48,7 +48,7 @@ BEGIN
   FROM "public"."g2p_register_sections" s
   JOIN (VALUES
     -- Lands and the intake farm inputs: the ODK form's order first.
-    ('farmer_lands', ARRAY['land_ownership_type', 'land_kebele', 'land_id', 'land_size', 'unit', 'area_in_hectare',
+    ('farmer_lands', ARRAY['land_ownership_type', 'land_kebele', 'other_land_kebele', 'land_id', 'land_size', 'unit', 'area_in_hectare',
         'certificate_storage_id', 'soil_fertility', 'current_land_use', 'farming_type', 'year_of_acquisition',
         'means_of_acquisition', 'remark', 'nrlais_status', 'nrlais_checked_at', 'nrlais_response', 'is_orphan', 'certificate_provided', 'shape_type',
         'shape_coordinates_json', 'internal_record_id']),

@@ -52,6 +52,9 @@ Messages are the English defaults.
 
 ### Personal Information
 
+**Birth Date: pick the date from the calendar in the date box; do not type it.** A typed year is stored
+wrongly (2026 becomes 1906) and no message is shown. This is a limit of the product's date box.
+
 | Field | Rule | Where | Message |
 | --- | --- | --- | --- |
 | First Name (English), Grandfather's Name (English), Gender, Marital Status, Education Level | required | UI | upstream "required" under the field |

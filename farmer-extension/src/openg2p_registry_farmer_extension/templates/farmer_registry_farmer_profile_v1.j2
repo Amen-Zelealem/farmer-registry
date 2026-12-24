@@ -39,6 +39,8 @@
 {%- if primary.number is none and item.get('is_primary') -%}{%- set primary.number = item.get('phone_number') -%}{%- endif -%}
 {%- endfor -%}
 {%- set phone = primary.number if primary.number is not none else (phones[0].get('phone_number') if phones else none) -%}
+{#- The Amharic names are the Amharic name fields; a name in the farmer's own language fills an empty one
+    only when that language is Amharic, and is sent as "other" for every other or unknown language. -#}
 {%- set amharic = (source.get('language_spoken') or '') | string | upper == 'AMHARIC' -%}
 {%- set has_local = source.get('first_name_local') or source.get('middle_name_local') or source.get('last_name_local') -%}
 {%- set other = has_local and not amharic -%}
@@ -63,9 +65,9 @@
   "middle_name": {{ source.get('middle_name') | tojson }},
   "last_name": {{ source.get('last_name') | tojson }},
   "language_spoken": {{ source.get('language_spoken') | tojson }},
-  "first_name_amh": {{ (source.get('first_name_local') if amharic else none) | tojson }},
-  "middle_name_amh": {{ (source.get('middle_name_local') if amharic else none) | tojson }},
-  "last_name_amh": {{ (source.get('last_name_local') if amharic else none) | tojson }},
+  "first_name_amh": {{ (source.get('first_name_amharic') or (source.get('first_name_local') if amharic else none)) | tojson }},
+  "middle_name_amh": {{ (source.get('father_name_amharic') or (source.get('middle_name_local') if amharic else none)) | tojson }},
+  "last_name_amh": {{ (source.get('grandfather_name_amharic') or (source.get('last_name_local') if amharic else none)) | tojson }},
   "first_name_other": {{ (source.get('first_name_local') if other else none) | tojson }},
   "middle_name_other": {{ (source.get('middle_name_local') if other else none) | tojson }},
   "last_name_other": {{ (source.get('last_name_local') if other else none) | tojson }},

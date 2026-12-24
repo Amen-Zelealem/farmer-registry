@@ -5772,6 +5772,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "value": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_lowest_level_value_id",
         "hierarchy": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_code_hierarchy_json"
        },
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_woreda", "operator": "empty"}}]},
        "widget-geo-layout": {"columnSpan": 1},
        "widget-data-source": {
         "type": "api",

@@ -25,6 +25,8 @@ the git log and the pull requests.
   back a required location until it is complete). Moving the location from that "Other" to a listed unit empties
   the typed name. The location is required again, as "Other" is now a unit of the geography (openg2p-data:
   `<zone>_OTHER_WOREDA`, `<woreda>_OTHER_KEBELE`).
+- db-seed pins openg2p-data `d5dc819` (its PR #118, the "Other" woreda and kebele units by level; was `ab99646`).
+  The import workbook is rebuilt at the new pin; its code lists are the same.
 - ODK sync: a woreda or kebele answered "other" is the "Other" unit under the unit picked above it (the kebele of an
   "Other" woreda is its "Other" kebele), not the end of the location; the typed name is kept beside it.
 - The staff portal shows the OAN logo, and an OAN icon on the browser tab, in place of the OpenG2P ones: db-seed

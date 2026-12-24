@@ -160,6 +160,9 @@ the git log and the pull requests.
 
 ### Fixed
 
+- An "Other" answer reads "Other", not "Other relative" (Gender, and any list or location whose value is
+  "Other"). The translation of the code "Other" was the relationship's "Other relative"; the relationship to the
+  head now shows Master Data's own name, "Other", as Gen1 and ODK do.
 - The Amharic names (First, Father's and Grandfather's name in Amharic) reach Crop Sown: the DCI search answer and
   the profile notice send them, and the `farmer_reference` consent scope releases them.
 - Gen1 ODK: each additional farmer on a submission now also becomes a farmer record of their own, with their ID, phones, land, crops, livestock, inputs and cooperative answers. They stay listed as a member of the head's household; their record is not linked to it.

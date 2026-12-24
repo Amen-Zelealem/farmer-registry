@@ -877,7 +877,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "MIXED": "Mixed",
  "OTHER": "Other",
  "OWNER": "Owner",
- "Other": "Other relative",
+ "Other": "Other",
  "Score": "Score",
  "ZAYED": "Zayed",
  "basic": "Basic education",

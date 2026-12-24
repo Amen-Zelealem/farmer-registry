@@ -19,6 +19,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- Woreda (Other) and Kebele (Other) show, and are required on Farmer registration, only when "Other" is picked
+  in the location: Kebele (Other) for an "Other" kebele, Woreda (Other) for an "Other" woreda (whose kebele is
+  "Other" too). The location is required again, as "Other" is now a unit of the geography (openg2p-data #117).
 - The staff portal shows the OAN logo, and an OAN icon on the browser tab, in place of the OpenG2P ones: db-seed
   pins openg2p-data `ab99646` (its PR #115; was `22bdfd8`). The import workbook is rebuilt at the new pin; its code
   lists are the same.

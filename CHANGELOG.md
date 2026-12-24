@@ -19,9 +19,14 @@ the git log and the pull requests.
 
 ### Changed
 
-- Woreda (Other) and Kebele (Other) show, and are required on Farmer registration, only when "Other" is picked
-  in the location: Kebele (Other) for an "Other" kebele, Woreda (Other) for an "Other" woreda (whose kebele is
-  "Other" too). The location is required again, as "Other" is now a unit of the geography (openg2p-data #117).
+- Woreda (Other) and Kebele (Other) show, right under their picker, as soon as "Other" is picked at that level of
+  the location, and are required on Farmer registration (optional on data migration). A new text widget variant,
+  `oan-location-other`, reads the level from the path the location widget saves at every step (the platform holds
+  back a required location until it is complete) and draws the box inside the location widget, so the screen and
+  the Tab key follow it. The location is required again, as "Other" is now a unit of the geography (openg2p-data:
+  `<zone>_OTHER_WOREDA`, `<woreda>_OTHER_KEBELE`).
+- ODK sync: a woreda or kebele answered "other" is the "Other" unit under the unit picked above it (the kebele of an
+  "Other" woreda is its "Other" kebele), not the end of the location; the typed name is kept beside it.
 - The staff portal shows the OAN logo, and an OAN icon on the browser tab, in place of the OpenG2P ones: db-seed
   pins openg2p-data `ab99646` (its PR #115; was `22bdfd8`). The import workbook is rebuilt at the new pin; its code
   lists are the same.

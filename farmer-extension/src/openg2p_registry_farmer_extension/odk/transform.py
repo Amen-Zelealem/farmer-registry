@@ -117,13 +117,25 @@ HEAD = RENAMED["RELATIONSHIP_TO_HEAD"]["SELF"]
 MALE, FEMALE = RENAMED["GENDER"]["MALE"], RENAMED["GENDER"]["FEMALE"]
 
 
+# The "Other" unit Master Data has under every zone and every woreda (openg2p-data ETH-OAN): <parent><suffix>.
+OTHER_UNIT = {"woreda": "_OTHER_WOREDA", "kebele": "_OTHER_KEBELE"}
+
+
 def location(locale, gps):
     hierarchy = []
     for level in ("region", "zone", "woreda", "kebele"):
-        # The Gen 1 form's own answer is the Master Data unit id; a woreda or
-        # kebele typed as "other" has none, nor has any level under it.
+        # The Gen 1 form's own answer is the Master Data unit id. A woreda or kebele answered "other" (the name
+        # is typed in other_woreda / other_kebele) is the "Other" unit under the unit picked above it; under an
+        # "Other" woreda the only kebele is its "Other". A region or zone "other" has no unit: the path ends.
         value = str(locale.get(level) or "").strip()
-        if value.lower() == "other":
+        parent = hierarchy[-1]["level_value_id"] if hierarchy else ""
+        if level in OTHER_UNIT and value and (is_other(value) or parent.endswith(OTHER_UNIT["woreda"])):
+            if not parent:
+                break
+            hierarchy.append({"level_mnemonic": level.upper(), "level_value_id": parent + OTHER_UNIT[level],
+                "level_value_mnemonic": "Other"})
+            continue
+        if is_other(value):
             break
         value = value or locale.get(level + "_code")
         if value:

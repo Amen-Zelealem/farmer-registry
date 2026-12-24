@@ -5789,7 +5789,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_woreda",
-       "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_lowest_level_value_id", "operator": "contains", "value": "_OTHER_WOREDA"}}, {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_lowest_level_value_id", "operator": "contains", "value": "_OTHER_WOREDA"}}]},
+       "widget-variant": "oan-location-other",
+       "oan-location-other": {"level": "woreda", "suffix": "_OTHER_WOREDA", "hierarchy": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_code_hierarchy_json"},
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_lowest_level_value_id", "operator": "contains", "value": "_OTHER_WOREDA"}}]},
        "widget-data-placeholder": "other_location_hint",
        "widget-data-tooltip": "other_woreda_tip",
        "widget-data-validation": {"maxLength": 100}
@@ -5802,7 +5804,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_kebele",
-       "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_lowest_level_value_id", "operator": "contains", "value": "_OTHER_KEBELE"}}, {"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_lowest_level_value_id", "operator": "contains", "value": "_OTHER_KEBELE"}}]},
+       "widget-variant": "oan-location-other",
+       "oan-location-other": {"level": "kebele", "suffix": "_OTHER_KEBELE", "hierarchy": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_code_hierarchy_json"},
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_lowest_level_value_id", "operator": "contains", "value": "_OTHER_KEBELE"}}]},
        "widget-data-placeholder": "other_location_hint",
        "widget-data-tooltip": "other_kebele_tip",
        "widget-data-validation": {"maxLength": 100}

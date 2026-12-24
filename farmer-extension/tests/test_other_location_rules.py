@@ -1,7 +1,8 @@
-"""Woreda (Other) and Kebele (Other) show when the location picked is an "Other" unit of the geography,
-told apart by its id. The ids come from the openg2p-data pack the registry pins (docker/db-seed/Dockerfile),
+"""Woreda (Other) and Kebele (Other) are asked when the location picked is an "Other" unit of the geography,
+told apart by its id: the box shows on that level's "Other" (LocationOtherWidget) and the server requires it
+when the location saved is one. The ids come from the openg2p-data pack the registry pins (docker/db-seed/Dockerfile),
 so each rule's value is checked against that pack's units: a woreda rule that matched a kebele, or nothing,
-would hide the box the farmer types the name in. Needs the network to read the pinned pack; skipped without it.
+would leave the name the farmer gives unasked or unchecked. Needs the network to read the pinned pack; skipped without it.
 """
 import json
 import re
@@ -20,10 +21,11 @@ WOREDA, KEBELE = "l3", "l4"
 
 
 def shown_when(widget_id):
-    """The text the deepest location id must contain for the box to show."""
+    """The text the location id must contain for the box to be asked: the widget's suffix, its require rule's value."""
     widget = next(w for w in definitions.widgets(definitions.section("farmer_location")) if w.get("widget-id") == widget_id)
-    (rule,) = [a["condition"] for a in widget["widget-data-options"]["actions"] if a["action"] == "show"]
+    (rule,) = [a["condition"] for a in widget["widget-data-options"]["actions"] if a["action"] == "require"]
     assert rule["field"].endswith(".geo_lowest_level_value_id") and rule["operator"] == "contains"
+    assert widget["oan-location-other"]["suffix"] == rule["value"]
     return rule["value"]
 
 

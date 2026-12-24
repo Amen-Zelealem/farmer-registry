@@ -23,8 +23,8 @@ the git log and the pull requests.
   location, and are required on Farmer registration (optional on data migration). A text widget variant,
   `oan-location-other`, reads the level from the path the location widget saves at every step (the platform holds
   back a required location until it is complete). Moving the location from that "Other" to a listed unit empties
-  the typed name. The location is required again, as "Other" is now a unit of the geography (openg2p-data:
-  `<zone>_OTHER_WOREDA`, `<woreda>_OTHER_KEBELE`).
+  the typed name. The location stays optional until every environment's Master Data has the
+  "Other" units (openg2p-data #118: `<zone>_OTHER_WOREDA`, `<woreda>_OTHER_KEBELE`).
 - db-seed pins openg2p-data `d5dc819` (its PR #118, the "Other" woreda and kebele units by level; was `ab99646`).
   The import workbook is rebuilt at the new pin; its code lists are the same.
 - ODK sync: a woreda or kebele answered "other" is the "Other" unit under the unit picked above it (the kebele of an

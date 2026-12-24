@@ -5767,7 +5767,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-id": "farmer_geo_hierarchy",
        "widget-type": "input",
        "widget-label": "location_hierarchy",
-       "widget-required": true,
+       "widget-required": false,
        "widget-data-path": {
         "value": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_lowest_level_value_id",
         "hierarchy": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_code_hierarchy_json"

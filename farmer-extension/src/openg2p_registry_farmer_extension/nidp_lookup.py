@@ -19,8 +19,8 @@ A farmer's Fayda status (STATUS_FIELDS) is written by the registry's NIDP code a
 check, fayda_recheck.py and the dedup service's messages (nidp_ingest.py). Anything else that
 saves a farmer has it taken out (without_fayda_status): a partner's rows
 (g2p_farmer_enricher_services._rows), a staff or file-import save of a form
-(G2PFarmerIntakeFormDataService) and a change request not made inside marked("NIDP")
-(nidp_ingest.install_status_guard). So a changed FAN, FIN or RID always resets the status
+(G2PFarmerIntakeFormDataService) and, at approval, a change request the registry did not make
+(derivations.keep_registry_results). So a changed FAN, FIN or RID always resets the status
 (67_fayda_id_changed.sql), and fayda_recheck.py asks NIDP again.
 """
 import asyncio
@@ -55,15 +55,6 @@ STATUS_FIELDS = ("fayda_validated", "fayda_response", "enrichment_status", "enri
                  "fin_status", "fin_description", "fin_expiry_date", "fin_validated", "fin_response",
                  "rid_status", "rid_description", "rid_expiry_date", "rid_validated", "rid_response")
 IDENTITY_FIELDS = ("foundational_id", "fin", "has_national_id", *STATUS_FIELDS[:2], *STATUS_FIELDS[4:])
-
-
-def strip_fayda_status(payload) -> None:
-    """Take the Fayda status out of a change request's rows, in place."""
-    for row in payload.change_payload or []:
-        extra = getattr(row, "__pydantic_extra__", None)
-        if extra:
-            for key in STATUS_FIELDS:
-                extra.pop(key, None)
 
 
 def without_fayda_status(record: dict) -> dict:

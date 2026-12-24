@@ -9,7 +9,9 @@ same endpoint and is done at once (`pula_ingest.py`). A farmer still on a draft 
 Integration and approved as the section's approval policy says. Its id is the answer's
 correlation id. A phone or land the farmer already has (matched by phone number or land id) is
 changed, and any other is added; on a draft or pending form a land is added to the form and looked
-up in NRLAIS as a new farmer's lands are, while a phone the form does not have is refused.
+up in NRLAIS as a new farmer's lands are, while a phone the form does not have is refused. A phone
+without a phone number or a land without a land id is always refused: nothing could match it again,
+so each update would add it once more.
 
 | | |
 |---|---|

@@ -110,17 +110,20 @@ def prepare_update(raw):
 
 
 def match_child_rows(name, rows, farmer, current):
-    """Rows matched to the farmer's records: `current` maps CHILD_SECTIONS' field to a record id."""
+    """Rows matched to the farmer's records: `current` maps CHILD_SECTIONS' field to a record id.
+    A row without that field is refused: nothing could match it again, so each update would add it
+    once more."""
     key, out, seen = CHILD_SECTIONS[name], [], set()
     for row in rows:
         value = row.get(key)
         value = str(value) if value not in (None, "") else None
-        if value is None and name == "farmer_phones":
-            raise ValueError("Update farmer_phones: each phone needs its phone_number")
-        if value is not None:
-            if value in seen:
-                raise ValueError(f"Update {name}: {key} {value} is given twice")
-            seen.add(value)
+        if value is None:
+            if name == "farmer_phones":
+                raise ValueError("Update farmer_phones: each phone needs its phone_number")
+            raise ValueError(f"Update {name}: each row needs its {key}")
+        if value in seen:
+            raise ValueError(f"Update {name}: {key} {value} is given twice")
+        seen.add(value)
         if value in current:
             out.append({**row, "internal_record_id": current[value], "edit_action": "UPDATE"})
         else:

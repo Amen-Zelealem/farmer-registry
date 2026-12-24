@@ -22,14 +22,8 @@ ID_CHANGED intake is:
   the Partner API (nidp_ingest.py) on its next run.
 
 Anything not verified (rejected, no answer, duplicate FAN, ...) is left for the dedup service,
-as on arrival: NIDP_ERROR with fayda_validated false is how a farmer NIDP did not answer for is
-handed to it. Every outcome replaces ID_CHANGED or the empty status, so a farmer is taken once
+as on arrival. Every outcome replaces ID_CHANGED or the empty status, so a farmer is taken once
 per change.
-
-A slow or absent NIDP must not hold the worker, as in land_recheck.py: NIDP is asked with at most
-WORKER_RETRIES retries (fewer when OAN_NIDP_LOOKUP_MAX_RETRIES says so), a run takes no new farmer
-after RUN_SECONDS (the rest wait for the next run), and a farmer whose answer could not be saved is
-asked again after a delay that doubles up to RETRY_MAX_SECONDS (per worker process).
 Off unless OAN_NIDP_LOOKUP_ENABLED is true; then the dedup service takes these farmers too.
 
 The deciding (plan) has no platform imports, so it can be tested on its own.
@@ -49,12 +43,6 @@ TASK_NAME = "farmer_fayda_recheck_worker"
 SCHEDULE_KEY = "farmer_fayda_recheck_beat_producer"
 SCHEDULE_SECONDS = 30
 BATCH_SIZE = 20
-# A run stops taking farmers after this, so runs do not pile up behind a slow NIDP.
-RUN_SECONDS = 25
-# Retries of one NIDP call in this task; the arrival check keeps OAN_NIDP_LOOKUP_MAX_RETRIES.
-WORKER_RETRIES = 1
-RETRY_SECONDS = 300
-RETRY_MAX_SECONDS = 6 * 3600
 ID_CHANGED = "ID_CHANGED"
 # A verified draft's remark: its details are written once it is submitted (plan, PENDING_SQL).
 DRAFT_REMARK = "Fayda: verified on the draft; the details are added when it is submitted"
@@ -73,14 +61,12 @@ PENDING_SQL = """
       FROM g2p_intake_form_farmers f
       JOIN g2p_intake_form_submissions s ON s.submission_id::text = f.submission_id::text
      WHERE (""" + PENDING_DUE + " OR " + SUBMITTED_DUE + """) AND s.approval_status = 'PENDING'
-       AND NOT (f.internal_record_id::text = ANY(CAST(:skip AS text[])))
      ORDER BY s.draft_status = 'FINAL' DESC
      LIMIT :limit
 """
 REGISTERED_SQL = """
     SELECT f.* FROM g2p_register_farmers f
      WHERE f.fayda_response = 'ID_CHANGED' AND COALESCE(f.record_status, '') <> 'ARCHIVED'
-       AND NOT (f.internal_record_id::text = ANY(CAST(:skip AS text[])))
      LIMIT :limit
 """
 # Another farmer, registered or pending, holding the FAN (as form_integrity.check_fayda_id_unique).
@@ -111,28 +97,6 @@ SECTIONS_SQL = """
 TABLES = {"pending": "g2p_intake_form_farmers", "registered": "g2p_register_farmers"}
 DATE_FIELDS = ("birth_date", "foundational_id_expiry_date")
 CLEARED_WITH_BIRTH_DATE = ("birth_date_ec", "estimated_age")
-
-
-# farmer internal_record_id -> (when to ask again, the delay used)
-_waiting: dict[str, tuple[float, float]] = {}
-
-
-def _skipped(now: float) -> list[str]:
-    """The farmers not to ask yet (as land_recheck._skipped)."""
-    for key in [key for key, (at, _) in _waiting.items() if at + RETRY_MAX_SECONDS <= now]:
-        del _waiting[key]
-    return [key for key, (at, _) in _waiting.items() if at > now]
-
-
-def _wait(record: str, now: float) -> None:
-    delay = min(_waiting[record][1] * 2, RETRY_MAX_SECONDS) if record in _waiting else RETRY_SECONDS
-    _waiting[record] = (now + delay, delay)
-
-
-def worker_env(env: Mapping[str, str]) -> dict[str, str]:
-    """The settings this task asks NIDP with: at most WORKER_RETRIES retries."""
-    retries = int(_lookup()._number(env, "OAN_NIDP_LOOKUP_MAX_RETRIES", 3, 0, 5))
-    return {**env, "OAN_NIDP_LOOKUP_MAX_RETRIES": str(min(retries, WORKER_RETRIES))}
 
 
 def _lookup():
@@ -229,12 +193,12 @@ class _Db:
         self.text = text
         self._columns: dict[str, set[str]] = {}
 
-    async def due(self, session, limit: int, skip: list[str]) -> list[tuple[str, dict]]:
+    async def due(self, session, limit: int) -> list[tuple[str, dict]]:
         rows = [("pending", dict(r)) for r in (await session.execute(
-            self.text(PENDING_SQL), {"limit": limit, "draft_remark": DRAFT_REMARK, "skip": skip})).mappings()]
+            self.text(PENDING_SQL), {"limit": limit, "draft_remark": DRAFT_REMARK})).mappings()]
         if len(rows) < limit:
             rows += [("registered", dict(r)) for r in (await session.execute(
-                self.text(REGISTERED_SQL), {"limit": limit - len(rows), "skip": skip})).mappings()]
+                self.text(REGISTERED_SQL), {"limit": limit - len(rows)})).mappings()]
         return rows
 
     async def sections(self, session) -> list:
@@ -277,29 +241,21 @@ class _Db:
 
 
 async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None, ask=None,
-                   store=None, today: date | None = None,
-                   clock: Callable[[], float] = time.monotonic) -> int:
+                   store=None, today: date | None = None) -> int:
     env = os.environ if env is None else env
     lookup = _lookup()
     if not lookup._enabled(env):
         return 0
     db = db or _Db()
-    if ask is None:
-        asking = worker_env(env)
-
-        def ask(value: str) -> dict:
-            return lookup._ask(value, asking, None, time.sleep)
+    ask = ask or (lambda value: lookup._ask(value, env, None, time.sleep))
     store = store or _store_document
     today = today or datetime.now(UTC).date()
     done = 0
-    started = clock()
     async with session_maker() as session:
-        due = await db.due(session, BATCH_SIZE, _skipped(started))
+        due = await db.due(session, BATCH_SIZE)
         sections = await db.sections(session) if any(kind == "registered" for kind, _ in due) else []
         await session.rollback()
     for kind, row in due:
-        if clock() - started >= RUN_SECONDS:
-            break  # the rest are taken by the next run
         _, value = checked_id(row)
         entry, problem = None, ""
         if value.isdigit() and len(value) in lookup.ID_KINDS:
@@ -309,9 +265,9 @@ async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None,
                 problem = str(error)
             except Exception as error:  # noqa: BLE001 - one farmer must not stop the batch
                 problem = type(error).__name__
-        record, submission = str(row["internal_record_id"]), str(row.get("oan_submission_id") or "")
         async with session_maker() as session:
             try:
+                record, submission = str(row["internal_record_id"]), str(row.get("oan_submission_id") or "")
                 holders: dict[str, str | None] = {}
                 for fan in _fans(entry, value):
                     holders[fan] = await db.holder(session, fan, record, submission)
@@ -321,16 +277,12 @@ async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None,
                         values[PHOTO_FIELD] = store(photo, session)
                     except Exception:  # noqa: BLE001 - the details are still worth saving
                         _logger.warning("Fayda recheck: the photo could not be stored", exc_info=True)
-                written = await db.write(session, kind, row, values)
+                if await db.write(session, kind, row, values):
+                    done += 1
                 await session.commit()
-            except Exception:  # noqa: BLE001 - asked again after a delay
+            except Exception:  # noqa: BLE001 - the next run takes it again
                 await session.rollback()
-                _wait(record, clock())
                 _logger.warning("Fayda recheck of a %s farmer failed", kind, exc_info=True)
-                continue
-        _waiting.pop(record, None)
-        if written:
-            done += 1
     return done
 
 

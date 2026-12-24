@@ -13,17 +13,28 @@ and source_partner_id (sender_app_mnemonic), so those cannot say where a change 
   (nrlais_ingest.py) and the Lands table's Validate (land_validate.py), whose values the
   registry looked up in NRLAIS itself;
 - NIDP: nidp_ingest.apply_result, for the dedup service's signed Fayda result.
+
+The change request's own change_request_source is the other thing a caller cannot choose: the
+Staff API never sets it (STAFF_PORTAL), and the platform's partner worker makes its PARTNER
+change requests as "system". The registry's own change requests (NRLAIS's messages, Validate,
+the dedup service, Pula's updates) pass REGISTRY_SOURCE, so made_by_registry tells them apart at
+approval: only they keep a land's NRLAIS result and a farmer's Fayda status
+(derivations.keep_registry_results).
 """
 import contextvars
 from contextlib import contextmanager
 
 CONTEXT_FIELD = "change_source"
 _source: contextvars.ContextVar[str | None] = contextvars.ContextVar("oan_change_source", default=None)
+REGISTRY_SOURCE = "PARTNER"  # ChangeRequestSourceEnum.PARTNER
+PARTNER_WORKER_ACTOR = "system"  # created_by of the platform partner worker's change requests
 
 
-def marked_source() -> str | None:
-    """The source marked() set around the change request being created, if any."""
-    return _source.get()
+def made_by_registry(change_request) -> bool:
+    """True for a change request the registry's own code made (REGISTRY_SOURCE, not "system")."""
+    source = getattr(change_request, "change_request_source", None)
+    return (str(getattr(source, "value", source)) == REGISTRY_SOURCE
+            and getattr(change_request, "created_by", None) != PARTNER_WORKER_ACTOR)
 
 
 @contextmanager

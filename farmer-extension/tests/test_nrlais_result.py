@@ -99,44 +99,60 @@ def request(**row):
                                                                **row)])
 
 
-@pytest.fixture
-def created(monkeypatch):
-    """The change requests created, through the installed guard."""
-    sent = []
+def keep(monkeypatch, source, created_by, row):
+    payload = SimpleNamespace(change_payload=[dict(row)])
 
-    async def create(self, payload, *args, **kwargs):
-        sent.append(payload.change_payload[0].model_dump(exclude_none=True))
-        return SimpleNamespace(change_request_id="CR-1")
+    async def records(change_request, session):
+        return payload, payload.change_payload
 
-    monkeypatch.setattr(G2PRegisterChangeRequestService, "create_change_request", create)
-    nrlais_ingest.install_result_guard()
-    nrlais_ingest.install_result_guard()  # twice is once
-    return sent
+    monkeypatch.setattr(derivations, "_payload_records", records)
+    monkeypatch.setattr(derivations, "flag_modified", lambda value, key: None)
+    asyncio.run(derivations.keep_registry_results(
+        SimpleNamespace(change_request_source=source, created_by=created_by), None, land_lookup.NRLAIS_RESULT))
+    return payload.change_payload[0]
 
 
-def create_change_request(payload):
-    service = object.__new__(G2PRegisterChangeRequestService)
-    return asyncio.run(service.create_change_request(payload, created_by="officer"))
+def test_approval_drops_the_nrlais_result_of_a_staff_change_request(monkeypatch):
+    row = {"internal_record_id": "L1", "edit_action": "UPDATE", **LAND, **RESULT}
+    assert keep(monkeypatch, "STAFF_PORTAL", nrlais_ingest.NRLAIS_ACTOR, row) == {
+        "internal_record_id": "L1", "edit_action": "UPDATE", **LAND}
 
 
-def test_a_change_request_loses_the_nrlais_result(created):
-    create_change_request(request(**LAND, **RESULT))
-    assert created == [{"internal_record_id": "L1", "edit_action": "UPDATE", **LAND}]
+@pytest.mark.parametrize("created_by", [nrlais_ingest.NRLAIS_ACTOR, "Validate officer", "Pula"])
+def test_the_registrys_own_land_change_requests_keep_it(monkeypatch, created_by):
+    row = {"internal_record_id": "L1", "edit_action": "UPDATE", **RESULT}
+    assert keep(monkeypatch, "PARTNER", created_by, row)["nrlais_status"] == "valid"
 
 
-def test_nrlais_own_change_request_keeps_it(created):
-    with land_lookup.written_by_nrlais():
-        create_change_request(request(**RESULT))
-    assert created[0]["nrlais_status"] == "valid"
-    create_change_request(request(**RESULT))  # the block is over
-    assert "nrlais_status" not in created[1]
+def test_land_approval_drops_it_before_the_land_id_check(monkeypatch):
+    calls = []
+
+    async def keep_results(change_request, session, fields):
+        calls.append(("keep", fields))
+
+    async def clear(change_request, session):
+        calls.append(("clear", None))
+
+    async def nothing(*args):
+        return None
+
+    monkeypatch.setattr(derivations, "keep_registry_results", keep_results)
+    monkeypatch.setattr(derivations, "clear_stale_nrlais", clear)
+    class Platform:  # the platform domain service the derivations are mixed into
+        async def pre_approve(self, change_request, session):
+            return None
+
+    service = object.__new__(type("Service", (derivations.LandDerivations, Platform), {}))
+    monkeypatch.setattr(service, "derive_payload", nothing, raising=False)
+    asyncio.run(service.pre_approve(SimpleNamespace(), None))
+    assert calls == [("keep", land_lookup.NRLAIS_RESULT), ("clear", None)]
 
 
 def test_nrlais_messages_and_validate_create_theirs_as_nrlais(monkeypatch):
     inside = []
 
     async def create(payload, **kwargs):
-        inside.append(land_lookup.nrlais_result_trusted())
+        inside.append(kwargs.get("change_request_source") == "PARTNER")
         return SimpleNamespace(change_request_id="CR-1")
 
     monkeypatch.setattr(G2PRegisterChangeRequestService, "get_component",
@@ -177,7 +193,8 @@ def test_a_pula_land_update_keeps_only_what_the_lookup_gave(monkeypatch):
     sent = []
 
     async def create(payload, **kwargs):
-        sent.append((land_lookup.nrlais_result_trusted(), payload.change_payload[0].model_dump(exclude_none=True)))
+        sent.append((kwargs.get("change_request_source") == "PARTNER",
+                     payload.change_payload[0].model_dump(exclude_none=True)))
         return SimpleNamespace(change_request_id="CR-1")
 
     monkeypatch.setattr(G2PRegisterChangeRequestService, "get_component",

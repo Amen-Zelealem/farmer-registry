@@ -192,11 +192,20 @@ def test_change_rows_refuse_a_protected_field():
 def test_with_added_a_land_the_form_lacks_is_kept_for_adding():
     known = object()
     added = []
-    rows = [{"land_id": "A", "land_size": 2}, {"land_id": "B"}, {"land_size": 3}]
+    rows = [{"land_id": "A", "land_size": 2}, {"land_id": "B"}]
     assert pula_ingest.match_rows("farmer_lands", rows, {"A": known}, added=added) == [(known, rows[0])]
-    assert added == [{"land_id": "B"}, {"land_size": 3}]
+    assert added == [{"land_id": "B"}]
     with pytest.raises(pula_ingest.InvalidPulaUpdate, match="twice"):
         pula_ingest.match_rows("farmer_lands", [{"land_id": "B"}, {"land_id": "B"}], {}, added=[])
+
+
+def test_a_land_without_a_land_id_is_refused_not_added_again_on_each_update():
+    # Pula names a land by its land id alone: a land without one could never be matched later.
+    for added in (None, []):
+        with pytest.raises(pula_ingest.InvalidPulaUpdate, match="needs its land_id"):
+            pula_ingest.match_rows("farmer_lands", [{"land_id": "A"}, {"land_size": 3}], {"A": object()},
+                                   added=added)
+        assert not added
 
 
 def test_a_new_land_is_a_form_row_of_the_farmer_looked_up_in_nrlais(monkeypatch):

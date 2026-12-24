@@ -9,9 +9,9 @@ the git log and the pull requests.
 ### Added
 
 - Intakes entered in the staff UI get the NRLAIS and Fayda lookups the Partner API's enrichers give: the Celery
-  worker looks up in NRLAIS every land with a Land ID and no NRLAIS answer, on a draft, on a form awaiting approval
-  or in the register, from any source, and saves the answer on the form or as a change request AWE approves at
-  once (`land_recheck.py`), and the Fayda recheck also takes submitted intakes whose Fayda ID was never checked
+  worker looks up in NRLAIS every land on a form (draft or awaiting approval) with a Land ID and no NRLAIS answer,
+  from any source, and saves the answer on the form (`land_recheck.py`); lands of the register stay with the land
+  service's sweep and Validate. And the Fayda recheck also takes submitted intakes whose Fayda ID was never checked
   (`fayda_recheck.py`).
 - A Pula update to a registered farmer (named by `functional_record_id`) is made a change request by the Partner
   API at once (`pula_ingest.py`), as NRLAIS's and NIDP's are: one change request of all the section's rows,
@@ -21,23 +21,21 @@ the git log and the pull requests.
 ### Changed
 
 - A farmer's Fayda status is written by the registry's NIDP code alone (`nidp_lookup.py`): it is taken out of a
-  partner's rows (Pula's updates included), of a form saved by staff or a file import, and of any change request
-  not made by the dedup service, so a changed Fayda ID always resets it and no save can mark an unchecked ID
-  verified. The Fayda recheck also takes drafts, writing the status only; a verified draft takes its details once
-  it is submitted (`fayda_recheck.py`).
-- The dedup service's verified result on a draft still writes the details, and marks the draft so NIDP is asked
-  again once it is submitted (`nidp_ingest.save_on_form`).
-- The Fayda recheck no longer piles up behind a slow NIDP: one retry per call in the worker, no new farmer after
-  25 seconds of a run, and a farmer whose answer could not be saved waits 5 minutes, doubling up to 6 hours, as
-  the land recheck does (`fayda_recheck.py`).
-- A Pula land update to a farmer on a draft or pending form adds a land the form does not have (another land id,
-  or none) instead of refusing it: the new land is linked to the farmer and looked up in NRLAIS, as a new
-  farmer's lands are (`pula_ingest.add_lands`). A phone the form does not have is still refused.
-- A land's NRLAIS result (`nrlais_status`, `nrlais_checked_at`, `shape_type`, `shape_coordinates_json`) is
-  written by the registry's NRLAIS code alone (`land_lookup.py`): it is taken out of a partner's land rows (Pula
-  updates and the enrichers), of a land saved on a form by staff or a file import, and of any change request not
-  made by NRLAIS, Validate or a Pula update's own lookup. A land of the register given another Land ID loses its
-  result at approval, as a form's land already did.
+  partner's rows (Pula's updates included), of a form saved by staff or a file import, and, at approval, of any
+  change request the registry's own code did not make (`derivations.keep_registry_results`), so a changed Fayda ID
+  always resets it and no save can mark an unchecked ID verified. The Fayda recheck also takes drafts, writing the
+  status only; a verified draft takes its details once it is submitted (`fayda_recheck.py`).
+- A Pula land update to a farmer on a draft or pending form adds a land the form does not have (another land id)
+  instead of refusing it: the new land is linked to the farmer and looked up in NRLAIS, as a new farmer's lands
+  are (`pula_ingest.add_lands`). A land without a land id, and a phone the form does not have, are still refused.
+- A Pula land update to a registered farmer refuses a land without a land id, as it already refused a phone without
+  a number: it was added as a new land by every update that carried it (`match_child_rows`).
+- A land's NRLAIS result (`nrlais_status`, `nrlais_checked_at`, `shape_type`, `shape_coordinates_json`) is written
+  by the registry's NRLAIS code alone (`land_lookup.py`): it is taken out of a partner's land rows (Pula updates and
+  the enrichers), of a land saved on a form by staff or a file import, and, at approval, of any change request the
+  registry's own code did not make. The registry's change requests (NRLAIS, Validate, the dedup service, Pula
+  updates) are created with `change_request_source` `PARTNER`, which the Staff API cannot set. A land of the
+  register given another Land ID loses its result at approval, as a form's land already did.
 - The staff portal shows the OAN logo, and an OAN icon on the browser tab, in place of the OpenG2P ones: db-seed
   pins openg2p-data `ab99646` (its PR #115; was `22bdfd8`). The import workbook is rebuilt at the new pin; its code
   lists are the same.

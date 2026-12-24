@@ -7,7 +7,7 @@ The Pula import service's update endpoint sends every update through the Partner
   nrlais_ingest.py make theirs: one change request of all the section's rows, created by
   PULA_ACTOR with its AWE workflow started (worker_token.py), so the section's approval policy
   decides it. A phone or land the farmer has (matched by phone number, land id) is changed, any
-  other is added. The platform's own change request worker cannot do this: it keeps only the
+  other is added; one without a phone number or land id is refused. The platform's own change request worker cannot do this: it keeps only the
   first row, as an update of the farmer, created by "system" with no workflow. The answer's
   correlation id is the change request's id;
 - named by its Mavuno id (pula_id) or a national ID (foundational_id, the FAN; fin; rid),
@@ -23,9 +23,10 @@ import service's own update did.
 
 The farmer's own row and the phones the form already has (matched by phone number) are
 changed; a phone the form does not have is refused, to be added on the form or, once approved,
-sent as an update. A land the form has (matched by land id) is changed; any other land, one with
-another land id or none, is added to the form, linked to the farmer and looked up in NRLAIS as
-a new farmer's lands are (add_lands). A FAN, FIN or RID changed here resets the
+sent as an update. A land the form has (matched by land id) is changed; a land with another land
+id is added to the form, linked to the farmer and looked up in NRLAIS as a new farmer's lands are
+(add_lands). A land without a land id is refused: Pula names a land by it alone, so the same land
+sent again could not be found, and would be added once more. A FAN, FIN or RID changed here resets the
 Fayda status (67_fayda_id_changed.sql), and fayda_recheck.py asks NIDP again once the form
 is submitted. Coded values are checked against Master Data here, as Submit checked them: a
 form already submitted is not checked again before approval. When Master Data cannot be read
@@ -52,6 +53,7 @@ from openg2p_registry_core.models.enum import ApprovalStatusEnum, ProcessStatusE
 from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
 from sqlalchemy import Date, func, select, text
 
+from ..awe_change_source import REGISTRY_SOURCE
 from . import PULA_ACTOR, PULA_DATA_MODEL
 from .documents import store_documents
 from .farmer_id import FARMER_ID_FORMAT, is_farmer_id
@@ -168,16 +170,14 @@ def column_values(row: dict, columns: Any) -> dict:
 def match_rows(name: str, rows: list[dict], current: dict[str, Any], *,
                added: list[dict] | None = None) -> list[tuple[Any, dict]]:
     """(form row, message row) pairs, each message row matched by CHILD_KEYS[name]. With `added`,
-    a row the form has no match for, or one without the key, goes there instead of being refused."""
+    a row the form has no match for goes there instead of being refused; a row without the key is
+    always refused, as nothing would find it again."""
     key = CHILD_KEYS[name]
     pairs, seen, missing = [], set(), []
     for row in rows:
         value = row.get(key)
         if value in (None, ""):
-            if added is None:
-                raise InvalidPulaUpdate(f"Pula update {name}: each row needs its {key}")
-            added.append(row)
-            continue
+            raise InvalidPulaUpdate(f"Pula update {name}: each row needs its {key}")
         value = str(value)
         if value in seen:
             raise InvalidPulaUpdate(f"Pula update {name}: {key} {value} is given twice")
@@ -309,8 +309,9 @@ TAB_SQL = """
 
 def change_rows(name: str, rows: list[dict], farmer: str, current: dict[str, str]) -> list[dict]:
     """The change request's rows: one UPDATE of the farmer for the farmer's own section; for phones
-    and lands, the enricher's matching (match_child_rows): a match is an UPDATE, anything else an
-    ADD linked to the farmer. Refuses a field a partner may not set."""
+    and lands, the enricher's matching (match_child_rows): a match is an UPDATE, another phone
+    number or land id an ADD linked to the farmer, a row without one refused. Refuses a field a
+    partner may not set."""
     from .enricher_services.g2p_farmer_enricher_services import match_child_rows
 
     for row in rows:
@@ -334,7 +335,7 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
 
     from .enricher_services.g2p_farmer_enricher_services import prepare_update
     from .worker_token import service_token
-    from ..land_lookup import enrich_lands, written_by_nrlais
+    from ..land_lookup import enrich_lands
     from ..register_domain.models import G2PRegisterFarmer, G2PRegisterFarmerPhone, G2PRegisterLand
 
     name, rows, source = prepare_update(record)
@@ -385,11 +386,11 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
         section_register_id=section.section_register_id, internal_record_id=farmer_id,
         change_payload=[ChangePayload(**row) for row in rows])
     # Not marked as NRLAIS's and NIDP's are (awe_change_source.py): the section's policy approves it.
-    # Pula's own rows have no NRLAIS result (_rows); the one enrich_lands added is kept (land_lookup.py).
-    with written_by_nrlais():
-        created = await G2PRegisterChangeRequestService.get_component().create_change_request(
-            payload, source_partner_id=partner_id, created_by=PULA_ACTOR,
-            bearer_token=await service_token(), skip_awe_when_token_missing=True)
+    # Pula's own rows have no NRLAIS result (_rows); the one enrich_lands added is kept at
+    # approval, as the registry made this change request (derivations.keep_registry_results).
+    created = await G2PRegisterChangeRequestService.get_component().create_change_request(
+        payload, source_partner_id=partner_id, created_by=PULA_ACTOR, change_request_source=REGISTRY_SOURCE,
+        bearer_token=await service_token(), skip_awe_when_token_missing=True)
     return str(created.change_request_id)
 
 

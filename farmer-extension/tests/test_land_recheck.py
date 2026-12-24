@@ -116,28 +116,30 @@ def test_a_failing_lookup_does_not_stop_the_batch():
     assert db.saved == [('L2', FOUND)] and 'L1' in land_recheck._waiting
 
 
-def test_a_land_of_the_register_is_saved_as_a_change_request():
-    db = FakeDb([land(1)], form='CR-1')
-    assert run(db, lambda item: FOUND) == 1
+def test_a_land_approved_meanwhile_is_left_to_the_land_service():
+    db = FakeDb([land(1)], form=None)
+    assert run(db, lambda item: FOUND) == 0
     assert db.saved == [('L1', FOUND)] and land_recheck._waiting == {}
 
 
-def test_the_answer_is_saved_as_nrlais_messages_are(monkeypatch):
+def test_the_answer_is_saved_on_the_form_only(monkeypatch):
     from openg2p_registry_farmer_extension.ingestion_pipeline import nrlais_ingest
 
     calls = []
 
-    async def save_change(change, session, **kwargs):
-        calls.append((change, kwargs))
-        return 'CR-1'
+    async def save_on_form(change, session):
+        calls.append(change)
+        return 'S1'
 
-    monkeypatch.setattr(nrlais_ingest.NrlaisIngestService, 'save_change', staticmethod(save_change))
-    saved = asyncio.run(land_recheck._Db().save('session', land(1), FOUND))
-    (change, kwargs), = calls
-    assert saved == 'CR-1'
+    async def no_change_request(*args, **kwargs):
+        raise AssertionError('the recheck opens no change request')
+
+    monkeypatch.setattr(nrlais_ingest.NrlaisIngestService, '_save_on_form', staticmethod(save_on_form))
+    monkeypatch.setattr(nrlais_ingest.NrlaisIngestService, '_create_change_request', staticmethod(no_change_request))
+    assert asyncio.run(land_recheck._Db().save('session', land(1), FOUND)) == 'S1'
+    (change,) = calls
     assert (change.farmer_internal_record_id, change.section_id) == ('F1', 'farmer_lands')
     assert change.rows == [{'internal_record_id': 'L1', 'edit_action': 'UPDATE', **FOUND}]
-    assert kwargs == {'source_partner_id': land_recheck.RECHECK_SOURCE, 'created_by': nrlais_ingest.NRLAIS_ACTOR}
 
 
 def test_a_success_forgets_the_earlier_delay():
@@ -146,14 +148,14 @@ def test_a_success_forgets_the_earlier_delay():
     assert land_recheck._waiting == {}
 
 
-def test_due_takes_every_land_with_a_land_id_and_no_answer():
+def test_due_takes_form_lands_with_a_land_id_and_no_answer_and_never_the_register():
     sql = " ".join(land_recheck.DUE_SQL.split())
-    # Drafts and submitted forms alike, then the register; a form's land needs no size or unit.
-    assert "FINAL" not in sql and "DRAFT" not in sql and "land_size" not in sql
-    assert "FROM g2p_intake_form_lands" in sql and "FROM g2p_register_lands" in sql
-    assert sql.count("COALESCE(btrim(l.nrlais_status), '') = ''") == 2
-    assert sql.count("COALESCE(btrim(l.land_id), '') <> ''") == 2
-    assert "s.approval_status = 'PENDING'" in sql and "ORDER BY place" in sql and ':skip' in sql
+    # Drafts and submitted forms alike, submitted first; a land needs no size or unit.
+    assert "land_size" not in sql and "FROM g2p_intake_form_lands" in sql
+    assert "FROM g2p_register_lands l" not in sql and "NOT EXISTS (SELECT 1 FROM g2p_register_lands r" in sql
+    assert "COALESCE(btrim(l.nrlais_status), '') = ''" in sql and "COALESCE(btrim(l.land_id), '') <> ''" in sql
+    assert "s.approval_status = 'PENDING'" in sql and "ORDER BY s.draft_status = 'FINAL' DESC" in sql
+    assert ':skip' in sql
 
 
 def test_schedule_is_added_beside_others():

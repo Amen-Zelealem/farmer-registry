@@ -4,8 +4,6 @@ import importlib.util
 from datetime import date
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / 'src/openg2p_registry_farmer_extension'
 
@@ -135,11 +133,10 @@ def test_as_columns_keeps_existing_columns_and_parses_dates():
 
 class FakeDb:
     def __init__(self, due):
-        self._due, self.written, self.held, self.skips, self.fail = due, [], {}, [], set()
+        self._due, self.written, self.held = due, [], {}
 
-    async def due(self, session, limit, skip):
-        self.skips.append(sorted(skip))
-        return [(kind, row) for kind, row in self._due if row['internal_record_id'] not in skip][:limit]
+    async def due(self, session, limit):
+        return self._due
 
     async def sections(self, session):
         return SECTIONS
@@ -148,8 +145,6 @@ class FakeDb:
         return self.held.get(value)
 
     async def write(self, session, kind, row, values):
-        if row['internal_record_id'] in self.fail:
-            raise RuntimeError('database down')
         self.written.append((kind, row['internal_record_id'], values))
         return True
 
@@ -168,16 +163,9 @@ class FakeSession:
         pass
 
 
-def run(db, ask, env=ENV, clock=lambda: 1000.0):
+def run(db, ask, env=ENV):
     return asyncio.run(r._recheck(FakeSession, env=env, db=db, ask=ask,
-                                  store=lambda photo, session: 'doc-new', today=TODAY, clock=clock))
-
-
-@pytest.fixture(autouse=True)
-def no_waiting():
-    r._waiting.clear()
-    yield
-    r._waiting.clear()
+                                  store=lambda photo, session: 'doc-new', today=TODAY))
 
 
 def test_run_writes_each_farmer():
@@ -277,48 +265,3 @@ def test_write_guard_takes_a_submitted_form_waiting_for_its_details():
                          {'first_name': 'Abebe'}))
     assert 'enrichment_remark = :draft_remark' in session.sql[0]
 
-
-P1 = ('pending', {'internal_record_id': 'P1', 'fin': FIN, 'oan_submission_id': 'S1'})
-P2 = ('pending', {'internal_record_id': 'P2', 'fin': FIN, 'oan_submission_id': 'S2'})
-
-
-def test_a_farmer_not_saved_is_asked_again_after_a_growing_delay():
-    db = FakeDb([P1, P2])
-    db.fail.add('P1')
-    assert run(db, lambda value: entry()) == 1
-    assert r._waiting['P1'] == (1000.0 + r.RETRY_SECONDS, r.RETRY_SECONDS)
-    asked = []
-    run(db, lambda value: asked.append(value) or entry(), clock=lambda: 1010.0)
-    assert db.skips[-1] == ['P1'] and len(asked) == 1  # P2 only
-    run(db, lambda value: entry(), clock=lambda: 1000.0 + r.RETRY_SECONDS)
-    assert r._waiting['P1'][1] == 2 * r.RETRY_SECONDS
-
-
-def test_a_farmer_saved_leaves_the_waiting_list():
-    db = FakeDb([P1])
-    r._waiting['P1'] = (0.0, 600.0)
-    assert run(db, lambda value: entry()) == 1 and r._waiting == {}
-
-
-def test_no_answer_still_goes_to_the_dedup_service_and_does_not_wait():
-    def down(value):
-        raise lookup._Unavailable('timeout')
-    db = FakeDb([P1])
-    assert run(db, down) == 1
-    assert db.written[0][2]['fayda_response'] == lookup.NIDP_ERROR and r._waiting == {}
-
-
-def test_a_run_takes_no_new_farmer_after_its_time():
-    times = iter([1000.0, 1000.0, 1000.0 + r.RUN_SECONDS])
-    db = FakeDb([P1, P2])
-    assert run(db, lambda value: entry(), clock=lambda: next(times, 9999.0)) == 1
-    assert [w[1] for w in db.written] == ['P1'] and r._waiting == {}
-
-
-def test_the_worker_asks_with_fewer_retries():
-    assert r.worker_env(ENV)['OAN_NIDP_LOOKUP_MAX_RETRIES'] == str(r.WORKER_RETRIES)
-    assert r.worker_env({**ENV, 'OAN_NIDP_LOOKUP_MAX_RETRIES': '0'})['OAN_NIDP_LOOKUP_MAX_RETRIES'] == '0'
-
-
-def test_due_skips_the_farmers_waiting():
-    assert ':skip' in r.PENDING_SQL and ':skip' in r.REGISTERED_SQL

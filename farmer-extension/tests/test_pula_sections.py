@@ -311,10 +311,15 @@ class UpdateSectionsTests(unittest.TestCase):
         self.assertEqual((rows[1]['edit_action'], rows[1]['link_internal_record_id']), ('ADD', 'FARMER'))
         self.assertNotIn(rows[1]['internal_record_id'], ('PHONE-1', 'FARMER'))
 
-    def test_lands_match_on_land_id_and_a_land_without_one_is_added(self):
-        rows = sections.match_child_rows('farmer_lands', [{'land_id': 'A'}, {'land_size': 1}], 'F', {'A': 'LAND-A'})
+    def test_lands_match_on_land_id_and_another_land_id_is_added(self):
+        rows = sections.match_child_rows('farmer_lands', [{'land_id': 'A'}, {'land_id': 'B'}], 'F', {'A': 'LAND-A'})
         self.assertEqual((rows[0]['internal_record_id'], rows[0]['edit_action']), ('LAND-A', 'UPDATE'))
-        self.assertEqual(rows[1]['edit_action'], 'ADD')
+        self.assertEqual((rows[1]['edit_action'], rows[1]['link_internal_record_id']), ('ADD', 'F'))
+
+    def test_a_land_without_a_land_id_is_refused_not_added_on_each_update(self):
+        for land in ({'land_size': 1}, {'land_id': ''}, {'land_id': None}):
+            with self.assertRaisesRegex(ValueError, 'each row needs its land_id'):
+                sections.match_child_rows('farmer_lands', [{'land_id': 'A'}, land], 'F', {'A': 'LAND-A'})
 
     def test_a_phone_needs_its_number_and_a_value_is_given_once(self):
         with self.assertRaisesRegex(ValueError, 'phone_number'):

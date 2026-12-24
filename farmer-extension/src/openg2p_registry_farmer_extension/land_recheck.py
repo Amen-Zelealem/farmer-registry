@@ -1,24 +1,24 @@
-"""Look up in NRLAIS every land that has a Land ID and no NRLAIS answer: the one place that makes
-sure a land added or given another Land ID is checked, whatever its source and wherever it is.
+"""Look up in NRLAIS every land on a form that has a Land ID and no NRLAIS answer: the one place
+that makes sure a land added or given another Land ID on a form is checked, whatever its source.
 
-A land is due when it has a Land ID and no nrlais_status, on a form still draft or awaiting
-approval or in the register. That covers every way a land comes in or changes:
+A land is due when it is on a form still draft or awaiting approval, has a Land ID and no
+nrlais_status. That covers every way a land comes onto a form or changes there:
 
-- a land added by ODK, Pula, Imported Records, a file import, the staff UI's form or a change
-  request has no NRLAIS result of its own: only NRLAIS writes one (land_lookup.py), so a land the
-  enrichers' inline lookup could not answer is due too;
-- a land given another Land ID loses its result: on a form when it is saved
-  (g2p_intake_form_data_service_farmer.without_stale_nrlais), in the register when the change
-  request is approved (land_lookup.stale_in_register).
+- a land added by ODK, Pula, Imported Records, a file import or the staff UI has no NRLAIS result
+  of its own: only NRLAIS writes one (land_lookup.py), so a land the enrichers' inline lookup could
+  not answer is due too;
+- a land given another Land ID on a form loses its result when the form is saved
+  (g2p_intake_form_data_service_farmer.without_stale_nrlais).
 
-Other edits (size, unit, remark) keep NRLAIS's result, so they are not overwritten by it.
-The enrichers and Pula's updates still look their lands up at arrival (land_lookup.enrich_lands);
-this task is what catches everything else. Forms are taken before the register.
+Other edits (size, unit, remark) keep NRLAIS's result. Lands of the register are not taken: the
+land service's sweep and Validate look those up and open the change request (a register land
+given another Land ID loses its result on approval, derivations.clear_stale_nrlais). A land on a
+form approved meanwhile is left to them too.
 
 Each land is looked up as Validate does (land_lookup.look_up: NRLAIS directly, then the land
-service) and a found or not-found answer is saved as NRLAIS's messages are
-(NrlaisIngestService.save_change): on the form, whose own approval covers it, or for a land of the
-register as a change request by NRLAIS_ACTOR that AWE approves at once (awe_change_source.py).
+service) and a found or not-found answer is saved on the form as NRLAIS's messages are
+(NrlaisIngestService._save_on_form, with its Master Data check): the form's own approval covers
+the values.
 
 No answer, a refused save or Master Data down leaves the land as it was; it is asked again after a
 delay that doubles up to RETRY_MAX_SECONDS (per worker process). Scheduled by beat on the worker
@@ -42,44 +42,27 @@ BATCH_SIZE = 10
 RETRY_SECONDS = 300
 RETRY_MAX_SECONDS = 6 * 3600
 
-# The source of this task's change requests for lands of the register (as land_validate.VALIDATE_SOURCE).
-RECHECK_SOURCE = "oan-land-recheck"
-
-# Lands with a Land ID and no NRLAIS answer: on forms still draft or awaiting approval, then in
-# the register. Unlike the land service's view (land_candidates.sql) a form's land needs no size
-# or unit: NRLAIS is asked by Land ID alone.
+# Lands with a Land ID and no NRLAIS answer on forms still draft or awaiting approval. Unlike the
+# land service's view (land_candidates.sql) a land needs no size or unit: NRLAIS is asked by Land
+# ID alone.
 DUE_SQL = """
-    SELECT land_internal_record_id, farmer_internal_record_id, land_id, farmer_id,
-           farmer_geo_code_hierarchy_json
-      FROM (
-        SELECT l.internal_record_id::text AS land_internal_record_id,
-               l.link_internal_record_id AS farmer_internal_record_id,
-               btrim(l.land_id) AS land_id,
-               coalesce(f.functional_record_id, s.application_reference) AS farmer_id,
-               f.geo_code_hierarchy_json AS farmer_geo_code_hierarchy_json,
-               0 AS place
-          FROM g2p_intake_form_lands l
-          JOIN g2p_intake_form_submissions s ON s.submission_id = l.submission_id
-          LEFT JOIN g2p_intake_form_farmers f ON f.submission_id = l.submission_id
-                                             AND f.internal_record_id = l.link_internal_record_id
-         WHERE s.approval_status = 'PENDING'
-           AND l.record_status = 'ACTIVE'
-           AND NOT EXISTS (SELECT 1 FROM g2p_register_lands r WHERE r.internal_record_id = l.internal_record_id)
-           AND l.link_internal_record_id IS NOT NULL
-           AND COALESCE(btrim(l.land_id), '') <> ''
-           AND COALESCE(btrim(l.nrlais_status), '') = ''
-        UNION ALL
-        SELECT l.internal_record_id::text, l.link_internal_record_id, btrim(l.land_id),
-               f.functional_record_id, f.geo_code_hierarchy_json, 1
-          FROM g2p_register_lands l
-          LEFT JOIN g2p_register_farmers f ON f.internal_record_id = l.link_internal_record_id
-         WHERE l.record_status = 'ACTIVE'
-           AND l.link_internal_record_id IS NOT NULL
-           AND COALESCE(btrim(l.land_id), '') <> ''
-           AND COALESCE(btrim(l.nrlais_status), '') = ''
-      ) due
-     WHERE NOT (land_internal_record_id = ANY(CAST(:skip AS text[])))
-     ORDER BY place
+    SELECT l.internal_record_id::text AS land_internal_record_id,
+           l.link_internal_record_id AS farmer_internal_record_id,
+           btrim(l.land_id) AS land_id,
+           coalesce(f.functional_record_id, s.application_reference) AS farmer_id,
+           f.geo_code_hierarchy_json AS farmer_geo_code_hierarchy_json
+      FROM g2p_intake_form_lands l
+      JOIN g2p_intake_form_submissions s ON s.submission_id = l.submission_id
+      LEFT JOIN g2p_intake_form_farmers f ON f.submission_id = l.submission_id
+                                         AND f.internal_record_id = l.link_internal_record_id
+     WHERE s.approval_status = 'PENDING'
+       AND l.record_status = 'ACTIVE'
+       AND NOT EXISTS (SELECT 1 FROM g2p_register_lands r WHERE r.internal_record_id = l.internal_record_id)
+       AND l.link_internal_record_id IS NOT NULL
+       AND COALESCE(btrim(l.land_id), '') <> ''
+       AND COALESCE(btrim(l.nrlais_status), '') = ''
+       AND NOT (l.internal_record_id::text = ANY(CAST(:skip AS text[])))
+     ORDER BY s.draft_status = 'FINAL' DESC
      LIMIT :limit
 """
 
@@ -109,16 +92,15 @@ class _Db:
         rows = await session.execute(text(DUE_SQL), {"limit": limit, "skip": skip})
         return [Land(str(r[0]), str(r[1]), str(r[2]), r[3], r[4]) for r in rows]
 
-    async def save(self, session, land: Land, fields: dict) -> str:
-        """Save the values as NRLAIS's messages are: on the land's form (INTAKE_FORM_PREFIX + its
-        submission id) or, for a land of the register, as a change request (its id)."""
-        from .ingestion_pipeline.nrlais_ingest import NRLAIS_ACTOR, NrlaisIngestService, parse_change
+    async def save(self, session, land: Land, fields: dict) -> str | None:
+        """Save the values on the land's form; the form's submission id, or None when the land
+        is in the register now (left to the land service and Validate)."""
+        from .ingestion_pipeline.nrlais_ingest import NrlaisIngestService, parse_change
 
         change = parse_change({"farmer_internal_record_id": land.farmer_internal_record_id,
                                "section_id": "farmer_lands",
                                "rows": [{"internal_record_id": land.internal_record_id, **fields}]})
-        return await NrlaisIngestService.save_change(change, session, source_partner_id=RECHECK_SOURCE,
-                                                     created_by=NRLAIS_ACTOR)
+        return await NrlaisIngestService._save_on_form(change, session)
 
 
 async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None,
@@ -144,7 +126,7 @@ async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None,
             continue
         async with session_maker() as session:
             try:
-                saved_as = await db.save(session, land, fields)
+                form = await db.save(session, land, fields)
                 await session.commit()
             except Exception as error:  # noqa: BLE001 - asked again after a delay
                 await session.rollback()
@@ -153,9 +135,13 @@ async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None,
                                 getattr(error, "message", None) or type(error).__name__)
                 continue
         _waiting.pop(land.internal_record_id, None)
-        saved += 1
-        _logger.info("Land recheck: %s %s, saved as %s", land.internal_record_id,
-                     fields.get("nrlais_status"), saved_as)
+        if form:
+            saved += 1
+            _logger.info("Land recheck: %s %s, saved on form %s", land.internal_record_id,
+                         fields.get("nrlais_status"), form)
+        else:
+            _logger.info("Land recheck: %s is in the register now; left to the land service",
+                         land.internal_record_id)
     return saved
 
 

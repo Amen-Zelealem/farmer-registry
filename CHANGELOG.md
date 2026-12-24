@@ -19,11 +19,11 @@ the git log and the pull requests.
 
 ### Changed
 
-- Woreda (Other) and Kebele (Other) show, right under their picker, as soon as "Other" is picked at that level of
-  the location, and are required on Farmer registration (optional on data migration). A new text widget variant,
+- Woreda (Other) and Kebele (Other) show, under the location, as soon as "Other" is picked at that level of the
+  location, and are required on Farmer registration (optional on data migration). A text widget variant,
   `oan-location-other`, reads the level from the path the location widget saves at every step (the platform holds
-  back a required location until it is complete) and draws the box inside the location widget, so the screen and
-  the Tab key follow it. The location is required again, as "Other" is now a unit of the geography (openg2p-data:
+  back a required location until it is complete). Moving the location from that "Other" to a listed unit empties
+  the typed name. The location is required again, as "Other" is now a unit of the geography (openg2p-data:
   `<zone>_OTHER_WOREDA`, `<woreda>_OTHER_KEBELE`).
 - ODK sync: a woreda or kebele answered "other" is the "Other" unit under the unit picked above it (the kebele of an
   "Other" woreda is its "Other" kebele), not the end of the location; the typed name is kept beside it.

@@ -48,8 +48,8 @@ function FileOrVariant(props: Props) {
 
 widgetRegistry.register({ widget: 'file', component: FileOrVariant });
 
-// Woreda (Other) and Kebele (Other) are text widgets drawn inside the location widget, after their
-// picker (LocationOtherWidget). Every other text widget is upstream's.
+// Woreda (Other) and Kebele (Other) are text widgets shown when "Other" is picked at their level of the
+// location (LocationOtherWidget). Every other text widget is upstream's.
 function TextOrVariant(props: Props) {
     if (props.config['widget-variant'] === LOCATION_OTHER_VARIANT) return createElement(LocationOtherWidget, props as never);
     return createElement(TextInputWidget, props as never);

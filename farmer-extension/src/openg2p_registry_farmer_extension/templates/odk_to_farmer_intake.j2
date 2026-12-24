@@ -1,3 +1,8 @@
 {# Native enrichment has stored attachments and prepared the schema-bound section payloads.
    Do not accept an un-enriched payload: undefined input must fail transformation. #}
-{{ expanded.oan_intake_sections | tojson }}
+{#- Documents (added on the farmer's record) and farm inputs (data migration form only) are not on the intake form. -#}
+{%- set sections = {} -%}
+{%- for name, rows in expanded.oan_intake_sections.items() if name not in ('farmer_documents', 'farmer_farm_inputs_intake') -%}
+{%- set _ = sections.update({name: rows}) -%}
+{%- endfor -%}
+{{ sections | tojson }}

@@ -29,10 +29,13 @@ BEGIN
       EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS psut varchar(100)', prefix || 'farmers');
       EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS odk_member_id varchar', prefix || 'farmers');
       EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS rid_validated boolean', prefix || 'farmers');
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS fin_validated boolean', prefix || 'farmers');
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS fin_response varchar', prefix || 'farmers');
       EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS rid_response varchar', prefix || 'farmers');
     END IF;
     IF to_regclass('public.' || prefix || 'lands') IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS nrlais_response text', prefix || 'lands');
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS other_land_kebele varchar', prefix || 'lands');
     END IF;
     -- Land sizes and a farmer's land totals are floats (double precision,
     -- register_domain/fields.py and models/land.py). They were numeric(16,6) and
@@ -64,6 +67,10 @@ BEGIN
                        prefix || 'lands', size, size);
       END IF;
     END LOOP;
+    IF to_regclass('public.' || prefix || 'membership_details') IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS other_primary_cooperative varchar', prefix || 'membership_details');
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS other_coop_union varchar', prefix || 'membership_details');
+    END IF;
     FOREACH child IN ARRAY ARRAY['crops', 'livestocks'] LOOP
       IF EXISTS (SELECT 1 FROM information_schema.columns
           WHERE table_schema='public' AND table_name=prefix || child AND column_name='disease_type'

@@ -49,6 +49,7 @@ cat > "$TEST_ROOT/bin/kubectl" <<'MOCK'
 printf 'kubectl %s\n' "$*" >> "$CALLS"
 case "$*" in
   'apply -f -') cat > /dev/null ;;
+  'exec -i '*) printf 'stdin %s\n' "$(sed -n 2p)" >> "$CALLS" ;;
   'get pod -n farmer -l job-name='*' -o name') echo pod/archive-pod ;;
   'get pod -n farmer archive-pod -o jsonpath='*) echo Running ;;
   'cp -n farmer archive-pod:/tmp/SHA256SUMS '*)
@@ -120,6 +121,10 @@ grep -q 'staging.py cluster ' "$CALLS"
 grep -q 'deployment.py prepare-fresh ' "$CALLS"
 grep -q 'deployment.py validate-fresh ' "$CALLS"
 grep -q 'python3 scripts/operations/commons/check_seed_metadata.py .*90_checks.sql' "$CALLS"
+# The hub outlives the databases: after the install the active topics are settled against it.
+settle=$(line_of '^stdin """Settle the active outgoing WebSub topics')
+test -n "$settle" && test "$install" -lt "$settle"
+echo "PASS: topics settled against the hub after the install"
 grep -q 'ssh .*StrictHostKeyChecking=yes' "$CALLS"
 if grep -q '^helm upgrade' "$CALLS"; then echo 'Fresh install must not upgrade'; exit 1; fi
 if grep -Eq '_far([ "]|$)' "$CALLS"; then echo 'Legacy far databases must not be referenced'; exit 1; fi

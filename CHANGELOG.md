@@ -19,6 +19,87 @@ the git log and the pull requests.
 
 ### Changed
 
+- The staff portal shows the OAN logo, and an OAN icon on the browser tab, in place of the OpenG2P ones: db-seed
+  pins openg2p-data `ab99646` (its PR #115; was `22bdfd8`). The import workbook is rebuilt at the new pin; its code
+  lists are the same.
+- "Other" answers on both Farmer intake forms, as ODK form 2.4.4 asks them (tasks 7.10 – 7.15); every box reads
+  "… (Other)":
+  - Primary and local language: the dropdowns and their boxes move to Personal Information, under the
+    farmer's-language names, so the box shows right below the "Other" it answers.
+  - Woreda and kebele: the boxes are always shown, with the hint "Only if not in the list"; the location is
+    required until a woreda is typed.
+  - Household income: "Sources of income" reads "Household income", with its box right under it.
+  - Land kebele: a new box (`Land.other_land_kebele`); the kebele is required until one is typed.
+  - Primary cooperative and cooperative union: picked from Master Data (they were typed), with a box for
+    "Other PC" / "Other CU" (`MembershipDetails.other_primary_cooperative`, `other_coop_union`).
+  - ODK sync fills these columns; the typed name no longer replaces the kebele or name.
+- Personal Information shows the names as Gen1 does: a bold capital heading over each column (English, Amharic,
+  Farmer's language; new `oan-heading` widget) and the labels First name, Father's name, Grandfather's name.
+- The Farmer record no longer shows the Fayda ID verification card (the platform's id-authentication: no
+  authentication service is set up for it; its definition stays, 22_retired_rows.sql takes it off existing
+  databases). PSUT is shown in the Data migration related fields, not in Identity.
+- "Is there any other farmer in the household who has separate land?" is always shown and asked of every farmer
+  (Yes or No, required on Farmer registration, optional on the data migration form); it was shown only once the
+  farmer answered Yes to being the household head.
+- Household information: "Other land owner" (a required Yes/No radio) has no default. The default No was drawn as
+  ticked but not kept as the answer, so Next reported it required until Yes and then No were clicked; the officer
+  now picks Yes or No, as for the other required radios.
+- The Farmer record shows what the intake forms ask: the Farmer tab lists its sections in the intake order
+  (consent, National ID, Fayda ID verification, identity, location, personal, phones, socio economic, GPS, import
+  information), and the Documents, Email and Data migration related fields sections are off the record (their
+  definitions and stored values stay, and the data migration form keeps its section; 22_retired_rows.sql takes them
+  off existing databases). The record's Crops and Livestock
+  tables use the intake's columns: Ethiopian-calendar dates added; End use, Breed, Sex, Body condition and
+  Production type no longer shown.
+- The Farmer registration (data migration) form asks nothing as required except the farmer's data consent: no
+  field, table or table column is required, and no rule makes one required, on save, Next, validate and Submit.
+  The server's own required rules are skipped while saving or validating that form (migration_form.py's
+  on_migration_form): required table columns (phone number, land ownership, crop commodity, livestock type and
+  count, member names), the household size and member counts, a phone row's number, a member's relationship to
+  the head, and a Fayda ID when "Has a Fayda ID" is Yes. Values that are entered are still checked: household
+  counts must be non-negative whole numbers, size at least 1, children and elderly not above a given size, and
+  male plus female not above size once all three are given; number-less phone rows stay stored (with their
+  primary flag counted in validation) but are left out of the farmer's phone list. Farmer registration keeps
+  every rule.
+- UI findings on the Farmer forms (both intake forms and the record): Personal Information has three columns, not
+  four (English names, then gender and birth date; Amharic names, then the Ethiopian date and age; the names in the
+  farmer's language, then the phone question), so the labels are no longer cut off; the
+  questions read short (Marital status, Education level, Sources of income, Commodities (past 2 years), Livestock
+  owned, Knows exact birth date, Has a personal phone) and "Middle name" reads "Father's name"; numbers start at the
+  left as text does; the phone dialog puts the country code beside the number and shows the international number
+  and the date collected only once they have a value; National ID Information no longer prints "Farmer photo" beside the photo.
+- Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. The Ethiopian calendar fields on the
+  forms fill as the date is picked, not only after saving. Stored values do not change.
+- The farmer photo is in National ID Information, below the FAN and RID, on both Farmer intake forms. The
+  registration form no longer has a Farmer photo section and the Data migration related fields no longer show it, so
+  the two forms have the same sections apart from farm inputs and the Data migration related fields.
+- Farm inputs (Agricultural Input, Access to Resource and Access to Finance) is off Farmer registration and at the end
+  of the data migration form, before the Data migration related fields. The ODK, Pula, file import and imported
+  records templates leave it out, so their fertilizer, pesticide, machinery, finance and water source answers are
+  no longer saved; the sample loader no longer loads farm inputs.
+- The Documents section is off both Farmer intake forms; a farmer's documents are added on the record, whose
+  Documents section is unchanged. The ODK, Pula, file import and imported records templates no longer send it (an
+  ODK identity document is not saved; land certificates stay on the land and the photo in National ID Information),
+  and the sample loader no longer uploads an identity document.
+- The Data migration related fields show the FIN's expiry date, status, validated, description and response, read-only,
+  as National ID Information shows the FAN's and the RID's. FIN validated and FIN response are new Farmer columns, set
+  when NIDP checks the FIN (nidp_lookup.py, nidp_message.py). The FIN itself is still not shown.
+- Yes/No questions: a radio that is not required offered a "-" (no answer) choice. The optional ones, Is a farmer,
+  Father included and Mother included, are Yes/No dropdowns, as a crop's Is diseased is: "Select" leaves them empty
+  (null). Another land owner (required on Farmer registration, no longer by the household's server rule) and "Is
+  there any other farmer in the household who has separate land?" (required of a household head) are required
+  radios: Yes or No. On a new form or row: No for Another land owner, Father included, Mother included and a crop's
+  or livestock row's Is diseased; Yes for Is a farmer and a new phone's Is own phone.
+- The Farmer registration (data migration) form asks its Yes/No questions as optional dropdowns, except the
+  farmer's data consent, a required radio on both forms: "Select" leaves an answer empty (null), so a record from an
+  earlier system that lacks one can be saved and submitted. The sections are unchanged and shared with Farmer
+  registration, which keeps its radios and required questions; the data migration form is served and checked
+  relaxed (register_domain/services/migration_form.py, used by render_intake_form and the save and submit checks).
+- Intake sections lay their fields out in balanced columns: Identity (two and two, its left column was empty), Socio
+  Economic Data (education level moves left), Import Information and Enumerator details (two columns, as Identity).
+- Household information: Household size, Male members and Female members are required on both Farmer forms, as
+  the household's server rule already required them; the labels are shorter (Male members, Female members, Other
+  land owner) so they fit the section's three columns.
 - National ID Information shows the RID as it shows the Fayda ID: expiry date (it was in the Data migration related
   fields), status, validated, description and response. RID validated and RID response are new Farmer columns, set
   when NIDP checks the RID (nidp_lookup.py, nidp_message.py). The FIN status and description are no longer shown: the

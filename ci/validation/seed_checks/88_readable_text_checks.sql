@@ -226,7 +226,7 @@ BEGIN
   -- old wording.
   SELECT string_agg(k, ', ' ORDER BY k) INTO found
   FROM (VALUES
-    ('other_land_owner', 'Another land owner in the household'),
+    ('other_land_owner', 'Other land owner'),
     ('total_land_crop_sharing_area', 'Crop-sharing or other land (ha)'),
     ('Intake Form', 'Intake form'),
     ('skipped', 'Not needed (decided by another approver)'),

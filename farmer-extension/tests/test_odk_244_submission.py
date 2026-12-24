@@ -90,7 +90,7 @@ def test_lands_keep_the_ownership_the_kebele_and_the_certificate():
     assert lands[0]["land_id"] == "LAND-1" and lands[0]["certificate_storage_id"] == "certificate-1.jpg"
     assert lands[0]["land_kebele"] == "140101101001"
     # A kebele the form's list did not have is kept as typed.
-    assert lands[1]["land_kebele"] == "Sample Kebele" and "land_id" not in lands[1]
+    assert lands[1]["other_land_kebele"] == "Sample Kebele" and "land_kebele" not in lands[1] and "land_id" not in lands[1]
 
 
 def test_groups_the_form_never_asks_make_no_rows():
@@ -155,7 +155,7 @@ def test_an_other_farmer_with_a_fin_reaches_the_same_fields_as_the_main_farmer()
     assert only(sections["farmer_socio_economic_health"])["is_psnp_user"] is False
     land = only(sections["farmer_lands"])
     assert land["land_ownership_type"] == "tenant" and land["certificate_storage_id"] == "member-certificate.jpg"
-    assert land["land_kebele"] == "Sample Kebele"
+    assert land["other_land_kebele"] == "Sample Kebele" and "land_kebele" not in land
     hierarchy = json.loads(only(sections["farmer_location"])["geo_code_hierarchy_json"])["hierarchy"]
     assert hierarchy[-1]["level_value_id"] == "140101101001"
 
@@ -221,7 +221,7 @@ def test_each_other_farmer_keeps_every_answered_field_and_no_value_is_invented()
     assert personal["marital_status"] == "married"
     assert only(first["farmer_socio_economic_health"])["education_level"] == "basic"
     assert only(first["farmer_phones"])["phone_number"] == "911000002"
-    assert only(first["farmer_lands"])["land_kebele"] == "Sample Kebele"
+    assert only(first["farmer_lands"])["other_land_kebele"] == "Sample Kebele"
     # The form does not ask the other farmer's crops, membership, livestock or inputs, and their map pin is
     # the head's: none of them is made up.
     for name in ("farmer_crops_intake", "farmer_livestock_intake", "farmer_farm_inputs_intake"):

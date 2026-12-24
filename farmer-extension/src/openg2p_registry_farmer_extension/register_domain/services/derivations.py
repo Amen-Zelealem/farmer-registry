@@ -159,10 +159,11 @@ async def refresh_farmer(session, farmer_id: str | None) -> None:
         ).order_by(G2PRegisterFarmerPhone.is_primary.desc().nulls_last(), G2PRegisterFarmerPhone.created_at)
     )).scalars().all()
     if phones:
+        numbered = [p for p in phones if not is_blank(p.phone_e164 or p.phone_number)]
         farmer.phone_numbers = [
             {"type": str(p.phone_type or "other").lower(), "number": p.phone_e164 or p.phone_number,
              "is_primary": index == 0}
-            for index, p in enumerate(phones)
+            for index, p in enumerate(numbered)
         ]
         farmer.has_personal_phone = any(is_own_phone(p) for p in phones)
     farmer.primary_phone_number = primary_phone_of(_json(farmer.phone_numbers))

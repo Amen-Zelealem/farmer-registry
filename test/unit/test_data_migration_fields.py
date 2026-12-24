@@ -88,15 +88,13 @@ def test_it_shows_only_the_migration_fields_and_no_table():
     assert {"legacy_id", "legacy_farmer_id", "household_legacy_id", "enrichment_status",
             "enrichment_remark", "legacy_state", "registration_date", "occupation"} <= shown
     assert not {"fayda_validated", "fayda_response", "foundational_id_status", "foundational_id_expiry_date",
-                "foundational_id_description", "rid_status", "rid_description", "rid_expiry_date", "import_sources", "psut",
+                "foundational_id_description", "rid_status", "rid_description", "rid_expiry_date", "import_sources",
                 "is_orphan", "land_id", "nrlais_status", "nrlais_checked_at", "phone_number", "date_collected"} & shown
     assert not [w for w in _widgets(ui) if w["widget"] in ("table", "dialog-table")]
 
 
-def test_it_sits_below_the_documents_on_the_record_and_the_migration_form():
-    placed = {row["tab_section_id"]: (row["tab_id"], row["section_id"], row["section_order"])
-              for row in definitions.rows("g2p_register_ui_tab_sections")}
-    assert placed[f"farmer_farmer_tab__{SECTION}"] == ("farmer_farmer_tab", SECTION, "40")
+def test_it_is_last_on_the_migration_form_and_off_the_record():
+    assert SECTION not in {row["section_id"] for row in definitions.rows("g2p_register_ui_tab_sections")}
     placed = {row["tab_section_id"]: (row["section_id"], row["section_order"])
               for row in definitions.rows("g2p_intake_form_ui_tab_sections")}
     assert placed[f"farmer_migration_intake__{SECTION}"] == (SECTION, "110")
@@ -124,7 +122,7 @@ def test_the_migration_check_fields_are_read_only_where_staff_check_them():
     for field in ("legacy_state", "registration_date", "occupation"):
         assert own[field] == f"{FARMER}.{field}", field
     # Internal, or hidden for another reason (the FIN stays hidden; disability is not migrated).
-    assert not {"odk_instance_id", "is_duplicated", "national_id_masked", "fin_expiry_date", "is_disabled"} & _shown()
+    assert not {"odk_instance_id", "is_duplicated", "national_id_masked", "is_disabled"} & _shown()
 
 
 def test_the_phones_table_shows_the_collection_date():
@@ -136,7 +134,7 @@ def test_the_phones_table_shows_the_collection_date():
 
 def test_the_seed_checks_know_the_sections():
     checks = (CHECKS / "90_checks.sql").read_text(encoding="utf-8")
-    assert checks.count(f"'{SECTION}'") >= 3
+    assert checks.count(f"'{SECTION}'") >= 2
 
 
 def test_they_have_labels():
@@ -243,9 +241,8 @@ def test_the_fan_and_rid_details_are_shown_read_only_and_the_fin_details_are_not
     order = [path.split(".")[-1] for path in (w.get("widget-data-path") for w in _widgets(_section("farmer_identity")[3]))
              if isinstance(path, str) and path.split(".")[-1].startswith("rid_")]
     assert order == ["rid_expiry_date", "rid_status", "rid_validated", "rid_description", "rid_response"]  # as the Fayda ID's
-    assert not {"fin_status", "fin_description", "fin_expiry_date"} & _shown()
-    assert not {"fin_status", "fin_description", "fin_expiry_date"} & set(shown)
-    assert "^fin(_status|_description|_expiry_date)?$" in (CHECKS / "90_checks.sql").read_text(encoding="utf-8")
+    assert "fin" not in _shown()  # the FIN itself; its details are in the data migration related fields
+    assert '"^fin$"' in (CHECKS / "90_checks.sql").read_text(encoding="utf-8")
 
 
 def test_the_fan_and_rid_details_have_labels():

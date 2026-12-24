@@ -1,6 +1,6 @@
-"""Entered dates use OpenG2P's native date widget in the Ethiopian calendar.
+"""Entered dates use OpenG2P's native date widget in the Gregorian calendar.
 
-The calendar is upstream's ("widget-data-format": {"calendar": "ethiopic"},
+The calendar is upstream's ("widget-data-format": {"calendar": "gregory"},
 registry-widgets 1.1.9-dev.17, platform 1.2 branch); no OAN widget replaces
 the date input. The metadata sets it on every editable date.
 """
@@ -34,6 +34,6 @@ def test_metadata_sets_the_native_calendar_and_checks_it():
                  for row in definitions.rows("g2p_register_sections")
                  for w in definitions.widgets(row["section_ui_schema"])
                  if w.get("widget") == "date" and not w.get("widget-readonly")]
-    assert "ethiopic" in calendars
+    assert set(calendars) == {"gregory"}
     checks = (Path(__file__).parents[2] / "ci/validation/seed_checks/90_checks.sql").read_text(encoding="utf-8")
-    assert "Staff-entered dates not on the native Ethiopian calendar" in checks
+    assert "Staff-entered dates not on the Gregorian calendar" in checks

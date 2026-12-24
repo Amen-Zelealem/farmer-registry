@@ -23,8 +23,7 @@ geography report records the earlier catalog
 migration; its pending-ingestion statements predate final acceptance.
 
 Explicit live checks (the sanity suite) reside in test/sanity/. They create data and are
-excluded from default test discovery. Performance workloads are also explicit,
-mutating operations.
+excluded from default test discovery.
 
 Cleanup exports and removes only verified synthetic rollout projects/forms and
 accounts through supported Central operations. Keep the real Farmer project,

@@ -168,18 +168,18 @@ BEGIN
     ('farmer_personal_details', 'first_name'),
     ('farmer_personal_details', 'first_name_local'),
     ('farmer_personal_details', 'last_name_local'),
-    ('farmer_location', 'mother_tongue'),
-    ('farmer_location', 'local_language'),
+    ('farmer_personal_details', 'mother_tongue'),
+    ('farmer_personal_details', 'local_language'),
     ('farmer_personal_details', 'birth_date'),
     ('farmer_socio_economic_health', 'marital_status'),
     ('farmer_socio_economic_health', 'education_level'),
-    ('farmer_data_migration', 'farmer-photo'),
+    ('farmer_identity', 'farmer-photo'),
     ('farmer_household_lookup', 'is_psnp_user'),
     ('farmer_consent', 'consent_form'),
     ('farmer_membership', 'primary_commodity'),
     ('farmer_lands', 'land_id'),
     ('farmer_lands', 'remark'),
-    ('farmer_livestock', 'production_type'),
+    ('farmer_livestock', 'collected_date_ec'),
     ('farmer_farm_inputs', 'amount_improved_seed_utilized'),
     ('farmer_farm_inputs_intake', 'amount_improved_seed_utilized'),
     ('farmer_socio_economic_health', 'source_of_income_other'),
@@ -241,8 +241,7 @@ BEGIN
                ('farmer_membership'), ('farmer_lands'), ('farmer_livestock'),
                ('farmer_farm_inputs'), ('farmer_household_lookup'), ('household_information'),
                ('farmer_location'), ('farmer_crops'), ('farmer_phones'),
-               ('farmer_email'), ('farmer_land_summary'), ('farmer_enumerator'), ('farmer_documents'),
-               ('farmer_data_migration')) e(section_id)
+               ('farmer_land_summary'), ('farmer_enumerator')) e(section_id)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t WHERE t.section_id = e.section_id);
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'OAN sections not on any register tab: %', missing;
@@ -254,26 +253,26 @@ BEGIN
                ('farmer_membership'), ('farmer_lands'), ('farmer_livestock_intake'),
                ('farmer_farm_inputs_intake'), ('farmer_consent'),
                ('household_information'), ('farmer_location'), ('farmer_crops_intake'),
-               ('farmer_phones'), ('farmer_documents'),
+               ('farmer_phones'),
                ('farmer_data_migration')) e(section_id)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" t WHERE t.section_id = e.section_id);
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'OAN sections not on the intake form: %', missing;
   END IF;
 
-  -- Every entered date, including child/table fields, uses the native
-  -- Ethiopian calendar.
+  -- Every entered date, including child/table fields, uses the
+  -- Gregorian calendar of the native date widget.
   SELECT string_agg(DISTINCT s.section_id || '.' || COALESCE(w->>'widget-id', w->>'column-key'), ', ')
     INTO missing
   FROM "public"."g2p_register_sections" s,
        jsonb_path_query(s.section_ui_schema,
          'lax $.** ? (@.widget == "date" || @.widget == "oan-next-due-date" || @.widget == "oan-ethiopian-date-input")') w
   WHERE COALESCE((w->>'widget-readonly')::boolean, false) = false
-    AND (w #>> '{widget-data-format,calendar}' IS DISTINCT FROM 'ethiopic'
+    AND (w #>> '{widget-data-format,calendar}' IS DISTINCT FROM 'gregory'
          OR w->>'widget' = 'oan-ethiopian-date-input'
          OR w->>'widget-variant' = 'ethiopian');
   IF missing IS NOT NULL THEN
-    RAISE EXCEPTION 'Staff-entered dates not on the native Ethiopian calendar: %', missing;
+    RAISE EXCEPTION 'Staff-entered dates not on the Gregorian calendar: %', missing;
   END IF;
 
   IF EXISTS (SELECT 1 FROM "public"."g2p_register_sections"
@@ -361,19 +360,13 @@ BEGIN
              WHERE jsonb_path_exists(section_ui_schema, 'lax $.** ? (@.widget == "oan-identity-verification")')) THEN
     RAISE EXCEPTION 'The retired OAN verification popup widget is still configured';
   END IF;
-  IF NOT EXISTS (
+  IF EXISTS (
     SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t
     JOIN "public"."g2p_register_sections" s ON s.section_id = t.section_id
-    WHERE t.tab_id = 'farmer_farmer_tab' AND t.section_id = 'farmer_identity_verification'
+    WHERE t.register_id = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd'
       AND jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@.widget == "id-authentication")')
   ) THEN
-    RAISE EXCEPTION 'The id-authentication section is not on the farmer record tab';
-  END IF;
-  IF (SELECT count(*) FROM "public"."g2p_register_ui_tab_sections" t
-      JOIN "public"."g2p_register_sections" s ON s.section_id = t.section_id
-      WHERE t.register_id = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd'
-        AND jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@.widget == "id-authentication")')) <> 1 THEN
-    RAISE EXCEPTION 'The farmer record must have exactly one id-authentication section';
+    RAISE EXCEPTION 'The Fayda ID verification card (id-authentication) is off the farmer record';
   END IF;
   -- Every dropdown's options come from Master Data (widget-data-source type
   -- "api", service "attributes"); a yes/no is a boolean, not a list. The one
@@ -582,8 +575,8 @@ BEGIN
   END IF;
 
   IF EXISTS (SELECT 1 FROM "public"."registry_languages" l
-             WHERE l."is_default" AND l."domain_translation"::jsonb ->> 'fayda_fin' IS DISTINCT FROM 'Fayda ID (FAN)') THEN
-    RAISE EXCEPTION 'The Fayda ID label must read "Fayda ID (FAN)"';
+             WHERE l."is_default" AND l."domain_translation"::jsonb ->> 'fayda_fin' IS DISTINCT FROM 'Fayda Alias Number (FAN)') THEN
+    RAISE EXCEPTION 'The Fayda ID label must read "Fayda Alias Number (FAN)"';
   END IF;
 END $$;
 
@@ -609,12 +602,12 @@ BEGIN
     RAISE EXCEPTION 'The Fayda ID must take a 16-digit FAN only: %', found;
   END IF;
 
-  -- FIN and its status, description and expiry date: kept, never shown (the
-  -- FIN's 12-digit rule is on the server, coded_values.fin_problem).
+  -- The FIN itself: kept, never shown (its 12-digit rule is on the server,
+  -- coded_values.fin_problem). Its check details are in the data migration related fields.
   SELECT string_agg(DISTINCT s.section_id, ', ') INTO found
   FROM public.g2p_register_sections s,
-    jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@.widget != null && (@."widget-id" like_regex "^fin(_status|_description|_expiry_date)?$"
-                                                          || @."column-key" like_regex "^fin(_status|_description|_expiry_date)?$"))') w;
+    jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@.widget != null && (@."widget-id" like_regex "^fin$"
+                                                          || @."column-key" like_regex "^fin$"))') w;
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'The FIN is not shown on any screen: %', found;
   END IF;
@@ -695,6 +688,15 @@ BEGIN
      'knows_exact_birth_date', 'farmer_geo_hierarchy', 'mother_tongue', 'gender',
      'farming_type', 'marital_status', 'education_level', 'income_sources', 'land_kebele',
      'access_to_finance', 'has_personal_phone',
+     -- "Another farmer in the household?" is always shown and answered Yes or No by every farmer (ODK 2.4.4 asks
+     -- it of a household head only); required by its flag, so the radio offers no "no answer" choice.
+     'other_farmer_in_household',
+     -- Another land owner in the household: answered Yes or No on Farmer registration (it starts at No); the
+     -- data migration form asks it optionally (register_domain/services/migration_form.py).
+     'other_land_owner',
+     -- The household's size and its male and female members, which the household's server rule requires
+     -- (g2p_register_domain_service_household.py).
+     'size_of_group', 'number_of_male_members', 'number_of_female_members',
      -- ODK 2.4.4 requires a phone (the primary or the other number). The pinned latitude is required
      -- by a rule below (only for a farmer entered on the web). The Local Language is optional in
      -- 2.4.4, so it is not here.
@@ -718,7 +720,10 @@ BEGIN
      'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic',
      'livestock_types_owned', 'certificate_storage_id', 'other_farmer_in_household',
      -- the map pin of a farmer entered on the web; an ODK or imported record holds what its source asked.
-     'farmer_latitude');
+     'farmer_latitude',
+     -- the location and a land's kebele, required until a name the list does not have is typed beside them
+     -- (ODK 2.4.4: woreda / land kebele "other" with their required other_woreda / other_land_kebele).
+     'farmer_geo_hierarchy', 'land_kebele');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields with a "require" rule that the ODK form has no counterpart for: %', found;
   END IF;

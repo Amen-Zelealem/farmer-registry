@@ -129,15 +129,21 @@
     registry ID (functional_record_id); RID the Fayda registration ID (rid). The FIN (fin) is not
     listed: partners do not search by it (the Fayda ID takes the FAN only). An ID the person does
     not have is left out, never filled with another one, and a TEMP- ID (the platform's placeholder
-    before the real ID is issued) is not an ID to keep. UIN comes first when there is one, so a
+    before the real ID is issued) is not an ID to keep, and a Farmer ID (FARMER_ID) is sent only
+    when it is FR- followed by 10 ASCII digits. UIN comes first when there is one, so a
     receiver that reads only the first entry gets the value it always did. -#}
 {%- macro person_identifiers(person, functional_type='FARMER_ID') -%}
 {%- set ids = [] -%}
 {%- set uin = (person.get('foundational_id') or '') | string | trim -%}
 {%- set fid = (person.get('functional_record_id') or '') | string | trim -%}
 {%- set rid = (person.get('rid') or '') | string | trim -%}
+{%- set fid_is_farmer_id = fid | length == 13 and fid.startswith('FR-') and (fid[3:] | reject('in', '0123456789') | list | length == 0) -%}
 {%- if uin -%}{%- set _ = ids.append({"@type": "Identifier", "identifier_type": "UIN", "identifier_value": uin}) -%}{%- endif -%}
-{%- if fid and not fid.startswith('TEMP-') -%}{%- set _ = ids.append({"@type": "Identifier", "identifier_type": functional_type, "identifier_value": fid}) -%}{%- endif -%}
+{%- if functional_type == 'FARMER_ID' -%}
+{%- if fid_is_farmer_id -%}{%- set _ = ids.append({"@type": "Identifier", "identifier_type": "FARMER_ID", "identifier_value": fid}) -%}{%- endif -%}
+{%- elif fid and not fid.startswith('TEMP-') -%}
+{%- set _ = ids.append({"@type": "Identifier", "identifier_type": functional_type, "identifier_value": fid}) -%}
+{%- endif -%}
 {%- if rid -%}{%- set _ = ids.append({"@type": "Identifier", "identifier_type": "RID", "identifier_value": rid}) -%}{%- endif -%}
 {{- ids | tojson -}}
 {%- endmacro -%}

@@ -69,13 +69,15 @@ class SourceMapperTests(unittest.TestCase):
                          [("primary", True), ("secondary", True), ("other", False)])
 
     def test_an_other_land_kebele_keeps_the_typed_name(self):
-        for land, expected in (({"land_kebele": "Kebele 01"}, "Kebele 01"),
-                               ({"land_kebele": "other", "other_land_kebele": " New Kebele "}, "New Kebele"),
-                               ({"land_kebele": "other"}, "other"),
-                               ({"land_kebele": "other", "other_land_kebele": "  "}, "other")):
+        # (the kebele, the typed one): "other" leaves the kebele empty and keeps the typed name apart.
+        for land, expected in (({"land_kebele": "Kebele 01"}, ("Kebele 01", None)),
+                               ({"land_kebele": "other", "other_land_kebele": " New Kebele "}, (None, "New Kebele")),
+                               ({"land_kebele": "other"}, (None, None)),
+                               ({"land_kebele": "other", "other_land_kebele": "  "}, (None, None))):
             data = source()
             data["land_info"]["land_info_repeat"][0].update(land)
-            self.assertEqual(mapper.intake_sections(data)["farmer_lands"][0]["land_kebele"], expected)
+            row = mapper.intake_sections(data)["farmer_lands"][0]
+            self.assertEqual((row.get("land_kebele"), row.get("other_land_kebele")), expected)
 
     def test_a_member_on_one_line_has_each_language_split_into_three_names_and_an_age(self):
         data = source()
@@ -205,8 +207,8 @@ class SourceMapperTests(unittest.TestCase):
         value=source();value["membership"]={"name_of_primary_cooperative":"other","other_primary_cooperative":"Source cooperative","name_of_union":"other","other_coop_union":"Source union"}
         result=mapper.intake_sections(value)
         row=result["farmer_membership"][0]
-        self.assertEqual(row["primary_cooperative_name"],"Source cooperative")
-        self.assertEqual(row["cooperative_union_name"],"Source union")
+        self.assertEqual((row["primary_cooperative_name"],row["other_primary_cooperative"]),("Other PC","Source cooperative"))
+        self.assertEqual((row["cooperative_union_name"],row["other_coop_union"]),("Other CU","Source union"))
         row=result["farmer_personal_details"][0]
         self.assertEqual(row["farming_type"],"mixed_farming")
         self.assertEqual(row["emails"],[{"address":"fixture@example.invalid","is_primary":True}])

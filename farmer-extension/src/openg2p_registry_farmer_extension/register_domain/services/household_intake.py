@@ -324,21 +324,26 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
         so a draft is not reported valid and then refused. The platform's
         link messages are said in plain words (upstream_messages)."""
         from openg2p_registry_core.schemas.intake_form import IntakeSubmissionValidationIssue
+        from .migration_form import MIGRATION_FORM_ID, on_migration_form
 
-        result = await super().validate_submission_for_approval_with_session(submission_id, session)
-        messages = await self._messages()
-        for issue in result.issues:
-            issue.message = reword(issue.message, messages)
         submission = await self._get_submission_or_error(submission_id, session)
-        register_definition = await self._get_register_definition(submission.register_id, session)
+        relaxed = on_migration_form.set(str(getattr(submission, "form_id", None)) == MIGRATION_FORM_ID)
         try:
-            await self.refuse_unsubmittable(
-                submission, register_definition, await self.required_problems_for(submission, session), session)
-        except G2PRegistryException as error:
-            result.issues.append(IntakeSubmissionValidationIssue(
-                code="SUBMISSION_INCOMPLETE", message=error.message or str(error)))
-        result.is_valid = not result.issues
-        return result
+            result = await super().validate_submission_for_approval_with_session(submission_id, session)
+            messages = await self._messages()
+            for issue in result.issues:
+                issue.message = reword(issue.message, messages)
+            register_definition = await self._get_register_definition(submission.register_id, session)
+            try:
+                await self.refuse_unsubmittable(
+                    submission, register_definition, await self.required_problems_for(submission, session), session)
+            except G2PRegistryException as error:
+                result.issues.append(IntakeSubmissionValidationIssue(
+                    code="SUBMISSION_INCOMPLETE", message=error.message or str(error)))
+            result.is_valid = not result.issues
+            return result
+        finally:
+            on_migration_form.reset(relaxed)
 
     # The ingestion worker creates ODK intakes as "system"; record the ODK
     # collector instead (ingestion_pipeline/actor.py). Every other caller is unchanged.
@@ -381,6 +386,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
                 for field in dropped:
                     record.pop(field, None)
         from .intake_context import current_intake
+        from .migration_form import MIGRATION_FORM_ID, on_migration_form
 
         # Core keeps a chosen parent link when a save sends it blank (its
         # resolve_link_internal_record_id: "a blank or omitted link keeps a
@@ -393,6 +399,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
                                                       section_register_id)
         platform_save = super().save_intake_form_submission_with_session
         token = current_intake.set((session, submission_id))
+        relaxed = on_migration_form.set(str(form_id) == MIGRATION_FORM_ID)
         gate = unattended.set(worker_save)
         try:
             if not (worker_save and submission_id):
@@ -456,6 +463,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
                     return await save(kept)
         finally:
             current_intake.reset(token)
+            on_migration_form.reset(relaxed)
             unattended.reset(gate)
 
 async def _form_master_data(session, submission_id, farmer, members, say) -> tuple[bool, list[str]]:

@@ -272,3 +272,9 @@ def test_profile_notice_carries_the_same_block_without_photo_and_lands():
     full = _block({**FARMER, "foundational_id": "1234567890123456"})
     assert {key: value for key, value in full.items() if key not in ("photo", "lands")} == notice["farmer_reference"]
     assert "photo" not in notice["farmer_reference"] and "lands" not in notice["farmer_reference"]
+
+
+def test_block_omits_non_canonical_farmer_ids():
+    assert _block(FARMER)["farmer_id"] == "FR-0000000123"
+    for invalid_id in ("FR-000000000001", "FR-000000001", "TEMP-abc", "FR-１２３４５６７８９０"):
+        assert _block({**FARMER, "functional_record_id": invalid_id})["farmer_id"] is None

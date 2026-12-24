@@ -48,7 +48,7 @@ BEGIN
   FROM "public"."g2p_register_sections" s
   JOIN (VALUES
     -- Lands and the intake farm inputs: the ODK form's order first.
-    ('farmer_lands', ARRAY['land_ownership_type', 'land_kebele', 'land_id', 'land_size', 'unit', 'area_in_hectare',
+    ('farmer_lands', ARRAY['land_ownership_type', 'land_kebele', 'other_land_kebele', 'land_id', 'land_size', 'unit', 'area_in_hectare',
         'certificate_storage_id', 'soil_fertility', 'current_land_use', 'farming_type', 'year_of_acquisition',
         'means_of_acquisition', 'remark', 'nrlais_status', 'nrlais_checked_at', 'nrlais_response', 'is_orphan', 'certificate_provided', 'shape_type',
         'shape_coordinates_json', 'internal_record_id']),
@@ -62,7 +62,7 @@ BEGIN
         'improved_seed_use', 'amount_improved_seed_utilized',
         'access_to_machinery', 'machinery_types', 'access_to_finance', 'finance_access_types',
         'water_sources', 'irrigation_type', 'livestock_water_sources']),
-    ('farmer_phones', ARRAY['is_own_phone', 'phone_type', 'phone_number', 'phone_e164', 'country_code', 'is_primary', 'date_collected'])
+    ('farmer_phones', ARRAY['is_own_phone', 'phone_type', 'phone_number', 'country_code', 'is_primary', 'phone_e164', 'date_collected'])
   ) e(section_id, expected) ON e.section_id = s.section_id
   -- The section's table, wherever it sits (Land Information shows the farmer's NRLAIS orphan flag above it).
   WHERE (SELECT array_agg(c ->> 'column-key' ORDER BY ord)
@@ -121,17 +121,17 @@ BEGIN
     RAISE EXCEPTION 'The household head question is not a yes/no radio';
   END IF;
 
-  -- The two table dates print in the Ethiopian calendar.
+  -- The two table dates print in the Gregorian calendar.
   SELECT string_agg(id, ', ') INTO found FROM (
     SELECT s.section_id || '.' || (c ->> 'column-key') AS id
     FROM "public"."g2p_register_sections" s,
       jsonb_array_elements(jsonb_path_query_first(s.section_ui_schema::jsonb, 'lax $.** ? (@.widget == "dialog-table" || @.widget == "table")') -> 'widget-data-columns') c
     WHERE s.section_id IN ('farmer_crops', 'farmer_crops_intake', 'farmer_livestock', 'farmer_livestock_intake')
       AND c ->> 'column-key' IN ('planted_date', 'collected_date')
-      AND (c #>> '{widget-data-format,calendar}' IS DISTINCT FROM 'ethiopic'
+      AND (c #>> '{widget-data-format,calendar}' IS DISTINCT FROM 'gregory'
            OR c #>> '{widget-data-format,dateFormat}' IS DISTINCT FROM 'DD/MM/YYYY')) m;
   IF found IS NOT NULL THEN
-    RAISE EXCEPTION 'Table dates are not formatted in the Ethiopian calendar: %', found;
+    RAISE EXCEPTION 'Table dates are not formatted in the Gregorian calendar: %', found;
   END IF;
 
   -- The Household members tables show the member's ODK id, and the map pin's latitude keeps its decimals.

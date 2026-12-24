@@ -4,14 +4,19 @@ Registered by the extension Initializer BEFORE the core initializer so that
 G2PIntakeFormDataService.get_component() (an isinstance lookup over the component
 registry, first match wins) resolves to this subclass. Finalize is changed:
 Household submissions get the cross-section roster check the per-section hooks
-cannot provide. ISO text in DateTime columns is parsed (intake_datetimes.py). And a land keeps
-its stored NRLAIS result, unless its land id changes: then it was another parcel's.
+cannot provide. ISO text in DateTime columns is parsed (intake_datetimes.py). A land's NRLAIS
+result is NRLAIS's alone (land_lookup.py): a staff or file-import save never sets it, a land keeps
+the one stored, and loses it when its land id changes: then it was another parcel's. Likewise a
+farmer's Fayda status is NIDP's alone (nidp_lookup.py): a staff or file-import save never sets it,
+so a changed Fayda ID always resets it (67_fayda_id_changed.sql) and fayda_recheck.py asks again.
 """
 import logging
 
 from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
 from sqlalchemy import inspect
 
+from ...land_lookup import cleared_nrlais_result, land_id_changed, without_nrlais_result
+from ...nidp_lookup import without_fayda_status
 from .household_submission_validation import (
     HOUSEHOLD_REGISTER_MNEMONIC,
     validate_household_submission,
@@ -20,8 +25,7 @@ from .intake_datetimes import datetime_value, parse_datetime_strings
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
-# What NRLAIS said of a parcel (ingestion_pipeline/nrlais_ingest.py): an empty status is looked up again.
-NRLAIS_RESULT = ("nrlais_status", "nrlais_checked_at", "shape_type", "shape_coordinates_json")
+LAND_TABLE = "g2p_intake_form_lands"
 
 
 def without_stale_nrlais(existing, record_data: dict) -> dict:
@@ -30,13 +34,21 @@ def without_stale_nrlais(existing, record_data: dict) -> dict:
     Cleared instead when the land gets another land id, as the result was another parcel's."""
     if not getattr(existing, "nrlais_status", None):
         return record_data
-    if "land_id" in record_data:
-        before, after = (str(value or "").strip() for value in (existing.land_id, record_data["land_id"]))
-        if before != after:
-            return {**record_data, **dict.fromkeys(NRLAIS_RESULT)}
-    if not any(key in record_data for key in NRLAIS_RESULT):
+    if "land_id" in record_data and land_id_changed(existing.land_id, record_data["land_id"]):
+        return cleared_nrlais_result(record_data)
+    return without_nrlais_result(record_data)
+
+
+def from_person(record_data: dict, land: bool) -> dict:
+    """A row saved by staff or a file import: without a Fayda status, and a land without an NRLAIS
+    result. The worker saving an intake it built from an enriched message keeps what the checks
+    gave (nidp_lookup.py, land_lookup.py)."""
+    from ...ingestion_pipeline.actor import ingest_active
+
+    if ingest_active():
         return record_data
-    return {key: value for key, value in record_data.items() if key not in NRLAIS_RESULT}
+    record_data = without_fayda_status(record_data)
+    return without_nrlais_result(record_data) if land else record_data
 
 class G2PFarmerIntakeFormDataService(G2PIntakeFormDataService):
     async def finalize_submission_with_session(self, submission_id: str, session, *args, **kwargs):
@@ -46,8 +58,12 @@ class G2PFarmerIntakeFormDataService(G2PIntakeFormDataService):
             await validate_household_submission(submission.submission_id, session)
         return await super().finalize_submission_with_session(submission_id, session, *args, **kwargs)
 
+    def _build_intake_row_data(self, payload_record: dict, intake_class, *args, **kwargs) -> dict:
+        record_data = super()._build_intake_row_data(payload_record, intake_class, *args, **kwargs)
+        return from_person(record_data, getattr(intake_class, "__tablename__", None) == LAND_TABLE)
+
     async def _update_existing_record(self, existing, record_data: dict, model_class, session=None) -> None:
-        if getattr(model_class, "__tablename__", None) == "g2p_intake_form_lands":
+        if getattr(model_class, "__tablename__", None) == LAND_TABLE:
             record_data = without_stale_nrlais(existing, record_data)
         await super()._update_existing_record(existing, record_data, model_class, session)
 

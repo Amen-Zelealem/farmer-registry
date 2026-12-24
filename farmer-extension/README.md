@@ -367,13 +367,45 @@ The staff API runs no enricher, so an intake entered and submitted in the staff 
 without the NRLAIS and Fayda lookups. Two tasks scheduled by beat on the Celery worker pick these
 intakes up (`worker.py`):
 
-- `land_recheck.py`, every minute: lands of forms submitted and awaiting approval, with a Land ID,
-  size and unit and no `nrlais_status` (`oan_land_enrichment_candidates`, record status `FINAL`).
-  Each is looked up as Validate does, and a found or not-found answer is saved on the form
-  (`NrlaisIngestService._save_on_form`). No answer, or Master Data down, is asked again after
-  5 minutes, then twice as long each time, up to 6 hours. A land approved meanwhile is left to the
-  land service. Off unless `OAN_LAND_LOOKUP_ENABLED`.
-- `fayda_recheck.py`, every 30 seconds: farmers whose Fayda ID changed (`ID_CHANGED`), and intakes
-  submitted and awaiting approval with a FAN, FIN or RID and no `fayda_response`. NIDP is asked as on
-  arrival (`nidp_lookup.py`); anything not verified is left to the dedup service. Off unless
-  `OAN_NIDP_LOOKUP_ENABLED`.
+- `land_recheck.py`, every minute: **every land with a Land ID and no `nrlais_status`**, wherever
+  it is: on a draft, on a form awaiting approval, or in the register (forms first), whatever its
+  source. Each is looked up as Validate does, and a found or not-found answer is saved as NRLAIS's
+  messages are (`NrlaisIngestService.save_change`): on the form, or for a land of the register as a
+  change request by NRLAIS Land Service (source `oan-land-recheck`) that AWE approves at once. No
+  answer, a refused save or Master Data down is asked again after 5 minutes, then twice as long each
+  time, up to 6 hours. Off unless `OAN_LAND_LOOKUP_ENABLED`.
+- `fayda_recheck.py`, every 30 seconds: farmers whose Fayda ID changed (`ID_CHANGED`), and intakes,
+  draft or awaiting approval, with a FAN, FIN or RID and no `fayda_response`. NIDP is asked as on
+  arrival (`nidp_lookup.py`); anything not verified is left to the dedup service. A **draft takes the
+  status only**, as staff may be editing it: a verified draft is marked "details are added when it is
+  submitted", and once submitted it is asked again and takes the details and photo. The dedup
+  service's result is written on a draft in full, details included; a verified one is marked the same
+  way, so NIDP is asked again on submission. No answer is written as `NIDP_ERROR`, which hands the
+  farmer to the dedup service. A slow NIDP does not hold the worker: one retry per call, no new farmer
+  after 25 seconds of a run, and a farmer whose answer could not be saved is asked again after
+  5 minutes, then twice as long each time, up to 6 hours. Off unless `OAN_NIDP_LOOKUP_ENABLED`.
+
+### Who writes a farmer's Fayda status
+
+The Fayda status (`nidp_lookup.STATUS_FIELDS`: `fayda_validated`, `fayda_response`, `enrichment_status`,
+`enrichment_remark` and each ID's status, description, expiry date and response) is written by the
+registry's NIDP code alone: the arrival check, `fayda_recheck.py` and the dedup service's messages
+(`nidp_ingest.py`). It is taken out of a partner's rows (Pula's updates included, and the arrival check
+drops a sent status even when it is off), of a form saved by staff or a file import, and of any change
+request not created inside `marked("NIDP")`. So a changed FAN, FIN or RID always resets the status
+(`67_fayda_id_changed.sql`) and is checked again; no save can mark an unchecked ID verified.
+
+### Who writes a land's NRLAIS result
+
+`nrlais_status`, `nrlais_checked_at`, `shape_type` and `shape_coordinates_json` say what NRLAIS answered
+for the land's Land ID, and only the registry's NRLAIS code writes them (`land_lookup.py`): the
+enrichers' lookup, NRLAIS's messages, Validate and `land_recheck.py`. They are taken out of:
+
+- a partner's land rows, Pula's form and change request updates included, before the lookup;
+- a land saved on a form by staff or a file import (the worker saving an enriched intake keeps them);
+- any change request not created inside `written_by_nrlais()`.
+
+A land given another Land ID loses its result, as it was another parcel's: on a form when it is saved,
+in the register when the change request is approved. Either way it has a Land ID and no result, so
+`land_recheck.py` looks it up again within a minute or so, as it does every land added from any source.
+Other edits (size, unit, remark) keep NRLAIS's result and are not overwritten by it.

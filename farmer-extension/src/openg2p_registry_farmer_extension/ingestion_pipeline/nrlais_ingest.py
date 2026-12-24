@@ -30,6 +30,7 @@ from openg2p_registry_core.services.g2p_register_change_request_service import (
 from sqlalchemy import func, select, text
 
 from ..awe_change_source import marked
+from ..land_lookup import nrlais_result_trusted, strip_nrlais_result, written_by_nrlais
 from ..register_domain.derived import hectares
 from ..register_domain.services.intake_datetimes import datetime_value
 from . import NRLAIS_DATA_MODEL
@@ -301,15 +302,37 @@ class NrlaisIngestService(SignedIngestService):
             internal_record_id=change.farmer_internal_record_id,
             change_payload=[ChangePayload(**row) for row in change.rows])
         with marked("NRLAIS"):  # AWE approves it at once (awe_change_source.py)
-            created = await G2PRegisterChangeRequestService.get_component().create_change_request(
-                payload, source_partner_id=source_partner_id, created_by=created_by, bearer_token=bearer_token,
-                requester_sub=requester_sub, skip_awe_when_token_missing=True)
+            with written_by_nrlais():  # its NRLAIS result is kept (install_result_guard)
+                created = await G2PRegisterChangeRequestService.get_component().create_change_request(
+                    payload, source_partner_id=source_partner_id, created_by=created_by,
+                    bearer_token=bearer_token, requester_sub=requester_sub, skip_awe_when_token_missing=True)
         return str(created.change_request_id)
 
 
 def install() -> None:
     install_ingest()
     install_partner_response()
+    install_result_guard()
+
+
+def install_result_guard() -> None:
+    """Take a land's NRLAIS result out of every change request not made inside written_by_nrlais()
+    (land_lookup.py): NRLAIS's messages, Validate and a Pula update's own lookup. The Celery
+    worker's partner updates use G2PChangeRequestWorkerService, whose rows the enrichers have
+    already cleaned (g2p_farmer_enricher_services._rows)."""
+    original = G2PRegisterChangeRequestService.create_change_request
+    guards = getattr(original, "_oan_guards", frozenset())
+    if "nrlais_result" in guards:
+        return
+
+    async def create_change_request(self, change_request_request_payload, *args, **kwargs):
+        if not nrlais_result_trusted():
+            strip_nrlais_result(change_request_request_payload)
+        return await original(self, change_request_request_payload, *args, **kwargs)
+
+    # Each guard names itself here, so installing any of them twice wraps once (nidp_ingest.py too).
+    create_change_request._oan_guards = guards | {"nrlais_result"}
+    G2PRegisterChangeRequestService.create_change_request = create_change_request
 
 
 def install_ingest() -> NrlaisIngestService:

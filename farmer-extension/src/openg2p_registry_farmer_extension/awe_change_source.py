@@ -21,6 +21,11 @@ CONTEXT_FIELD = "change_source"
 _source: contextvars.ContextVar[str | None] = contextvars.ContextVar("oan_change_source", default=None)
 
 
+def marked_source() -> str | None:
+    """The source marked() set around the change request being created, if any."""
+    return _source.get()
+
+
 @contextmanager
 def marked(source: str):
     """Change requests created inside this block carry change_source `source`."""

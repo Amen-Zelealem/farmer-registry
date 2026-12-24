@@ -12,12 +12,24 @@ second 2 s more. They run in the payload enrichers, which the Celery worker's
 ingest_data_transformation_worker calls synchronously with a sync Session,
 outside any event loop. If this is ever called on a running event loop it does
 not call out, so it cannot stall one.
+
+A land's NRLAIS result (NRLAIS_RESULT) is written by the registry's NRLAIS code alone: this
+lookup, NRLAIS's signed messages, the Lands table's Validate and land_recheck.py
+(NrlaisIngestService.save_change). Anything else that saves a land has it taken out
+(without_nrlais_result): a partner's rows (g2p_farmer_enricher_services._rows), a staff or
+file-import save of a form's land (G2PFarmerIntakeFormDataService) and a change request not made
+inside written_by_nrlais() (nrlais_ingest.install_result_guard). A land given another Land ID
+loses its result, as it was another parcel's: on a form when saved
+(g2p_intake_form_data_service_farmer.without_stale_nrlais), in the register at approval
+(stale_in_register).
 """
 import asyncio
+import contextvars
 import json
 import logging
 import os
 from collections.abc import Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -223,3 +235,68 @@ def look_up(land: Land, env=None, message_id: str | None = None) -> dict | None:
         size = float(fields["land_size"])  # the Partner API change takes a number
         fields["land_size"] = int(size) if size.is_integer() else size
     return fields
+
+
+# --- Who writes a land's NRLAIS result ---------------------------------------------------------
+
+NRLAIS_RESULT = ("nrlais_status", "nrlais_checked_at", "shape_type", "shape_coordinates_json")
+
+_by_nrlais = contextvars.ContextVar("oan_nrlais_result_writer", default=False)
+
+
+@contextmanager
+def written_by_nrlais():
+    """Change requests created inside this block keep the NRLAIS result their rows carry."""
+    token = _by_nrlais.set(True)
+    try:
+        yield
+    finally:
+        _by_nrlais.reset(token)
+
+
+def nrlais_result_trusted() -> bool:
+    return _by_nrlais.get()
+
+
+def without_nrlais_result(record: dict) -> dict:
+    """record without the NRLAIS result; the same dict when it has none."""
+    if not any(key in record for key in NRLAIS_RESULT):
+        return record
+    return {key: value for key, value in record.items() if key not in NRLAIS_RESULT}
+
+
+def cleared_nrlais_result(record: dict) -> dict:
+    """record with the NRLAIS result emptied."""
+    return {**record, **dict.fromkeys(NRLAIS_RESULT)}
+
+
+def land_id_changed(before, after) -> bool:
+    return str(before or "").strip() != str(after or "").strip()
+
+
+def strip_nrlais_result(payload) -> None:
+    """Take the NRLAIS result out of a change request's rows, in place."""
+    for row in payload.change_payload or []:
+        extra = getattr(row, "__pydantic_extra__", None)
+        if extra:
+            for key in NRLAIS_RESULT:
+                extra.pop(key, None)
+
+
+async def stale_in_register(rows: list[dict], session) -> bool:
+    """Empty, in place, the NRLAIS result of each UPDATE row giving a land of the register
+    another Land ID. True when a row changed. NRLAIS's own changes never carry land_id."""
+    from .register_domain.models import G2PRegisterLand
+
+    changed = False
+    for row in rows:
+        if row.get("edit_action") != "UPDATE" or "land_id" not in row or not row.get("internal_record_id"):
+            continue
+        land = await session.get(G2PRegisterLand, row["internal_record_id"])
+        if land is None or not land_id_changed(land.land_id, row["land_id"]):
+            continue
+        if not land.nrlais_status and not any(row.get(key) for key in NRLAIS_RESULT):
+            continue
+        row.update(dict.fromkeys(NRLAIS_RESULT))
+        changed = True
+    return changed

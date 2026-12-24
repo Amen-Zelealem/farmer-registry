@@ -184,3 +184,81 @@ def test_change_rows_refuse_a_protected_field():
         pula_ingest.change_rows("farmer_identity", [{"pula_id": "ET-2"}], "F1", {})
     with pytest.raises(pula_ingest.InvalidPulaUpdate, match="internal_record_id"):
         pula_ingest.change_rows("farmer_lands", [{"land_id": "A", "internal_record_id": "X"}], "F1", {})
+
+
+# --- A land the form does not have is added to it --------------------------------------------------
+
+
+def test_with_added_a_land_the_form_lacks_is_kept_for_adding():
+    known = object()
+    added = []
+    rows = [{"land_id": "A", "land_size": 2}, {"land_id": "B"}, {"land_size": 3}]
+    assert pula_ingest.match_rows("farmer_lands", rows, {"A": known}, added=added) == [(known, rows[0])]
+    assert added == [{"land_id": "B"}, {"land_size": 3}]
+    with pytest.raises(pula_ingest.InvalidPulaUpdate, match="twice"):
+        pula_ingest.match_rows("farmer_lands", [{"land_id": "B"}, {"land_id": "B"}], {}, added=[])
+
+
+def test_a_new_land_is_a_form_row_of_the_farmer_looked_up_in_nrlais(monkeypatch):
+    from openg2p_registry_farmer_extension import land_lookup
+    from openg2p_registry_farmer_extension.register_domain.models import G2PIntakeFormLand
+
+    asked = []
+
+    def enrich(sections, source, message_id):
+        asked.append((source, message_id, [dict(row) for row in sections["farmer_lands"]]))
+        sections["farmer_lands"][0].update(nrlais_status="valid", land_size=12500, unit="SQUARE_METER")
+        return sections
+
+    monkeypatch.setattr(land_lookup, "enrich_lands", enrich)
+    session = MagicMock()
+    form = SimpleNamespace(submission_id="S-1", application_reference="APP-1")
+    out = asyncio.run(pula_ingest.add_lands([{"land_id": "B", "land_size": 2}], form,
+                                            SimpleNamespace(internal_record_id="F-1"), "msg-1", session))
+    (land, values), = out
+    assert isinstance(land, G2PIntakeFormLand)
+    assert (land.submission_id, land.application_reference, land.link_internal_record_id) == ("S-1", "APP-1", "F-1")
+    assert (land.created_by, land.last_approved_by, land.record_status) == (pula_ingest.PULA_ACTOR,) * 2 + ("ACTIVE",)
+    assert land.internal_record_id == asked[0][2][0]["internal_record_id"]
+    assert asked[0][:2] == ("PULA", "msg-1")
+    assert values == {"land_id": "B", "land_size": 12500, "unit": "SQUARE_METER", "nrlais_status": "valid"}
+    session.add.assert_called_once_with(land)
+
+
+def test_a_land_update_on_a_draft_changes_one_land_and_adds_another(monkeypatch):
+    from openg2p_registry_farmer_extension import land_lookup
+
+    farmer_row = SimpleNamespace(internal_record_id="F-1", pula_id="ET-1")
+    form = SimpleNamespace(submission_id="S-1", application_reference="APP-1", approval_status="PENDING")
+    existing = SimpleNamespace(land_id="A", land_size=1, unit="HECTARE", area_in_hectare=1)
+    registered, on_forms, lands = MagicMock(), MagicMock(), MagicMock()
+    registered.scalars.return_value.all.return_value = []
+    on_forms.all.return_value = [(farmer_row, form)]
+    lands.scalars.return_value.all.return_value = [existing]
+    session = AsyncMock()
+    session.add = MagicMock()
+    session.execute.side_effect = [registered, on_forms, lands]
+    session.get.return_value = SimpleNamespace(section_register_id="land")
+    checked = []
+
+    async def check(register, records, what):
+        checked.append((register, [dict(r) for r in records]))
+
+    monkeypatch.setattr(pula_ingest, "check_coded_values", check)
+    monkeypatch.setattr(pula_ingest, "store_documents", lambda values, *args: values)
+    monkeypatch.setattr(land_lookup, "enrich_lands", lambda sections, *args: sections)
+    update = record(section="farmer_lands", sections={"farmer_lands": [
+        {"land_id": "A", "land_size": 3}, {"land_id": "B", "land_size": 2, "unit": "HECTARE"}]})
+
+    assert asyncio.run(pula_ingest.save_on_form(update, session, "msg-1")) == "S-1"
+    assert (existing.land_size, existing.area_in_hectare) == (3, 3)
+    (new_land,), _ = session.add.call_args
+    assert (new_land.land_id, new_land.land_size, new_land.link_internal_record_id) == ("B", 2, "F-1")
+    assert new_land.area_in_hectare == 2
+    assert checked == [("Land", [{"land_size": 3, "land_id": "A"}, {"land_id": "B", "land_size": 2,
+                                                                    "unit": "HECTARE"}])]
+
+
+def test_a_phone_the_draft_lacks_is_still_refused():
+    with pytest.raises(pula_ingest.InvalidPulaUpdate, match="no row with phone_number 922"):
+        pula_ingest.match_rows("farmer_phones", [{"phone_number": "922"}], {})

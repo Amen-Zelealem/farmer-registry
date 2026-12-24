@@ -8,7 +8,8 @@ same endpoint and is done at once (`pula_ingest.py`). A farmer still on a draft 
 `functional_record_id`) gets one change request of the section's rows, created by Pula
 Integration and approved as the section's approval policy says. Its id is the answer's
 correlation id. A phone or land the farmer already has (matched by phone number or land id) is
-changed, and any other is added.
+changed, and any other is added; on a draft or pending form a land is added to the form and looked
+up in NRLAIS as a new farmer's lands are, while a phone the form does not have is refused.
 
 | | |
 |---|---|

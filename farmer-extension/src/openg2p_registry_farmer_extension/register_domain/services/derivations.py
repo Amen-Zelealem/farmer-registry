@@ -396,6 +396,16 @@ async def _name_kebele(record: dict) -> None:
         record["land_kebele"] = units[-1]["level_value_mnemonic"]
 
 
+async def clear_stale_nrlais(change_request, session) -> None:
+    """A land of the register given another Land ID loses its NRLAIS result, which was another
+    parcel's (land_lookup.py); Validate or the land service looks it up again."""
+    from ...land_lookup import stale_in_register
+
+    payload, records = await _payload_records(change_request, session)
+    if records and await stale_in_register(records, session):
+        flag_modified(payload, "change_payload")
+
+
 class LandDerivations(Derivations):
     async def derive(self, records: list[dict]) -> None:
         for record in records:
@@ -406,6 +416,7 @@ class LandDerivations(Derivations):
 
     async def pre_approve(self, change_request, session):
         await self.derive_payload(change_request, session)
+        await clear_stale_nrlais(change_request, session)
         await super().pre_approve(change_request, session)
 
     async def post_approve(self, change_request, session):

@@ -83,8 +83,10 @@ class NidpLookupTest(unittest.TestCase):
     def identity(self, *answers, **kwargs):
         return self.run_lookup(*answers, **kwargs)['farmer_identity'][0]
 
-    def test_off_by_default_changes_nothing(self):
-        self.assertEqual(self.run_lookup((200, answer()), env={}), sections())
+    def test_off_by_default_asks_nothing_and_keeps_no_sent_status(self):
+        expected = sections()
+        expected['farmer_identity'] = [{'fin': FIN, 'pula_id': 'P1'}]  # only NIDP's answer is a status
+        self.assertEqual(self.run_lookup((200, answer()), env={}), expected)
         self.assertEqual(self.stub.requests, [])
 
     def test_request_is_getdatabyid(self):

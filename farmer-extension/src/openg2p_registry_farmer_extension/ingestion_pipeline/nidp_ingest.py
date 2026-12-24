@@ -10,7 +10,8 @@ correlation id is the change request ids, comma separated ("" when nothing neede
 A farmer still on a draft or pending form (save_on_form) takes the result on the form instead,
 as nrlais_ingest.py saves NRLAIS values there: profile and status values together, the photo
 when the form has none; the form's own approval covers them. The answer is INTAKE_FORM_PREFIX
-+ the form's submission id.
++ the form's submission id. A verified result on a draft is also marked fayda_recheck.DRAFT_REMARK:
+staff may save an older page over it, so NIDP is asked again once the form is submitted.
 """
 import logging
 import uuid
@@ -26,7 +27,9 @@ from openg2p_registry_core.services.g2p_register_change_request_service import (
 )
 from sqlalchemy import func, select, text
 
-from ..awe_change_source import marked
+from ..awe_change_source import marked, marked_source
+from ..fayda_recheck import DRAFT_REMARK
+from ..nidp_lookup import strip_fayda_status
 from . import NIDP_DATA_MODEL
 from .documents import store_document
 from .worker_token import service_token
@@ -42,6 +45,7 @@ from .nidp_message import (
 from .nrlais_ingest import INTAKE_FORM_PREFIX, NrlaisIngestService, _invalid, check_size
 
 NIDP_ACTOR = "National ID Dedup Service"
+DRAFT = "DRAFT"  # g2p_intake_form_submissions.draft_status of a form not yet submitted
 FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 _logger = logging.getLogger("g2p-partner-service")
 
@@ -67,7 +71,7 @@ HOLDER_SQL = """
 """
 # The farmer on a form, the one still waiting first; locked with its form until the commit.
 FORM_FARMER_SQL = """
-    SELECT f.*, s.approval_status AS form_approval_status
+    SELECT f.*, s.approval_status AS form_approval_status, s.draft_status AS form_draft_status
       FROM g2p_intake_form_farmers f
       JOIN g2p_intake_form_submissions s ON s.submission_id::text = f.submission_id::text
      WHERE f.internal_record_id::text = :record
@@ -198,6 +202,10 @@ async def save_on_form(result, session) -> str:
     await _check_ids(result, farmer, submission_id, session)
 
     values = {**_date_safe(result.profile), **_date_safe(result.status)}
+    if result.verdict == "verified" and farmer.get("form_draft_status") == DRAFT:
+        # Asked again once submitted (fayda_recheck.SUBMITTED_DUE): a page opened before this
+        # message would save its older details back under the verified status.
+        values["enrichment_remark"] = DRAFT_REMARK
     if result.photo and not farmer.get(PHOTO_FIELD):
         values[PHOTO_FIELD] = store_document(result.photo, session, NIDP_ACTOR)
     columns = set((await session.execute(text(COLUMNS_SQL), {"table": "g2p_intake_form_farmers"})).scalars().all())
@@ -245,8 +253,28 @@ async def _write_status(result, session) -> None:
                           {"record": result.internal_record_id, **{f"v_{k}": v for k, v in values.items()}})
 
 
+def install_status_guard() -> None:
+    """Take the Fayda status out of every change request not made inside marked("NIDP"): only the
+    registry's NIDP code writes it (nidp_lookup.py). The dedup service's own changes (apply_result)
+    keep theirs; the Celery worker's partner updates use G2PChangeRequestWorkerService, whose rows
+    the enrichers have already cleaned (g2p_farmer_enricher_services._rows)."""
+    original = G2PRegisterChangeRequestService.create_change_request
+    guards = getattr(original, "_oan_guards", frozenset())
+    if "fayda_status" in guards:
+        return
+
+    async def create_change_request(self, change_request_request_payload, *args, **kwargs):
+        if marked_source() != "NIDP":
+            strip_fayda_status(change_request_request_payload)
+        return await original(self, change_request_request_payload, *args, **kwargs)
+
+    create_change_request._oan_guards = guards | {"fayda_status"}
+    G2PRegisterChangeRequestService.create_change_request = create_change_request
+
+
 def install() -> NidpIngestService:
     """Take the NRLAIS service's place: NidpIngestService extends it (and so ODK's)."""
+    install_status_guard()
     current = G2PIngestService.get_component()
     if isinstance(current, NidpIngestService):
         return current

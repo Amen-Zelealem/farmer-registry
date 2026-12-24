@@ -14,6 +14,14 @@ retries them. Only BAD_FORMAT is final: no Fayda ID has that shape.
 Off unless OAN_NIDP_LOOKUP_ENABLED is true. Never raises. The call is
 blocking; the Celery worker runs the enrichers synchronously, outside any
 event loop.
+
+A farmer's Fayda status (STATUS_FIELDS) is written by the registry's NIDP code alone: this
+check, fayda_recheck.py and the dedup service's messages (nidp_ingest.py). Anything else that
+saves a farmer has it taken out (without_fayda_status): a partner's rows
+(g2p_farmer_enricher_services._rows), a staff or file-import save of a form
+(G2PFarmerIntakeFormDataService) and a change request not made inside marked("NIDP")
+(nidp_ingest.install_status_guard). So a changed FAN, FIN or RID always resets the status
+(67_fayda_id_changed.sql), and fayda_recheck.py asks NIDP again.
 """
 import asyncio
 import logging
@@ -47,6 +55,22 @@ STATUS_FIELDS = ("fayda_validated", "fayda_response", "enrichment_status", "enri
                  "fin_status", "fin_description", "fin_expiry_date", "fin_validated", "fin_response",
                  "rid_status", "rid_description", "rid_expiry_date", "rid_validated", "rid_response")
 IDENTITY_FIELDS = ("foundational_id", "fin", "has_national_id", *STATUS_FIELDS[:2], *STATUS_FIELDS[4:])
+
+
+def strip_fayda_status(payload) -> None:
+    """Take the Fayda status out of a change request's rows, in place."""
+    for row in payload.change_payload or []:
+        extra = getattr(row, "__pydantic_extra__", None)
+        if extra:
+            for key in STATUS_FIELDS:
+                extra.pop(key, None)
+
+
+def without_fayda_status(record: dict) -> dict:
+    """record without the Fayda status; the same dict when it has none."""
+    if not any(key in record for key in STATUS_FIELDS):
+        return record
+    return {key: value for key, value in record.items() if key not in STATUS_FIELDS}
 # Fayda IDs by length (fields.py): foundational_id holds the FAN only, a FIN is the farmer's fin.
 ID_KINDS = {16: "foundational_id", 12: "fin", 29: "rid"}
 GENDER_CODES = {"male": "Male", "female": "Female"}  # Master Data GENDER list
@@ -319,12 +343,15 @@ def enrich_fayda(sections: dict, *, store: Callable[[dict], str] | None = None,
                  today: date | None = None) -> dict:
     """Write NIDP's answer for the farmer into the intake sections. Never raises."""
     env = os.environ if env is None else env
+    # A sender's own status goes, the check on or off: only NIDP's answer is kept.
+    for name in (IDENTITY, PERSONAL):
+        for row in sections.get(name) or []:
+            if isinstance(row, dict):
+                for field in STATUS_FIELDS:
+                    row.pop(field, None)
     if not _enabled(env):
         return sections
     try:
-        for name in (IDENTITY, PERSONAL):
-            for field in STATUS_FIELDS:
-                _first(sections, name).pop(field, None)
         identity = _first(sections, IDENTITY)
         fayda_id = next((compact for key in ("foundational_id", "fin", "rid")
                          if (compact := _compact(identity.get(key)))), "")

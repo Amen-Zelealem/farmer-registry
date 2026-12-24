@@ -257,6 +257,34 @@ def test_the_worker_finalizes_a_complete_form(monkeypatch):
     assert calls[-1][0] == "finalized"
 
 
+def test_the_worker_keeps_a_complete_pula_form_as_a_draft(monkeypatch):
+    from openg2p_registry_farmer_extension.ingestion_pipeline import PULA_ACTOR
+
+    service, submission, calls = _service(monkeypatch, [])
+    submission.created_by = PULA_ACTOR
+    assert _run(service.finalize_submission_with_session("s-1", _Session())) is submission
+    assert not any(call[0] == "finalized" for call in calls)
+
+
+def test_an_incomplete_pula_form_gives_the_missing_fields_as_its_reason(monkeypatch):
+    from openg2p_registry_farmer_extension.ingestion_pipeline import PULA_ACTOR
+
+    service, submission, calls = _service(monkeypatch, MISSING)
+    submission.created_by = PULA_ACTOR
+    _run(service.finalize_submission_with_session("s-1", _Session()))
+    assert submission.remarks.startswith("Not submitted: required information is missing.")
+    assert calls == []
+
+
+def test_a_person_submitting_a_pula_draft_finalizes(monkeypatch):
+    from openg2p_registry_farmer_extension.ingestion_pipeline import PULA_ACTOR
+
+    service, submission, calls = _service(monkeypatch, [])
+    submission.created_by = PULA_ACTOR
+    _run(service.finalize_submission_with_session("s-1", _Session(), "alex", bearer_token="t"))
+    assert calls[-1] == ("finalized", ("alex",), "t")
+
+
 def test_a_person_submitting_a_complete_form_finalizes(monkeypatch):
     service, submission, calls = _service(monkeypatch, [])
     _run(service.finalize_submission_with_session("s-1", _Session(), "alex", bearer_token="t"))

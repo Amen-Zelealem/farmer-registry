@@ -270,6 +270,7 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
         if refusal:
             validation_error(refusal)
         register_definition = await self._get_register_definition(submission.register_id, session)
+        from ...ingestion_pipeline import PULA_ACTOR
         from ...ingestion_pipeline.actor import ingest_active
 
         # No user and no token: the ingestion worker (ODK, partners).
@@ -286,6 +287,10 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
                 await self.refuse_unsubmittable(submission, register_definition, problems, session)
             except G2PRegistryException as error:
                 return await self.route_to_review(submission, [error.message or str(error)], session, refused=True)
+            if getattr(submission, "created_by", None) == PULA_ACTOR:
+                # Pula intakes are never submitted by the worker: they stay
+                # drafts until staff check and submit them.
+                return submission
         else:
             await self.refuse_unsubmittable(submission, register_definition, problems, session)
         if worker:

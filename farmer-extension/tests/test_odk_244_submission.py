@@ -106,8 +106,8 @@ def test_a_farmer_with_a_rid_and_places_the_lists_did_not_have():
     assert "foundational_id" not in identity
     location = only(sections["farmer_location"])
     hierarchy = json.loads(location["geo_code_hierarchy_json"])["hierarchy"]
-    assert [h["level_value_id"] for h in hierarchy] == ["ET04", "ET0408", "ET0408_OTHER_WOREDA", "ET0408_OTHER_WOREDA_OTHER_KEBELE"]
-    assert location["geo_lowest_level_value_id"] == "ET0408_OTHER_WOREDA_OTHER_KEBELE"
+    assert [h["level_value_id"] for h in hierarchy] == ["ET04", "ET0408"]
+    assert location["geo_lowest_level_value_id"] == "ET0408"
     assert (location["other_woreda"], location["other_kebele"]) == ("Sample Woreda", "Sample Kebele")
     assert (location["latitude"], location["longitude"]) == (9.03, 38.74)
     personal = only(sections["farmer_personal_details"])

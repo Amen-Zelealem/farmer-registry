@@ -5,4 +5,30 @@
 {%- for name, rows in expanded.oan_intake_sections.items() if name not in ('farmer_documents', 'farmer_farm_inputs_intake') -%}
 {%- set _ = sections.update({name: rows}) -%}
 {%- endfor -%}
+{#- A woreda or kebele the form's list did not have: ODK 2.4.4 answers "other" and types the name in other_woreda /
+    other_kebele, where the prepared location ends. Master Data has an "Other" woreda under every zone and an "Other"
+    kebele under every woreda (openg2p-data #118): the location is that unit, under the unit picked above it, as the
+    web intake picks it; under an "Other" woreda the only kebele is its "Other". A region or zone "other" has no unit:
+    the location ends there. Built as the file import builds a location (farmer_file_import_intake.j2). -#}
+{%- set locale = (expanded.get('basic_info') or {}).get('locale_info') or {} -%}
+{%- set other_suffix = {'woreda': '_OTHER_WOREDA', 'kebele': '_OTHER_KEBELE'} -%}
+{%- if sections.get('farmer_location') and ((locale.get('woreda') or '') | string | trim | lower == 'other'
+        or (locale.get('kebele') or '') | string | trim | lower == 'other') -%}
+{%- set hierarchy = [] -%}
+{%- set path = namespace(ended=false) -%}
+{%- for level in ['region', 'zone', 'woreda', 'kebele'] if not path.ended -%}
+{%- set value = (locale.get(level) or '') | string | trim -%}
+{%- set parent = hierarchy[-1]['level_value_id'] if hierarchy else '' -%}
+{%- if level in other_suffix and value and (value | lower == 'other' or parent.endswith(other_suffix['woreda'])) -%}
+{%- if parent -%}{%- set _ = hierarchy.append({'level_mnemonic': level | upper, 'level_value_id': parent ~ other_suffix[level], 'level_value_mnemonic': 'Other'}) -%}{%- else -%}{%- set path.ended = true -%}{%- endif -%}
+{%- elif value | lower == 'other' -%}
+{%- set path.ended = true -%}
+{%- else -%}
+{%- set value = value or (locale.get(level ~ '_code') or '') | string -%}
+{%- if value -%}{%- set _ = hierarchy.append({'level_mnemonic': level | upper, 'level_value_id': value, 'level_value_mnemonic': locale.get(level ~ '_name') or value}) -%}{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if hierarchy -%}{%- set _ = sections['farmer_location'][0].update({'geo_lowest_level_value_id': hierarchy[-1]['level_value_id'],
+    'geo_code_hierarchy_json': {'hierarchy': hierarchy} | tojson}) -%}{%- endif -%}
+{%- endif -%}
 {{ sections | tojson }}

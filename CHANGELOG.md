@@ -20,6 +20,16 @@ the git log and the pull requests.
 
 ### Changed
 
+- Woreda (Other) and Kebele (Other) show, under the location, as soon as "Other" is picked at that level of the
+  location, and are required on Farmer registration (optional on data migration). A text widget variant,
+  `oan-location-other`, reads the level from the path the location widget saves at every step (the platform holds
+  back a required location until it is complete). Moving the location from that "Other" to a listed unit empties
+  the typed name. The location stays required while Woreda (Other) is empty, as before. Needs the "Other" units
+  in each environment's Master Data (openg2p-data #118: `<zone>_OTHER_WOREDA`, `<woreda>_OTHER_KEBELE`).
+- db-seed pins openg2p-data `d5dc819` (its PR #118, the "Other" woreda and kebele units by level; was `ab99646`).
+  The import workbook is rebuilt at the new pin; its code lists are the same.
+- ODK sync: a woreda or kebele answered "other" is the "Other" unit under the unit picked above it (the kebele of an
+  "Other" woreda is its "Other" kebele), not the end of the location; the typed name is kept beside it.
 - A farmer's Fayda status is written by the registry's NIDP code alone (`nidp_lookup.py`): it is taken out of a
   partner's rows (Pula's updates included), of a form saved by staff or a file import, and, at approval, of any
   change request the registry's own code did not make (`derivations.keep_registry_results`), so a changed Fayda ID

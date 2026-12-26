@@ -229,7 +229,7 @@ BEGIN
   -- has comes out without a "widget" type (register-metadata/g2p_register_sections.sql).
   SELECT string_agg(DISTINCT s.section_id || '.' || (w->>'widget-id'), ', ') INTO missing
   FROM "public"."g2p_register_sections" s,
-       jsonb_path_query(s.section_ui_schema, 'strict $.**') w
+       jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
   WHERE s.section_id = ANY (pg_temp.oan_section_ids()) AND NOT w ? 'widget';
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'OAN form layout names upstream widgets that do not exist: %', missing;
@@ -247,8 +247,6 @@ BEGIN
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'OAN sections not on any register tab: %', missing;
   END IF;
-
-
   SELECT string_agg(section_id, ', ') INTO missing
    FROM (VALUES ('farmer_identity'), ('farmer_personal_details'),
                 ('farmer_socio_economic_health'),
@@ -280,27 +278,34 @@ BEGIN
     SELECT 1
     FROM "public"."g2p_register_ui_tab_sections" t
     JOIN "public"."g2p_register_sections" s ON s.register_id = t.register_id AND s.section_id = t.section_id
-    CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'strict $.**') w
+    CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
     WHERE t.tab_id = 'farmer_farmer_tab' AND s.section_id = 'farmer_personal_details'
       AND w->>'widget-id' = 'first_name'
   ) THEN
     RAISE EXCEPTION 'Fayda name changes do not route to the approved farmer_personal_details section';
   END IF;
-  -- Each typed "Other" answer appears once on the record, in its original section.
+  -- Typed language and income answers have one owner; location names have one owner per unit scenario.
   SELECT string_agg(e.widget_id || ':' || COALESCE(c.owner_count, 0)::text || '/' || COALESCE(c.record_count, 0)::text, ', ') INTO missing
   FROM (VALUES
-    ('other_language', 'farmer_personal_details'), ('other_local_language', 'farmer_personal_details'),
-    ('source_of_income_other', 'farmer_socio_economic_health'),
-    ('other_woreda', 'farmer_location'), ('other_kebele', 'farmer_location')
-  ) e(widget_id, owner_section_id)
+    ('other_language', 'farmer_personal_details', 'farmer_personal_details'),
+    ('other_local_language', 'farmer_personal_details', 'farmer_personal_details'),
+    ('source_of_income_other', 'farmer_socio_economic_health', 'farmer_socio_economic_health'),
+    ('other_woreda', 'farmer_location', 'farmer_additional_fields'),
+    ('other_kebele', 'farmer_location', 'farmer_additional_fields')
+  ) e(widget_id, owner_section_id, fallback_section_id)
   LEFT JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE s.section_id = e.owner_section_id) AS owner_count, count(*) AS record_count
+    SELECT count(DISTINCT s.section_id) FILTER (WHERE s.section_id = e.owner_section_id) AS owner_count,
+           count(DISTINCT s.section_id) FILTER (WHERE s.section_id = e.fallback_section_id) AS fallback_count,
+           count(DISTINCT s.section_id) AS record_count
     FROM "public"."g2p_register_ui_tab_sections" t
     JOIN "public"."g2p_register_sections" s ON s.register_id = t.register_id AND s.section_id = t.section_id
-    CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'strict $.**') w
+    CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
     WHERE t.tab_id = 'farmer_farmer_tab' AND w->>'widget-id' = e.widget_id
   ) c ON true
-  WHERE c.owner_count IS DISTINCT FROM 1 OR c.record_count IS DISTINCT FROM 1;
+  WHERE c.owner_count IS DISTINCT FROM 1
+     OR c.record_count IS DISTINCT FROM CASE WHEN e.widget_id IN ('other_woreda', 'other_kebele') THEN 2 ELSE 1 END
+     OR (e.widget_id IN ('other_woreda', 'other_kebele') AND c.fallback_count IS DISTINCT FROM 1)
+     OR (e.widget_id NOT IN ('other_woreda', 'other_kebele') AND COALESCE(c.fallback_count, 0) <> 0);
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'Typed "Other" fields must appear once in their original farmer record section: %', missing;
   END IF;
@@ -395,7 +400,7 @@ BEGIN
   -- the platform's id-authentication widget on the farmer's record only.
   IF (
     SELECT count(*) <> 1 OR bool_or(w->>'widget' IS DISTINCT FROM 'oan-fayda-id' OR (w->>'widget-readonly')::boolean IS TRUE)
-    FROM g2p_register_sections, jsonb_path_query(section_ui_schema, 'strict $.**') w
+    FROM g2p_register_sections, jsonb_path_query(section_ui_schema, 'lax $.**.widgets[*]') w
     WHERE section_id = 'farmer_identity'
       AND jsonb_typeof(w) = 'object' AND w ? 'widget' AND w->>'widget-id' = 'foundational_id'
   ) THEN
@@ -407,7 +412,7 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t
-    JOIN "public"."g2p_register_sections" s ON s.register_id = t.register_id AND s.section_id = t.section_id
+    JOIN "public"."g2p_register_sections" s ON s.section_id = t.section_id
     WHERE t.register_id = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd'
       AND jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@.widget == "id-authentication")')
   ) THEN

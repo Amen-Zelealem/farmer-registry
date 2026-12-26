@@ -247,6 +247,3 @@ WHERE "tab_section_id" IN ('farmer_farmer_tab__farmer_documents', 'farmer_farmer
 
 -- The Fayda ID verification card (the platform's id-authentication) is off the Farmer record; its definition stays.
 DELETE FROM "public"."g2p_register_ui_tab_sections" WHERE "tab_section_id" = 'farmer_farmer_tab__farmer_identity_verification';
-
--- Additional fields are off the Farmer record; the original sections show the typed answers where they belong.
-DELETE FROM "public"."g2p_register_ui_tab_sections" WHERE "tab_section_id" = 'farmer_farmer_tab__farmer_additional_fields';

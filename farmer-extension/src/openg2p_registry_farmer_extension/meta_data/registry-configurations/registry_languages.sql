@@ -1387,6 +1387,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "farmer_livestock_intake": "Livestock records",
  "farmer_migration_intake": "Farmer registration (Data Migration)",
  "farmer_personal_details": "Personal information",
+ "additional_fields": "Additional fields",
  "farmer_photo_unreadable": "The image could not be read. Choose another photo, or take it again.",
  "fr_farmer_personal_info": "Personal information",
  "fr_farmer_phone_numbers": "Phone numbers",

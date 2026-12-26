@@ -287,9 +287,9 @@ BEGIN
   -- Typed language and income answers have one owner; location names have one owner per unit scenario.
   SELECT string_agg(e.widget_id || ':' || COALESCE(c.owner_count, 0)::text || '/' || COALESCE(c.record_count, 0)::text, ', ') INTO missing
   FROM (VALUES
-    ('other_language', 'farmer_personal_details', 'farmer_personal_details'),
-    ('other_local_language', 'farmer_personal_details', 'farmer_personal_details'),
-    ('source_of_income_other', 'farmer_socio_economic_health', 'farmer_socio_economic_health'),
+    ('other_language', 'farmer_personal_details', NULL),
+    ('other_local_language', 'farmer_personal_details', NULL),
+    ('source_of_income_other', 'farmer_socio_economic_health', NULL),
     ('other_woreda', 'farmer_location', 'farmer_additional_fields'),
     ('other_kebele', 'farmer_location', 'farmer_additional_fields')
   ) e(widget_id, owner_section_id, fallback_section_id)

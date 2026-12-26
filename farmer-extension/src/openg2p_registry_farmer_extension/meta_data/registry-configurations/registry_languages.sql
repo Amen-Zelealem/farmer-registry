@@ -1076,7 +1076,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "other_woreda_tip": "Type the woreda here if you can''t find it in the picker",
  "other_kebele_tip": "Type the kebele here if you can''t find it in the picker",
  "other_land_kebele": "Land kebele (Other)",
- "additional_fields": "Additional fields",
  "other_primary_cooperative": "Primary cooperative (Other)",
  "other_coop_union": "Cooperative union (Other)",
  "phone_number": "Phone number",

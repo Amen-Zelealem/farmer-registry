@@ -8,11 +8,7 @@ the git log and the pull requests.
 
 ### Added
 
-- Farmer record page: an "Additional fields" section above Phone numbers with every typed "Other" answer
-  (primary and local language, household income, woreda, kebele), always shown and edited there, with the
-  forms' require rules. Location, Personal Information and Socio Economic Data on the record page are
-  `*_record` copies of the form sections without those answers, so each shows once. The registration and data
-  migration forms are unchanged; a land's typed kebele stays in the Land dialog.
+- Farmer record page: the original Location, Personal Information and Socio Economic Data sections are back on the Farmer tab so partner updates and Fayda changes use the sections already configured for those updates. Typed language and income answers remain in their original sections. Woreda and kebele names typed against old locations with no "Other" unit are not shown; the platform settings cannot condition their visibility on the level-specific unit in the saved hierarchy. The registration and data migration forms are unchanged; a land's typed kebele stays in the Land dialog.
 - Intakes entered in the staff UI get the NRLAIS and Fayda lookups the Partner API's enrichers give: the Celery
   worker looks up in NRLAIS the lands of submitted intakes with no NRLAIS answer and saves the answer on the form
   (`land_recheck.py`), and the Fayda recheck also takes submitted intakes whose Fayda ID was never checked

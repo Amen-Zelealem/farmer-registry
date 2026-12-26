@@ -279,7 +279,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1
     FROM "public"."g2p_register_ui_tab_sections" t
-    JOIN "public"."g2p_register_sections" s ON s.section_id = t.section_id
+    JOIN "public"."g2p_register_sections" s ON s.register_id = t.register_id AND s.section_id = t.section_id
     CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
     WHERE t.tab_id = 'farmer_farmer_tab' AND s.section_id = 'farmer_personal_details'
       AND w->>'widget-id' = 'first_name'
@@ -296,7 +296,7 @@ BEGIN
   LEFT JOIN LATERAL (
     SELECT count(*) FILTER (WHERE s.section_id = e.owner_section_id) AS owner_count, count(*) AS record_count
     FROM "public"."g2p_register_ui_tab_sections" t
-    JOIN "public"."g2p_register_sections" s ON s.section_id = t.section_id
+    JOIN "public"."g2p_register_sections" s ON s.register_id = t.register_id AND s.section_id = t.section_id
     CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
     WHERE t.tab_id = 'farmer_farmer_tab' AND w->>'widget-id' = e.widget_id
   ) c ON true
@@ -407,7 +407,7 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t
-    JOIN "public"."g2p_register_sections" s ON s.section_id = t.section_id
+    JOIN "public"."g2p_register_sections" s ON s.register_id = t.register_id AND s.section_id = t.section_id
     WHERE t.register_id = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd'
       AND jsonb_path_exists(s.section_ui_schema, 'lax $.** ? (@.widget == "id-authentication")')
   ) THEN

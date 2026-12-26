@@ -229,7 +229,7 @@ BEGIN
   -- has comes out without a "widget" type (register-metadata/g2p_register_sections.sql).
   SELECT string_agg(DISTINCT s.section_id || '.' || (w->>'widget-id'), ', ') INTO missing
   FROM "public"."g2p_register_sections" s,
-       jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
+       jsonb_path_query(s.section_ui_schema, 'strict $.**') w
   WHERE s.section_id = ANY (pg_temp.oan_section_ids()) AND NOT w ? 'widget';
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'OAN form layout names upstream widgets that do not exist: %', missing;
@@ -280,7 +280,7 @@ BEGIN
     SELECT 1
     FROM "public"."g2p_register_ui_tab_sections" t
     JOIN "public"."g2p_register_sections" s ON s.register_id = t.register_id AND s.section_id = t.section_id
-    CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
+    CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'strict $.**') w
     WHERE t.tab_id = 'farmer_farmer_tab' AND s.section_id = 'farmer_personal_details'
       AND w->>'widget-id' = 'first_name'
   ) THEN
@@ -297,7 +297,7 @@ BEGIN
     SELECT count(*) FILTER (WHERE s.section_id = e.owner_section_id) AS owner_count, count(*) AS record_count
     FROM "public"."g2p_register_ui_tab_sections" t
     JOIN "public"."g2p_register_sections" s ON s.register_id = t.register_id AND s.section_id = t.section_id
-    CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
+    CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'strict $.**') w
     WHERE t.tab_id = 'farmer_farmer_tab' AND w->>'widget-id' = e.widget_id
   ) c ON true
   WHERE c.owner_count IS DISTINCT FROM 1 OR c.record_count IS DISTINCT FROM 1;

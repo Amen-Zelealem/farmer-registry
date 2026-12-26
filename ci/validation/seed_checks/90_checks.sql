@@ -235,49 +235,18 @@ BEGIN
     RAISE EXCEPTION 'OAN form layout names upstream widgets that do not exist: %', missing;
   END IF;
 
-  -- The farmer record page shows location, personal and socio-economic data through *_record copies of the form
-  -- sections without the typed "Other" answers, which it shows once, in farmer_additional_fields.
+  -- Farmer record page sections, including those partner change-request routing requires.
   SELECT string_agg(section_id, ', ') INTO missing
-   FROM (VALUES ('farmer_identity'), ('farmer_personal_details_record'),
-                ('farmer_socio_economic_health_record'), ('farmer_additional_fields'),
+   FROM (VALUES ('farmer_identity'), ('farmer_personal_details'),
+                ('farmer_socio_economic_health'),
                ('farmer_membership'), ('farmer_lands'), ('farmer_livestock'),
                ('farmer_farm_inputs'), ('farmer_household_lookup'), ('household_information'),
-               ('farmer_location_record'), ('farmer_crops'), ('farmer_phones'),
+               ('farmer_location'), ('farmer_crops'), ('farmer_phones'),
                ('farmer_land_summary'), ('farmer_enumerator')) e(section_id)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t WHERE t.section_id = e.section_id);
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'OAN sections not on any register tab: %', missing;
   END IF;
-
-  -- A typed "Other" answer shows once on the farmer record page: in farmer_additional_fields, not in the copies.
-  SELECT string_agg(s.section_id || '.' || (w->>'widget-id'), ', ') INTO missing
-  FROM "public"."g2p_register_sections" s, jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
-  WHERE s.section_id IN ('farmer_location_record', 'farmer_personal_details_record', 'farmer_socio_economic_health_record')
-    AND w->>'widget-id' IN ('other_woreda', 'other_kebele', 'other_language', 'other_local_language', 'source_of_income_other');
-  IF missing IS NOT NULL THEN
-    RAISE EXCEPTION 'Typed "Other" answers shown twice on the farmer record page: %', missing;
-  END IF;
-
-  -- Each record page copy is its form section without those answers, and nothing else: a change to the form
-  -- section (a field added, a rule or label changed) must be made in its copy too.
-  WITH pair(form_id, copy_id) AS (VALUES ('farmer_location', 'farmer_location_record'),
-         ('farmer_personal_details', 'farmer_personal_details_record'),
-         ('farmer_socio_economic_health', 'farmer_socio_economic_health_record')),
-  shape AS (
-    SELECT p.form_id, p.copy_id, s.section_id,
-           (SELECT jsonb_agg(w ORDER BY n) FROM jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]')
-                   WITH ORDINALITY AS x(w, n)
-             WHERE w->>'widget-id' NOT IN ('other_woreda', 'other_kebele', 'other_language',
-                                           'other_local_language', 'source_of_income_other')) AS widgets,
-           s.section_ui_schema - 'panels' - 'section-id' AS settings
-    FROM pair p JOIN "public"."g2p_register_sections" s ON s.section_id IN (p.form_id, p.copy_id))
-  SELECT string_agg(f.copy_id, ', ') INTO missing
-  FROM shape f JOIN shape c ON c.copy_id = f.copy_id AND f.section_id = f.form_id AND c.section_id = c.copy_id
-  WHERE f.widgets IS DISTINCT FROM c.widgets OR f.settings IS DISTINCT FROM c.settings;
-  IF missing IS NOT NULL THEN
-    RAISE EXCEPTION 'Farmer record page copies differ from their form sections (apart from the typed "Other" answers): %', missing;
-  END IF;
-
   SELECT string_agg(section_id, ', ') INTO missing
    FROM (VALUES ('farmer_identity'), ('farmer_personal_details'),
                 ('farmer_socio_economic_health'),
@@ -289,6 +258,56 @@ BEGIN
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" t WHERE t.section_id = e.section_id);
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'OAN sections not on the intake form: %', missing;
+  END IF;
+
+
+  -- Every section partners may update must remain attached to a register tab.
+  -- Pula looks the tab up by the original section id, and the enrichers require these sections.
+  SELECT string_agg(e.section_id, ', ') INTO missing
+  FROM (VALUES
+    ('farmer_identity'), ('farmer_personal_details'), ('farmer_socio_economic_health'), ('farmer_location'),
+    ('farmer_phones'), ('farmer_lands'), ('farmer_membership')
+  ) e(section_id)
+  WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t WHERE t.section_id = e.section_id);
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Partner-updatable sections are not on a register tab: %', missing;
+  END IF;
+
+  -- Fayda route() reads this field from the attached original section; its section id is in 61_partner_auto_approve.sql.
+  IF NOT EXISTS (
+    SELECT 1
+    FROM "public"."g2p_register_ui_tab_sections" t
+    JOIN "public"."g2p_register_sections" s ON s.register_id = t.register_id AND s.section_id = t.section_id
+    CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
+    WHERE t.tab_id = 'farmer_farmer_tab' AND s.section_id = 'farmer_personal_details'
+      AND w->>'widget-id' = 'first_name'
+  ) THEN
+    RAISE EXCEPTION 'Fayda name changes do not route to the approved farmer_personal_details section';
+  END IF;
+  -- Typed language and income answers have one owner; location names have one owner per unit scenario.
+  SELECT string_agg(e.widget_id || ':' || COALESCE(c.owner_count, 0)::text || '/' || COALESCE(c.record_count, 0)::text, ', ') INTO missing
+  FROM (VALUES
+    ('other_language', 'farmer_personal_details', NULL),
+    ('other_local_language', 'farmer_personal_details', NULL),
+    ('source_of_income_other', 'farmer_socio_economic_health', NULL),
+    ('other_woreda', 'farmer_location', 'farmer_additional_fields'),
+    ('other_kebele', 'farmer_location', 'farmer_additional_fields')
+  ) e(widget_id, owner_section_id, fallback_section_id)
+  LEFT JOIN LATERAL (
+    SELECT count(DISTINCT s.section_id) FILTER (WHERE s.section_id = e.owner_section_id) AS owner_count,
+           count(DISTINCT s.section_id) FILTER (WHERE s.section_id = e.fallback_section_id) AS fallback_count,
+           count(DISTINCT s.section_id) AS record_count
+    FROM "public"."g2p_register_ui_tab_sections" t
+    JOIN "public"."g2p_register_sections" s ON s.register_id = t.register_id AND s.section_id = t.section_id
+    CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
+    WHERE t.tab_id = 'farmer_farmer_tab' AND w->>'widget-id' = e.widget_id
+  ) c ON true
+  WHERE c.owner_count IS DISTINCT FROM 1
+     OR c.record_count IS DISTINCT FROM CASE WHEN e.widget_id IN ('other_woreda', 'other_kebele') THEN 2 ELSE 1 END
+     OR (e.widget_id IN ('other_woreda', 'other_kebele') AND c.fallback_count IS DISTINCT FROM 1)
+     OR (e.widget_id NOT IN ('other_woreda', 'other_kebele') AND COALESCE(c.fallback_count, 0) <> 0);
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Typed "Other" fields must appear once in their original farmer record section: %', missing;
   END IF;
 
   -- Every entered date, including child/table fields, uses the
@@ -345,7 +364,7 @@ BEGIN
   SELECT string_agg(tab_id || ':' || section_id, ', ') INTO missing
   FROM (VALUES
     ('farmer_farmer_tab', 'farmer_identity'),
-    ('farmer_farmer_tab', 'farmer_personal_details_record')
+    ('farmer_farmer_tab', 'farmer_personal_details')
   ) e(tab_id, section_id)
   WHERE NOT EXISTS (
     SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t

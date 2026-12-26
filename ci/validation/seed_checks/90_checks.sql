@@ -400,7 +400,7 @@ BEGIN
   -- the platform's id-authentication widget on the farmer's record only.
   IF (
     SELECT count(*) <> 1 OR bool_or(w->>'widget' IS DISTINCT FROM 'oan-fayda-id' OR (w->>'widget-readonly')::boolean IS TRUE)
-    FROM g2p_register_sections, jsonb_path_query(section_ui_schema, 'lax $.**.widgets[*]') w
+    FROM g2p_register_sections, jsonb_path_query(section_ui_schema, 'strict $.**') w
     WHERE section_id = 'farmer_identity'
       AND jsonb_typeof(w) = 'object' AND w ? 'widget' AND w->>'widget-id' = 'foundational_id'
   ) THEN

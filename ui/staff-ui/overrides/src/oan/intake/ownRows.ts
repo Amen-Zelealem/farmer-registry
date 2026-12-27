@@ -10,6 +10,9 @@
 //    answer changed (diseased or fertilizer used, Yes to No) the disease or the amount stayed. Those are sent
 //    as empty: the fields the row showed when it was loaded or at a save, and hides now. A field that was
 //    always hidden, or has no widget, is left alone; it may hold what ODK, a file, Pula or iFarm brought.
+// 3. The server refuses a row without id that lacks a required field, and a row with an id only when the field
+//    is sent empty (widget_rules.py check_record); Submit does not look at the rows' fields. A new row has its
+//    id here, so it sends each required field it lacks as empty and is refused as before.
 type Row = Record<string, any>;
 type Column = Record<string, any>;
 
@@ -68,6 +71,16 @@ export function withoutFormerFields(row: Row, once: Set<string>, columns: Column
     const now = shownColumns(row, columns, shows);
     const former = [...once].filter((key) => !(key in row) && !now.includes(key));
     return former.length ? { ...row, ...Object.fromEntries(former.map((key) => [key, null])) } : row;
+}
+
+// A new row with every field the server requires in it, empty where it has none. The same columns as the
+// server's rule (widget_rules.py): required, without a condition, and not the link to the parent.
+export function withRequiredFields(row: Row, columns: Column[]): Row {
+    if (row.edit_action !== 'ADD') return row;
+    const lacking = columns.filter((column) => column['widget-required'] === true && !(column['column-key'] in row)
+        && !(column.widget === 'parent-lookup' && !column['widget-variant'])
+        && !(column['widget-data-options']?.actions ?? []).some((rule: any) => ['show', 'hide', 'require'].includes(rule?.action)));
+    return lacking.length ? { ...row, ...Object.fromEntries(lacking.map((column) => [column['column-key'], null])) } : row;
 }
 
 // The rows of the form by their ids, as the server gave them.

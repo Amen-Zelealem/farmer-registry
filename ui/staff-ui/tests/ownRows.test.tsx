@@ -70,7 +70,9 @@ function open(name: string, order: string, rows: Row[] = [], head?: Row) {
     let ids: string[] | undefined = rows.length ? [...db.keys()] : undefined;
     let made = 0;
     let fails = false;
+    let last: Row[] = [];
     const save = async ({ records }: { records: Row[] }) => {
+        last = records;
         if (fails) throw new Error('Section save failed');
         const kept = new Map<string, Row>();
         for (const { edit_action, ...data } of intakeNormalisedRecords(records, undefined, ids)) {
@@ -114,6 +116,9 @@ function open(name: string, order: string, rows: Row[] = [], head?: Row) {
             if (JSON.stringify(shown()) === JSON.stringify(rows)) return; // executeSectionSave: as it was opened, nothing is sent
             await form.save!({ section_id: section, section_register_id: register, records: shown() }).catch(() => undefined);
         }),
+        /** A new row with only these fields, not as the row window makes it. */
+        addRaw: (row: Row) => set(path, [...shown(), { ...row, edit_action: 'ADD' }]),
+        sent: () => last,
         stored: () => [...db.values()],
         byId: (id: string) => db.get(id),
     };
@@ -190,6 +195,33 @@ describe.each(Object.keys(TABLES))('%s', (name) => {
         await page.next();
         await page.next();
         expect(page.stored().map(filled)).toEqual(stored(name).map(filled));
+    });
+});
+
+describe('a new row that lacks a required field', () => {
+    const REQUIRED: Record<string, string[]> = { members: ['first_name', 'middle_name'], phones: ['phone_type', 'phone_number'],
+        lands: ['land_ownership_type', 'unit'], crops: ['commodity'], livestock: ['livestock_type', 'head_count'] };
+
+    // widget_rules.py check_record: a row with an id is refused for a required field only when the field is sent.
+    it.each(Object.keys(REQUIRED))('%s: sends it empty at every save, so that the server refuses the row', async (name) => {
+        const page = open(name, 'reversed', stored(name));
+        page.addRaw({ remark: 'x' });
+        for (let save = 0; save < 3; save += 1) {
+            await page.next(save === 1);
+            const row = page.sent().find((sent) => sent.edit_action === 'ADD')!;
+            expect(row.internal_record_id).toBeTruthy();
+            expect(REQUIRED[name].map((field) => [field, row[field]])).toEqual(REQUIRED[name].map((field) => [field, null]));
+        }
+    });
+
+    it.each(Object.keys(REQUIRED))('%s: nothing is added to a row that was there before', async (name) => {
+        const [field] = REQUIRED[name];
+        const rows = stored(name).map(({ [field]: _, ...row }) => row);
+        const page = open(name, 'reversed', rows);
+        page.addRaw({ [field]: 'x' });
+        await page.next();
+        page.sent().filter((row) => IDS.includes(row.internal_record_id)).forEach((row) => expect(row).not.toHaveProperty(field));
+        expect(page.sent().find((row) => row.edit_action === 'ADD')![field]).toBe('x');
     });
 });
 

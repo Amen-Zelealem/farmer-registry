@@ -22,6 +22,8 @@ the git log and the pull requests.
 
 ### Changed
 
+- The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `d5dc819`). The import workbook is rebuilt at the new pin; its code
+  lists are the same.
 - Farmer list API results include record status after the existing columns (`ACTIVE`, `INACTIVE`, or `ARCHIVED`);
   the first six columns and which farmers are found are unchanged.
 - Woreda (Other) and Kebele (Other) show, under the location, as soon as "Other" is picked at that level of the

@@ -26,6 +26,10 @@ function sections(): any[] {
     return [...literals].map(([, text]) => JSON.parse(text.replace(/''/g, "'")));
 }
 
+export function allSections(): any[] {
+    return sections();
+}
+
 export function section(sectionId: string): any {
     const found = sections().find((schema) => schema['section-id'] === sectionId);
     if (!found) throw new Error(`no section "${sectionId}" in the seed`);

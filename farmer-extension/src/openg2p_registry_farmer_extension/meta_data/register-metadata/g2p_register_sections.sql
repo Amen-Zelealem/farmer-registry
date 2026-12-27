@@ -306,6 +306,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
        "widget-data-placeholder": "dd_mm_yyyy"
       },
+      {"widget": "oan-ethiopian-twin", "widget-id": "birth_date_ec", "widget-gregorian-field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date", "widget-type": "input", "widget-label": "birth_date_ec", "widget-readonly": true, "widget-required": false, "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date_ec", "widget-twin-save": true},
       {
        "widget": "number",
        "default": 45,
@@ -784,6 +785,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-helptext": "member_birth_date_or_age",
          "widget-data-placeholder": "dd_mm_yyyy"
         },
+        {"widget": "oan-ethiopian-twin", "column-key": "birth_date_ec", "widget-gregorian-field": "birth_date", "widget-type": "input", "widget-label": "birth_date_ec", "widget-readonly": true, "widget-data-path": "birth_date_ec", "column-visible-in-table": false, "widget-twin-save": true},
         {
          "widget": "number",
          "column-key": "estimated_age",
@@ -2279,6 +2281,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-placeholder": "dd_mm_yyyy"
         },
+        {"widget": "oan-ethiopian-twin", "column-key": "planted_date_ec", "widget-gregorian-field": "planted_date", "widget-type": "input", "widget-label": "planted_date_ec", "widget-readonly": true, "widget-data-path": "planted_date_ec", "column-visible-in-table": false, "widget-twin-save": true},
         {
          "widget": "select",
          "column-key": "season",
@@ -2394,6 +2397,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-placeholder": "dd_mm_yyyy"
         },
+        {"widget": "oan-ethiopian-twin", "column-key": "planted_date_ec", "widget-gregorian-field": "planted_date", "widget-type": "input", "widget-label": "planted_date_ec", "widget-readonly": true, "widget-data-path": "planted_date_ec", "column-visible-in-table": false, "widget-twin-save": true},
         {
          "widget": "select",
          "column-key": "season",
@@ -2488,7 +2492,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-placeholder": "dd_mm_yyyy"
         },
-        {"widget": "oan-ethiopian-twin", "column-key": "planted_date_ec", "widget-gregorian-field": "planted_date", "widget-type": "input", "widget-label": "planted_date_ec", "widget-readonly": true, "widget-data-path": "planted_date_ec"},
+        {"widget": "oan-ethiopian-twin", "column-key": "planted_date_ec", "widget-gregorian-field": "planted_date", "widget-type": "input", "widget-label": "planted_date_ec", "widget-readonly": true, "widget-data-path": "planted_date_ec", "widget-twin-save": true},
         {
          "widget": "select",
          "column-key": "season",
@@ -2611,7 +2615,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-placeholder": "dd_mm_yyyy"
         },
-        {"widget": "oan-ethiopian-twin", "column-key": "planted_date_ec", "widget-gregorian-field": "planted_date", "widget-type": "input", "widget-label": "planted_date_ec", "widget-readonly": true, "widget-data-path": "planted_date_ec"},
+        {"widget": "oan-ethiopian-twin", "column-key": "planted_date_ec", "widget-gregorian-field": "planted_date", "widget-type": "input", "widget-label": "planted_date_ec", "widget-readonly": true, "widget-data-path": "planted_date_ec", "widget-twin-save": true},
         {
          "widget": "select",
          "column-key": "season",
@@ -2812,6 +2816,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-placeholder": "dd_mm_yyyy"
         },
+        {"widget": "oan-ethiopian-twin", "column-key": "year_of_acquisition_ec", "widget-gregorian-field": "year_of_acquisition", "widget-type": "input", "widget-label": "year_of_acquisition_ec", "widget-readonly": true, "column-visible-in-table": false},
         {
          "widget": "select",
          "column-key": "means_of_acquisition",
@@ -5143,6 +5148,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-placeholder": "dd_mm_yyyy"
         },
+        {"widget": "oan-ethiopian-twin", "column-key": "year_of_acquisition_ec", "widget-gregorian-field": "year_of_acquisition", "widget-type": "input", "widget-label": "year_of_acquisition_ec", "widget-readonly": true, "column-visible-in-table": false},
         {
          "widget": "text",
          "column-key": "means_of_acquisition",
@@ -5310,7 +5316,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "collected_date",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "dateConstraint": "past-only"}
         },
-        {"widget": "oan-ethiopian-twin", "column-key": "collected_date_ec", "widget-gregorian-field": "collected_date", "widget-type": "input", "widget-label": "collected_date_ec", "widget-readonly": true, "widget-data-path": "collected_date_ec"},
+        {"widget": "oan-ethiopian-twin", "column-key": "collected_date_ec", "widget-gregorian-field": "collected_date", "widget-type": "input", "widget-label": "collected_date_ec", "widget-readonly": true, "widget-data-path": "collected_date_ec", "widget-twin-save": true},
         {
          "widget": "select",
          "column-key": "season",
@@ -5460,7 +5466,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "collected_date",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "dateConstraint": "past-only"}
         },
-        {"widget": "oan-ethiopian-twin", "column-key": "collected_date_ec", "widget-gregorian-field": "collected_date", "widget-type": "input", "widget-label": "collected_date_ec", "widget-readonly": true, "widget-data-path": "collected_date_ec"},
+        {"widget": "oan-ethiopian-twin", "column-key": "collected_date_ec", "widget-gregorian-field": "collected_date", "widget-type": "input", "widget-label": "collected_date_ec", "widget-readonly": true, "widget-data-path": "collected_date_ec", "widget-twin-save": true},
         {
          "widget": "select",
          "column-key": "season",
@@ -6349,14 +6355,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date_ec",
-       "widget-data-options": {
-        "actions": [
-         {
-          "action": "show",
-          "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.birth_date", "operator": "notEmpty"}
-         }
-        ]
-       }
+       "widget-twin-save": true
       },
       {
        "widget": "oan-age-from-birth-date",

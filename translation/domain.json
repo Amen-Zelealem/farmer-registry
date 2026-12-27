@@ -92,8 +92,10 @@
   "address_line_2": "Address Line 2",
   "altitude": "Altitude",
   "birth_date": "Birth Date",
+  "birth_date_ec": "Birth Date EC",
   "breed": "Breed",
   "certificate_storage_id": "Certificate Storage Id",
+  "collected_date_ec": "Collected Date EC",
   "click_to_search_household": "Click To Search Household",
   "commodity": "Commodity",
   "computation_scores": "Computation Scores",
@@ -196,6 +198,7 @@
   "personal_information": "Personal Information",
   "pesticide_use": "Pesticide Use",
   "planted_date": "Planted Date",
+  "planted_date_ec": "Planted Date EC",
   "postal_code": "Postal Code",
   "prefix": "Prefix",
   "primary_cooperative": "Primary Cooperative",
@@ -215,5 +218,6 @@
   "suffix": "Suffix",
   "unit": "Unit",
   "water_source": "Water Source",
-  "year_of_acquisition": "Date of acquisition"
+  "year_of_acquisition": "Date of acquisition",
+  "year_of_acquisition_ec": "Acq. Date EC"
 }

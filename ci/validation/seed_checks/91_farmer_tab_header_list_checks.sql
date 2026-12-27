@@ -119,7 +119,6 @@ BEGIN
   SELECT string_agg(c.section_id || '.' || c.wid, ', ') INTO found
   FROM (VALUES
     ('farmer_identity', 'rid'), ('farmer_identity', 'foundational_id'),
-    ('farmer_personal_details', 'birth_date_ec'),
     ('farmer_membership', 'primary_cooperative_name'), ('farmer_membership', 'cooperative_union_name')
   ) c(section_id, wid)
   LEFT JOIN "public"."g2p_register_sections" s ON s.section_id = c.section_id
@@ -128,6 +127,28 @@ BEGIN
           jsonb_build_object('id', c.wid));
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Farmer tab widgets shown only under a condition have no show action: %', found;
+  END IF;
+
+  -- The Ethiopian twin follows exactly the Gregorian date's visibility rules.
+  -- A non-empty check on the twin alone would leave an empty line after the date is cleared.
+  SELECT s.section_id INTO found
+  FROM "public"."g2p_register_sections" s
+  LEFT JOIN LATERAL (
+    SELECT jsonb_path_query_first(s.section_ui_schema,
+           'lax $.**.widgets[*] ? (@."widget-id" == $id)', jsonb_build_object('id', 'birth_date')) AS x
+  ) gregorian ON true
+  LEFT JOIN LATERAL (
+    SELECT jsonb_path_query_first(s.section_ui_schema,
+           'lax $.**.widgets[*] ? (@."widget-id" == $id)', jsonb_build_object('id', 'birth_date_ec')) AS x
+  ) ethiopian ON true
+  WHERE s.section_id = 'farmer_personal_details'
+    AND jsonb_path_query_array(COALESCE(gregorian.x->'widget-data-options'->'actions', '[]'::jsonb),
+                               'lax $[*] ? (@.action == "show")')
+        IS DISTINCT FROM
+        jsonb_path_query_array(COALESCE(ethiopian.x->'widget-data-options'->'actions', '[]'::jsonb),
+                               'lax $[*] ? (@.action == "show")');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Farmer birth date twin visibility differs from its Gregorian date: %', found;
   END IF;
 
   -- The Yes/No questions are radios or dropdowns whose No is the value false. The platform boolean widget

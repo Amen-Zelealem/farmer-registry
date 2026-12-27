@@ -99,15 +99,24 @@ fetch_staff_ui() {
     local log
     log=$(mktemp)
     say "Cloning ${repo} @ ${ref} (${sub_path})…"
-    if ! git clone --quiet --depth 1 --filter=blob:none --sparse --branch "$ref" "$repo" "$clone_dir" >"$log" 2>&1; then
+    mkdir -p "$clone_dir"
+    if ! git -C "$clone_dir" init -q >"$log" 2>&1 \
+        || ! git -C "$clone_dir" remote add origin "$repo" >>"$log" 2>&1 \
+        || ! git -C "$clone_dir" fetch -q --depth 1 --filter=blob:none origin "$ref" >>"$log" 2>&1; then
         cat "$log" >&2
         rm -f "$log"
         fail "git clone failed"
     fi
+    git -C "$clone_dir" sparse-checkout init --cone
     if ! git -C "$clone_dir" sparse-checkout set "$sub_path" >"$log" 2>&1; then
         cat "$log" >&2
         rm -f "$log"
         fail "git sparse-checkout failed"
+    fi
+    if ! git -C "$clone_dir" checkout -q FETCH_HEAD >"$log" 2>&1; then
+        cat "$log" >&2
+        rm -f "$log"
+        fail "git checkout failed"
     fi
     rm -f "$log"
 

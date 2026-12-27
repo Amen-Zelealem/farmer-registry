@@ -297,6 +297,13 @@ def test_known_coordinates_are_sent_and_unknown_ones_are_left_out():
     assert places[1] == {"name": "Plot 2"}
 
 
+def test_admin_area_names_win_over_the_address_note_in_the_farmer_place_name():
+    record = {**FARMER, "kebele_name": "Kebele 01", "woreda_name": "Ada'a", "zone_name": "East Shewa",
+              "region_name": "Oromia", "address_line_1": "near the church", "address_line_2": "blue gate"}
+    place = _response(record)["farmer_personal_details"]["demographic_info"]["place"]
+    assert place["name"] == "Kebele 01, Ada'a, East Shewa, Oromia"
+
+
 def test_profile_notice_carries_the_same_block_without_photo_and_lands():
     template = _env().from_string((TEMPLATES / "farmer_registry_farmer_profile_v1.j2").read_text(encoding="utf-8"))
     notice = json.loads(template.render(expanded={**FARMER, "foundational_id": "1234567890123456"}))

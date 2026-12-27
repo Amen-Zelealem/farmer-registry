@@ -212,7 +212,7 @@
         {%- endif -%}
       ],
       "place": {
-        "name": {{ (farmer.get('address_line_2') or farmer.get('address_line_1') or ([farmer.get('kebele_name'), farmer.get('woreda_name'), farmer.get('zone_name'), farmer.get('region_name')] | select | join(', ')) or '') | tojson }}{% if farmer.get('latitude') not in [none, ''] and farmer.get('longitude') not in [none, ''] %},
+        "name": {{ (([farmer.get('kebele_name'), farmer.get('woreda_name'), farmer.get('zone_name'), farmer.get('region_name')] | select | join(', ')) or farmer.get('address_line_2') or farmer.get('address_line_1') or '') | tojson }}{% if farmer.get('latitude') not in [none, ''] and farmer.get('longitude') not in [none, ''] %},
         "geo": {
           "@type": "spdci:GeoLocation",
           "latitude": {{ farmer.get('latitude') }},

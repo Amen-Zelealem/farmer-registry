@@ -20,10 +20,12 @@ export function section(sectionId: string): any {
     return found;
 }
 
-export function widget(sectionId: string, widgetId: string): Record<string, any> {
+/** The widget of a section; `column`: the one with this column, where two sections have a table of the same id. */
+export function widget(sectionId: string, widgetId: string, column?: string): Record<string, any> {
     const search = (node: any): any => {
         if (!node || typeof node !== 'object') return undefined;
-        if (node['widget-id'] === widgetId) return node;
+        if (node['widget-id'] === widgetId
+            && (!column || node['widget-data-columns']?.some((c: any) => c['column-key'] === column))) return node;
         return Object.values(node).map(search).find(Boolean);
     };
     // Two registers can each have a section of this id: the widget is in one of them.

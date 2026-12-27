@@ -5,7 +5,7 @@ required questions are set for Farmer registration. A record from an earlier sys
 so on the data migration form, as served and as checked on save and submit: a radio is a dropdown ("Select" leaves
 it empty: null), no field, table or table column is required, and no rule makes one required. The server's own
 required rules (on_migration_form) are skipped for its saves too. The farmer's data consent is the exception: a
-required radio on both forms. Farmer registration is served and checked unchanged.
+required dropdown on both forms. Farmer registration is served and checked unchanged.
 """
 import copy
 from contextvars import ContextVar

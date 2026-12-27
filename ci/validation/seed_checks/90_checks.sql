@@ -235,6 +235,7 @@ BEGIN
     RAISE EXCEPTION 'OAN form layout names upstream widgets that do not exist: %', missing;
   END IF;
 
+  -- Farmer record page sections, including those partner change-request routing requires.
   SELECT string_agg(section_id, ', ') INTO missing
    FROM (VALUES ('farmer_identity'), ('farmer_personal_details'),
                 ('farmer_socio_economic_health'),
@@ -246,7 +247,6 @@ BEGIN
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'OAN sections not on any register tab: %', missing;
   END IF;
-
   SELECT string_agg(section_id, ', ') INTO missing
    FROM (VALUES ('farmer_identity'), ('farmer_personal_details'),
                 ('farmer_socio_economic_health'),
@@ -258,6 +258,56 @@ BEGIN
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_intake_form_ui_tab_sections" t WHERE t.section_id = e.section_id);
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'OAN sections not on the intake form: %', missing;
+  END IF;
+
+
+  -- Every section partners may update must remain attached to a register tab.
+  -- Pula looks the tab up by the original section id, and the enrichers require these sections.
+  SELECT string_agg(e.section_id, ', ') INTO missing
+  FROM (VALUES
+    ('farmer_identity'), ('farmer_personal_details'), ('farmer_socio_economic_health'), ('farmer_location'),
+    ('farmer_phones'), ('farmer_lands'), ('farmer_membership')
+  ) e(section_id)
+  WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_register_ui_tab_sections" t WHERE t.section_id = e.section_id);
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Partner-updatable sections are not on a register tab: %', missing;
+  END IF;
+
+  -- Fayda route() reads this field from the attached original section; its section id is in 61_partner_auto_approve.sql.
+  IF NOT EXISTS (
+    SELECT 1
+    FROM "public"."g2p_register_ui_tab_sections" t
+    JOIN "public"."g2p_register_sections" s ON s.register_id = t.register_id AND s.section_id = t.section_id
+    CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
+    WHERE t.tab_id = 'farmer_farmer_tab' AND s.section_id = 'farmer_personal_details'
+      AND w->>'widget-id' = 'first_name'
+  ) THEN
+    RAISE EXCEPTION 'Fayda name changes do not route to the approved farmer_personal_details section';
+  END IF;
+  -- Typed language and income answers have one owner; location names have one owner per unit scenario.
+  SELECT string_agg(e.widget_id || ':' || COALESCE(c.owner_count, 0)::text || '/' || COALESCE(c.record_count, 0)::text, ', ') INTO missing
+  FROM (VALUES
+    ('other_language', 'farmer_personal_details', NULL),
+    ('other_local_language', 'farmer_personal_details', NULL),
+    ('source_of_income_other', 'farmer_socio_economic_health', NULL),
+    ('other_woreda', 'farmer_location', 'farmer_additional_fields'),
+    ('other_kebele', 'farmer_location', 'farmer_additional_fields')
+  ) e(widget_id, owner_section_id, fallback_section_id)
+  LEFT JOIN LATERAL (
+    SELECT count(DISTINCT s.section_id) FILTER (WHERE s.section_id = e.owner_section_id) AS owner_count,
+           count(DISTINCT s.section_id) FILTER (WHERE s.section_id = e.fallback_section_id) AS fallback_count,
+           count(DISTINCT s.section_id) AS record_count
+    FROM "public"."g2p_register_ui_tab_sections" t
+    JOIN "public"."g2p_register_sections" s ON s.register_id = t.register_id AND s.section_id = t.section_id
+    CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'lax $.**.widgets[*]') w
+    WHERE t.tab_id = 'farmer_farmer_tab' AND w->>'widget-id' = e.widget_id
+  ) c ON true
+  WHERE c.owner_count IS DISTINCT FROM 1
+     OR c.record_count IS DISTINCT FROM CASE WHEN e.widget_id IN ('other_woreda', 'other_kebele') THEN 2 ELSE 1 END
+     OR (e.widget_id IN ('other_woreda', 'other_kebele') AND c.fallback_count IS DISTINCT FROM 1)
+     OR (e.widget_id NOT IN ('other_woreda', 'other_kebele') AND COALESCE(c.fallback_count, 0) <> 0);
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Typed "Other" fields must appear once in their original farmer record section: %', missing;
   END IF;
 
   -- Every entered date, including child/table fields, uses the
@@ -722,8 +772,9 @@ BEGIN
      -- the map pin of a farmer entered on the web; an ODK or imported record holds what its source asked.
      'farmer_latitude',
      -- the location and a land's kebele, required until a name the list does not have is typed beside them
-     -- (ODK 2.4.4: woreda / land kebele "other" with their required other_woreda / other_land_kebele).
-     'farmer_geo_hierarchy', 'land_kebele');
+     -- (ODK 2.4.4: woreda / land kebele "other" with their required other_woreda / other_land_kebele), and the
+     -- woreda and kebele typed when "Other" is picked (ODK 2.4.4: "other" with its required other_woreda / other_kebele).
+     'farmer_geo_hierarchy', 'land_kebele', 'other_woreda', 'other_kebele');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields with a "require" rule that the ODK form has no counterpart for: %', found;
   END IF;

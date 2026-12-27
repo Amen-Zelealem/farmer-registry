@@ -200,6 +200,7 @@
   "prefix": "Prefix",
   "primary_cooperative": "Primary Cooperative",
   "primary_cooperative_name": "Primary Cooperative Name",
+  "record_status": "Status",
   "region": "Region",
   "relationship_to_the_head": "Relationship To The Head",
   "search_by_name_or_id": "Search By Name Or Id",

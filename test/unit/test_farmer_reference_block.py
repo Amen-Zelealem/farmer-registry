@@ -11,6 +11,7 @@ import json
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
 from jinja2 import ChainableUndefined, Environment, Undefined
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -101,6 +102,39 @@ def test_local_names_go_to_other_unless_the_language_is_amharic():
     assert block["first_name_amh"] is None
     amharic = _block({**FARMER, "language_spoken": "AMHARIC"})
     assert amharic["first_name_amh"] == "Abbee" and amharic["first_name_other"] is None
+
+
+AMHARIC_NAMES = {"first_name_amharic": "አበበ", "father_name_amharic": "ከበደ", "grandfather_name_amharic": "አለሙ"}
+LOCAL = ("Abbee", "Kabbadaa", "Baqqalaa")
+
+
+def _names(record, suffix):
+    return tuple(record[f"{part}_name_{suffix}"] for part in ("first", "middle", "last"))
+
+
+def _both_messages(**changes):
+    """The farmer_reference of the search answer and of the profile notice."""
+    record = {**FARMER, **changes}
+    notice = _env().from_string((TEMPLATES / "farmer_registry_farmer_profile_v1.j2").read_text(encoding="utf-8"))
+    return _block(record), json.loads(notice.render(expanded=record))["farmer_reference"]
+
+
+@pytest.mark.parametrize("language", ["Afaan Oromoo", "Tigrinya", "Amharic", "Other", "", None])
+def test_the_amharic_name_fields_are_sent_as_amharic_whatever_the_language(language):
+    for block in _both_messages(language_spoken=language, **AMHARIC_NAMES):
+        assert _names(block, "amh") == ("አበበ", "ከበደ", "አለሙ")
+
+
+@pytest.mark.parametrize("language", ["Amharic", "AMHARIC", "amharic"])
+def test_names_in_an_amharic_farmers_language_fill_the_amharic_fields_left_empty(language):
+    for block in _both_messages(language_spoken=language):
+        assert _names(block, "amh") == LOCAL and _names(block, "other") == (None, None, None)
+
+
+@pytest.mark.parametrize("language", ["Afaan Oromoo", "Tigrinya", "Sidamo", "Other", "KLINGON", "", None])
+def test_names_in_another_or_unknown_language_are_never_sent_as_amharic(language):
+    for block in _both_messages(language_spoken=language):
+        assert _names(block, "other") == LOCAL and _names(block, "amh") == (None, None, None)
 
 
 def test_all_phones_with_the_primary_as_mobile_number():

@@ -6,6 +6,7 @@ fixed, and a filter on a column the Farmer model does not map is dropped."""
 
 import sys
 import re
+import json
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -55,6 +56,11 @@ def _result_schema():
     return definitions.register(FARMER, "g2p_register_schemas")["search_result_schema"]
 
 
+def _domain_json_translations():
+    path = Path(__file__).resolve().parents[2] / "translation/domain.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def test_the_list_shows_land_plots_and_mobile_number_first():
     # The staff portal's card and list views show the first six result columns.
     schema = sorted(_result_schema(), key=lambda f: f["order"])
@@ -70,10 +76,21 @@ def test_the_list_shows_land_plots_and_mobile_number_first():
 
 def test_the_list_api_still_returns_every_column():
     names = [f["field_name"] for f in _result_schema()]
-    assert len(names) == len(set(names)) == 15
+    assert len(names) == len(set(names)) == 16
     assert {"middle_name", "gender", "birth_date", "region_name", "zone_name", "woreda_name", "kebele_name",
-            "marital_status", "education_level"} <= set(names)
-    assert sorted(f["order"] for f in _result_schema()) == list(range(1, 16))
+            "marital_status", "education_level", "record_status"} <= set(names)
+    assert sorted(f["order"] for f in _result_schema()) == list(range(1, 17))
+
+
+def test_record_status_is_a_later_mapped_column_and_labeled_status():
+    schema = sorted(_result_schema(), key=lambda field: field["order"])
+    by_name = {field["field_name"]: field for field in schema}
+    assert by_name["record_status"]["display_label"] == "Status"
+    assert by_name["record_status"]["order"] == 16
+    assert "record_status" in UPSTREAM_COLUMNS or _oan_farmer_field("record_status")
+    assert "record_status" in [field["field_name"] for field in schema[6:]]
+    assert definitions.translations()["record_status"] == by_name["record_status"]["display_label"]
+    assert _domain_json_translations()["record_status"] == by_name["record_status"]["display_label"]
 
 
 def test_registration_date_is_filled_at_migration_from_the_first_approval():

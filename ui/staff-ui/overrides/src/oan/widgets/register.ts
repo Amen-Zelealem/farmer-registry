@@ -1,5 +1,5 @@
 import { type ComponentType, createElement } from 'react';
-import { FileInputWidget, HeaderSectionWidget, ParentLookupWidget, widgetRegistry } from '@openg2p/registry-widgets';
+import { FileInputWidget, HeaderSectionWidget, ParentLookupWidget, TextInputWidget, widgetRegistry } from '@openg2p/registry-widgets';
 import { AGE_FROM_BIRTH_DATE_WIDGET, AgeFromBirthDateWidget } from './AgeFromBirthDateWidget';
 import { ColumnHeadingWidget } from './ColumnHeadingWidget';
 import { DOCUMENT_SLOT_VARIANT, DOCUMENTS_VARIANT, DocumentsWidget } from './DocumentsWidget';
@@ -13,6 +13,7 @@ import { LAND_ACTIONS_VARIANT, LandActionsWidget } from './LandActionsWidget';
 import { LAND_CERTIFICATE_VARIANT, LandCertificateWidget } from './LandCertificateWidget';
 import { LAND_KEBELE_VARIANT, LandKebeleWidget } from './LandKebeleWidget';
 import { LocalNameWidget } from './LocalNameWidget';
+import { LOCATION_OTHER_VARIANT, LocationOtherWidget } from './LocationOtherWidget';
 import { PARCEL_SHAPE_VARIANT, ParcelShapeWidget } from './ParcelShapeWidget';
 import { installCalendarPopupPlacement } from './calendarPopup';
 import { installPanelSpacing } from './panelSpacing';
@@ -46,6 +47,15 @@ function FileOrVariant(props: Props) {
 }
 
 widgetRegistry.register({ widget: 'file', component: FileOrVariant });
+
+// Woreda (Other) and Kebele (Other) are text widgets shown when "Other" is picked at their level of the
+// location (LocationOtherWidget). Every other text widget is upstream's.
+function TextOrVariant(props: Props) {
+    if (props.config['widget-variant'] === LOCATION_OTHER_VARIANT) return createElement(LocationOtherWidget, props as never);
+    return createElement(TextInputWidget, props as never);
+}
+
+widgetRegistry.register({ widget: 'text', component: TextOrVariant });
 
 // Dates use upstream's date widget, set to the Gregorian calendar in metadata
 // ("widget-data-format": {"calendar": "gregory"}, register-metadata/g2p_register_sections.sql).

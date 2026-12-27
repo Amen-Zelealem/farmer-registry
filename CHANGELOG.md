@@ -8,6 +8,9 @@ the git log and the pull requests.
 
 ### Added
 
+- Farmer record page: partner and Fayda changes use the original sections again. Typed language and income answers stay
+  in those sections. Location names typed before "Other" units existed appear in Additional fields; each location
+  name shows once.
 - Intakes entered in the staff UI get the NRLAIS and Fayda lookups the Partner API's enrichers give: the Celery
   worker looks up in NRLAIS the lands of submitted intakes with no NRLAIS answer and saves the answer on the form
   (`land_recheck.py`), and the Fayda recheck also takes submitted intakes whose Fayda ID was never checked
@@ -19,6 +22,18 @@ the git log and the pull requests.
 
 ### Changed
 
+- Farmer list API results include record status after the existing columns (`ACTIVE`, `INACTIVE`, or `ARCHIVED`);
+  the first six columns and which farmers are found are unchanged.
+- Woreda (Other) and Kebele (Other) show, under the location, as soon as "Other" is picked at that level of the
+  location, and are required on Farmer registration (optional on data migration). A text widget variant,
+  `oan-location-other`, reads the level from the path the location widget saves at every step (the platform holds
+  back a required location until it is complete). Moving the location from that "Other" to a listed unit empties
+  the typed name. The location stays required while Woreda (Other) is empty, as before. Needs the "Other" units
+  in each environment's Master Data (openg2p-data #118: `<zone>_OTHER_WOREDA`, `<woreda>_OTHER_KEBELE`).
+- db-seed pins openg2p-data `d5dc819` (its PR #118, the "Other" woreda and kebele units by level; was `ab99646`).
+  The import workbook is rebuilt at the new pin; its code lists are the same.
+- ODK sync: a woreda or kebele answered "other" is the "Other" unit under the unit picked above it (the kebele of an
+  "Other" woreda is its "Other" kebele), not the end of the location; the typed name is kept beside it.
 - The staff portal shows the OAN logo, and an OAN icon on the browser tab, in place of the OpenG2P ones: db-seed
   pins openg2p-data `ab99646` (its PR #115; was `22bdfd8`). The import workbook is rebuilt at the new pin; its code
   lists are the same.
@@ -160,6 +175,11 @@ the git log and the pull requests.
 
 ### Fixed
 
+- An "Other" answer reads "Other", not "Other relative" (Gender, and any list or location whose value is
+  "Other"). The translation of the code "Other" was the relationship's "Other relative"; the relationship to the
+  head now shows Master Data's own name, "Other", as Gen1 and ODK do.
+- The Amharic names (First, Father's and Grandfather's name in Amharic) reach Crop Sown: the DCI search answer and
+  the profile notice send them, and the `farmer_reference` consent scope releases them.
 - Gen1 ODK: each additional farmer on a submission now also becomes a farmer record of their own, with their ID, phones, land, crops, livestock, inputs and cooperative answers. They stay listed as a member of the head's household; their record is not linked to it.
 - Gen1 ODK: family size and male, female and children counts are kept as answered when they cover the members listed. A registered farmer the head names by ODK Farmer ID is listed as a member.
 - A refused answer in an ingested form is left blank; the other answers of its section are saved. Before, the whole section was dropped.

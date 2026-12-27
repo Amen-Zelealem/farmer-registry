@@ -325,7 +325,8 @@ INSERT INTO "public"."g2p_register_schemas" ("register_id","deduplicate_schema",
  {"order": 12, "field_name": "woreda_name", "display_label": "Woreda"},
  {"order": 13, "field_name": "kebele_name", "display_label": "Kebele"},
  {"order": 14, "field_name": "marital_status", "display_label": "Marital status"},
- {"order": 15, "field_name": "education_level", "display_label": "Education level"}
+ {"order": 15, "field_name": "education_level", "display_label": "Education level"},
+ {"order": 16, "field_name": "record_status", "display_label": "Status"}
 ]','[
  {
   "order": 1,

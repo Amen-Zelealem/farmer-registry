@@ -2049,6 +2049,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
  "section-editable": true,
  "section-column-span": 3
 }',FALSE,FALSE,FALSE,FALSE),
+('a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_additional_fields','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd',FALSE,'farmer_additional_fields','Additional typed location names',FALSE,0,FALSE,0,'{"panels":[{"widgets":[{"widget":"text","widget-id":"other_woreda","widget-type":"input","widget-label":"other_woreda","widget-readonly":false,"widget-required":false,"widget-data-path":"a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_woreda","widget-data-validation":{"maxLength":100},"widget-data-options":{"actions":[{"action":"hide","condition":{"field":"a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_lowest_level_value_id","operator":"contains","value":"_OTHER_WOREDA"}}]}},{"widget":"text","widget-id":"other_kebele","widget-type":"input","widget-label":"other_kebele","widget-readonly":false,"widget-required":false,"widget-data-path":"a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_kebele","widget-data-validation":{"maxLength":100},"widget-data-options":{"actions":[{"action":"hide","condition":{"field":"a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_lowest_level_value_id","operator":"contains","value":"_OTHER_KEBELE"}}]}}],"panel-id":"farmer_additional_fields_col_1","panel-orientation":"vertical"}],"section-id":"farmer_additional_fields","section-title":"additional_fields","section-editable":true}',FALSE,FALSE,FALSE,FALSE),
 ('a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_phones','c4f1d8e2-7a9b-4c5d-8e6f-1a2b3c4d5e6f',FALSE,'farmer_phones','Farmer phone numbers',FALSE,0,TRUE,5,'{
  "panels": [
   {
@@ -5790,6 +5791,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_woreda",
+       "widget-variant": "oan-location-other",
+       "oan-location-other": {"level": "woreda", "suffix": "_OTHER_WOREDA", "hierarchy": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_code_hierarchy_json"},
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_lowest_level_value_id", "operator": "contains", "value": "_OTHER_WOREDA"}}]},
        "widget-data-placeholder": "other_location_hint",
        "widget-data-tooltip": "other_woreda_tip",
        "widget-data-validation": {"maxLength": 100}
@@ -5802,6 +5806,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.other_kebele",
+       "widget-variant": "oan-location-other",
+       "oan-location-other": {"level": "kebele", "suffix": "_OTHER_KEBELE", "hierarchy": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_code_hierarchy_json"},
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.geo_lowest_level_value_id", "operator": "contains", "value": "_OTHER_KEBELE"}}]},
        "widget-data-placeholder": "other_location_hint",
        "widget-data-tooltip": "other_kebele_tip",
        "widget-data-validation": {"maxLength": 100}

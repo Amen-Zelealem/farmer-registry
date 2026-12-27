@@ -29,6 +29,7 @@ the git log and the pull requests.
 - The eight Yes/No questions on record pages and intake forms use dropdowns, with their boolean values and required answers preserved.
 - The household relationship question reads “Relationship to the head (needed with a household)”.
 - Plain true and false values read Yes and No, including on administration screens.
+- Seed checks validate sections on record and intake tabs while allowing unattached legacy rows to remain after an upgrade.
 - Woreda (Other) and Kebele (Other) show, under the location, as soon as "Other" is picked at that level of the
   location, and are required on Farmer registration (optional on data migration). A text widget variant,
   `oan-location-other`, reads the level from the path the location widget saves at every step (the platform holds

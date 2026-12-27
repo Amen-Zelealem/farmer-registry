@@ -173,15 +173,23 @@ BEGIN
 
   SELECT string_agg(s.section_id, ', ') INTO found
   FROM "public"."g2p_register_sections" s
-  WHERE s.section_ui_schema::text ~ '"(widget-label|search_placeholder|select_record_label)": "(Parent|Search parent[.]*|Select [Pp]arent)"';
+  WHERE s.section_id IN (
+          SELECT section_id FROM "public"."g2p_register_ui_tab_sections"
+          UNION
+          SELECT section_id FROM "public"."g2p_intake_form_ui_tab_sections")
+    AND s.section_ui_schema::text ~ '"(widget-label|search_placeholder|select_record_label)": "(Parent|Search parent[.]*|Select [Pp]arent)"';
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'A land lookup still says Parent: %', found;
   END IF;
 
   SELECT string_agg(s.section_id, ', ') INTO found
   FROM "public"."g2p_register_sections" s
-  WHERE s.section_ui_schema::text ~ '"attribute_id": "(PREFIX|RELATIONSHIP_TO_HEAD)"[^{}]*\}[^{}]*"labelKey": "value_code"'
-     OR s.section_ui_schema::text ~ '"labelKey": "value_code"[^{}]*"params": \{"attribute_id": "(PREFIX|RELATIONSHIP_TO_HEAD)"';
+  WHERE s.section_id IN (
+          SELECT section_id FROM "public"."g2p_register_ui_tab_sections"
+          UNION
+          SELECT section_id FROM "public"."g2p_intake_form_ui_tab_sections")
+    AND (s.section_ui_schema::text ~ '"attribute_id": "(PREFIX|RELATIONSHIP_TO_HEAD)"[^{}]*\}[^{}]*"labelKey": "value_code"'
+     OR s.section_ui_schema::text ~ '"labelKey": "value_code"[^{}]*"params": \{"attribute_id": "(PREFIX|RELATIONSHIP_TO_HEAD)"');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'A select shows the stored code instead of its display text: %', found;
   END IF;

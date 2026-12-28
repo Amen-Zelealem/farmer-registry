@@ -48,7 +48,7 @@ def test_prepared_sections_render_as_native_json_with_mds_codes_and_exact_roster
     assert sections['hh_members'][1]['relationship_to_the_head'] == 'Wife - Head'
     loc = sections['farmer_location'][0]
     assert loc['geo_lowest_level_value_id'] == 'ET01010102'
-    assert len(json.loads(loc['geo_code_hierarchy_json'])['hierarchy']) == 4
+    assert len(loc['geo_code_hierarchy_json']['hierarchy']) == 4
     crop = sections['farmer_crops_intake'][0]
     assert crop['commodity'] == 'wheat' and crop['season'] == 'SEASON_MEHER'
     # The crop belongs to the farmer (no parent link); its land is not recorded.

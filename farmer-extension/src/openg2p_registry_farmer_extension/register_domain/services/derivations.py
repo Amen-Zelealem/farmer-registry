@@ -258,8 +258,7 @@ async def _locate(record: dict) -> None:
         return
     if not hierarchy:
         return
-    sent = record.get("geo_code_hierarchy_json")
-    record["geo_code_hierarchy_json"] = json.dumps(hierarchy, ensure_ascii=False) if isinstance(sent, str) else hierarchy
+    record["geo_code_hierarchy_json"] = hierarchy
 
 
 class FarmerDerivations(Derivations):

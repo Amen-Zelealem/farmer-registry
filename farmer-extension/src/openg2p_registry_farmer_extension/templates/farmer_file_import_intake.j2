@@ -125,7 +125,7 @@
   {% if hierarchy | length != loop.index0 %}{{ fail('column ' ~ level ~ ' needs the level above it, got ' ~ value) }}{% endif %}
   {% set _ = hierarchy.append({'level_mnemonic': level | upper, 'level_value_id': value, 'level_value_mnemonic': value}) %}
 {% endif %}{% endfor %}
-{% if hierarchy %}{% set _ = geo.update({'geo_lowest_level_value_id': hierarchy[-1]['level_value_id'], 'geo_code_hierarchy_json': {'hierarchy': hierarchy} | tojson}) %}{% endif %}
+{% if hierarchy %}{% set _ = geo.update({'geo_lowest_level_value_id': hierarchy[-1]['level_value_id'], 'geo_code_hierarchy_json': {'hierarchy': hierarchy}}) %}{% endif %}
 {% for key in ['latitude', 'longitude'] %}{% if key in numbers %}{% set _ = geo.update({key: numbers[key]}) %}{% endif %}{% endfor %}
 
 {% set membership = {} %}

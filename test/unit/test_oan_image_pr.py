@@ -407,8 +407,8 @@ class PipelineWiringTests(unittest.TestCase):
 
     def test_the_digests_the_publish_stage_wrote_are_stashed_for_it(self):
         publish = self.text.split("stage('Publish')", 1)[1].split("stage('Deploy (package)')", 1)[0]
-        self.assertIn("service-outcomes/registry-images.tsv", publish)
-        self.assertLess(publish.index("registry-images.tsv\n"), publish.index("stash name: 'image-digests'"))
+        self.assertLess(publish.index("bash ci/build/publish-images.sh"), publish.index("stash name: 'image-digests'"))
+        self.assertIn("service-outcomes/registry-images.tsv", (ROOT / "ci/build/publish-images.sh").read_text())
         self.assertIn("includes: 'service-outcomes/registry-images.tsv'", publish)
         self.assertIn("unstash 'image-digests'", self.text.split("stage('Package chart')", 1)[1].split("stage('Deploy (package)')", 1)[0])
 
@@ -426,7 +426,7 @@ class PipelineWiringTests(unittest.TestCase):
         self.assertIn("OAN_HELM_FORK_CRED_ID = 'oan-helm-fork-token'", self.text)
 
     def test_the_stage_uses_this_pipelines_ecr_names(self):
-        publish = self.text.split("stage('Publish')", 1)[1].split("stage('Deploy (package)')", 1)[0]
+        publish = (ROOT / "ci/build/publish-images.sh").read_text()  # the Publish stage's push loop
         self.assertNotIn("ECR_REPOSITORY", self.text)                 # one naming rule: ci/deploy/image_names.py
         self.assertIn("""python3 ci/deploy/image_names.py tag "$BRANCH_NAME" "$BUILD_NUMBER\"""", self.text)
         self.assertIn('repository=$(python3 ci/deploy/image_names.py repository "$component")', publish)

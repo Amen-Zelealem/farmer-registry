@@ -14,7 +14,7 @@ bash test/integration/test-staging-deploy-shell.sh
 bash -n ci/services/run.sh ci/services/run-container.sh
 bash -n scripts/operations/connector/fetch-backup-container.sh
 bash test/integration/test-container-shell.sh
-bash -n ci/deploy/deploy-prod.sh ci/validation/check_prod_pin.sh
+bash -n ci/deploy/deploy-prod.sh ci/deploy/rollback-prod.sh ci/deploy/prod-common.sh ci/validation/check_prod_pin.sh ci/build/publish-images.sh
 python ci/environments.py dev
 python ci/environments.py staging
 python ci/environments.py staging-legacy

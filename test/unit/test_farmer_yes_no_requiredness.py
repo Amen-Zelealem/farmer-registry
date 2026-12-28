@@ -17,7 +17,7 @@ SERVICES = EXTENSION / "register_domain/services"
 MIGRATION_FORM_ID = "2435238a-43be-4547-87a1-711206444afd"
 TARGETS = (
     "has_national_id", "is_household_head", "is_psnp_user", "knows_exact_birth_date",
-    "has_personal_phone", "other_land_owner", "other_farmer_in_household",
+    "other_land_owner", "other_farmer_in_household",
 )
 
 
@@ -105,7 +105,7 @@ def test_farmer_questions_are_required_at_next_and_submit_and_false_is_answered(
             ) == []
 
 
-def test_data_migration_form_serves_and_checks_seven_optional_questions_but_required_consent(services):
+def test_data_migration_form_serves_and_checks_six_optional_questions_but_required_consent(services):
     integrity, migration = services
     sections = form_sections(MIGRATION_FORM_ID)
     found = target_sections(sections)
@@ -138,3 +138,50 @@ def test_data_migration_form_serves_and_checks_seven_optional_questions_but_requ
         assert integrity.required_problems(
             [isolated], {register: [{"consent_form": None}]}, {}, saving=saving,
         )
+
+
+def test_personal_phone_is_display_only_and_the_row_is_the_single_intake_question(services):
+    integrity, migration = services
+    sections = form_sections("a1a4d25a-1cd4-4356-abac-8782382649")
+    personal = next(section for section in sections if section["section_id"] == "farmer_personal_details")
+    phone_rows = next(section for section in sections if section["section_id"] == "farmer_phones")
+    personal_widget = next(widget for widget in widgets(personal["section_ui_schema"])
+                           if widget.get("widget-id") == "has_personal_phone")
+    table = next(widget for widget in widgets(phone_rows["section_ui_schema"])
+                 if widget.get("widget-id") == "phones_table")
+    own_phone = next(column for column in table["widget-data-columns"] if column["column-key"] == "is_own_phone")
+
+    assert personal_widget["widget-readonly"] is True
+    assert personal_widget["widget-required"] is False
+    assert personal_widget["widget-label"] == "personal_phone_question"
+    english = next(row for row in definitions.rows("registry_languages") if row["language_code"] == "en")
+    labels = {**english["core_translation"], **english["domain_translation"]}
+    assert labels[personal_widget["widget-label"]] == "Has a personal phone"
+    assert personal_widget["widget-data-options"]["actions"] == [{
+        "action": "show",
+        "condition": {"field": personal_widget["widget-data-path"], "operator": "notEmpty"},
+    }]
+    assert integrity.required_problems(
+        [section_for(personal, "has_personal_phone")],
+        {personal["section_register_id"]: [{}]}, {}, saving=True,
+    ) == []
+    assert own_phone["widget-readonly"] is False
+    assert own_phone["widget-required"] is False
+    assert own_phone["widget-data-options"]["actions"] == [{
+        "action": "require",
+        "condition": {"field": "is_own_phone", "operator": "notEquals", "value": "__required__"},
+    }]
+    assert sum(column.get("widget-label") == "has_personal_phone" for column in table["widget-data-columns"]) == 1
+
+    migration_schema = migration.for_form(MIGRATION_FORM_ID, personal["section_ui_schema"])
+    migration_widget = next(widget for widget in widgets(migration_schema)
+                            if widget.get("widget-id") == "has_personal_phone")
+    assert migration_widget["widget-readonly"] is True
+    assert migration_widget["widget-required"] is False
+    assert migration_widget["widget-data-options"] == personal_widget["widget-data-options"]
+
+
+def test_section_seed_upsert_replaces_earlier_personal_phone_settings():
+    seed = (EXTENSION / "meta_data/register-metadata/g2p_register_sections.sql").read_text(encoding="utf-8")
+    assert 'ON CONFLICT ("section_id") DO UPDATE SET' in seed
+    assert '"section_ui_schema" = EXCLUDED."section_ui_schema"' in seed

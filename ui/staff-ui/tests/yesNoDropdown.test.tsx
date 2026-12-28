@@ -10,7 +10,6 @@ const FIELD_CASES = [
     ['farmer_household_lookup', 'is_household_head', ['YES', 'NO']],
     ['farmer_household_lookup', 'is_psnp_user', ['YES', 'NO']],
     ['farmer_personal_details', 'knows_exact_birth_date', ['YES', 'NO']],
-    ['farmer_personal_details', 'has_personal_phone', ['YES', 'NO']],
     ['household_information', 'other_land_owner', ['YES', 'NO']],
     ['household_other_farmers', 'other_farmer_in_household', ['YES', 'NO']],
 ] as const;
@@ -75,6 +74,31 @@ describe('Farmer Yes/No dropdowns', () => {
         for (const [value, expected] of [[false, no], [true, yes], [null, '-']] as const) {
             mount(sectionId, field, value, true);
             expect(screen.getByText(expected)).toBeTruthy();
+            cleanup();
+        }
+    });
+
+    it('shows the personal phone answer as read-only text and hides it while there is none', () => {
+        const config = widget('farmer_personal_details', 'has_personal_phone');
+        const label = seededEnglishTranslation('personal_phone_question');
+        const registerId = String(config['widget-data-path']).split('.')[0];
+        for (const [value, expected] of [[false, 'false'], [true, 'YES'], [null, null]] as const) {
+            const schemaData = { [registerId]: { has_personal_phone: value } };
+            const store = createWidgetStore();
+            store.dispatch(setValues(schemaData as never));
+            render(createElement(
+                WidgetProvider as never,
+                { store, schemaData, t: translate },
+                createElement(WidgetRenderer as never, { config }),
+            ));
+            expect(screen.queryByRole('combobox')).toBeNull();
+            if (expected) {
+                expect(screen.getByTitle(label)).toBeTruthy();
+                expect(screen.getByText(seededEnglishTranslation(expected))).toBeTruthy();
+            } else {
+                expect(screen.queryByTitle(label)).toBeNull();
+            }
+            expect(store.getState().widget.values[registerId].has_personal_phone).toBe(value);
             cleanup();
         }
     });

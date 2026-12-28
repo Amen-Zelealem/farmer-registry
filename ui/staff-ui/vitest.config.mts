@@ -19,7 +19,7 @@ export default {
             // The app's own "@/..." imports, as in its tsconfig.
             { find: /^@\//, replacement: `${app.replace(/\\/g, '/')}/src/` },
             {
-                find: /^(@openg2p\/registry-widgets|@testing-library\/react|@testing-library\/dom|react|react-dom|react-redux|@reduxjs\/toolkit|react-toastify)(\/.*)?$/,
+                find: /^(@openg2p\/registry-widgets|@testing-library\/react|@testing-library\/dom|react|react-dom|react-redux|@reduxjs\/toolkit|react-toastify|next-intl)(\/.*)?$/,
                 replacement: `${app.replace(/\\/g, '/')}/node_modules/$1$2`,
             },
         ],

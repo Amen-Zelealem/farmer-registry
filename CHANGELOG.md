@@ -22,8 +22,14 @@ the git log and the pull requests.
 
 ### Changed
 
+- The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `d5dc819`). The import workbook is rebuilt at the new pin; its code
+  lists are the same.
 - Farmer list API results include record status after the existing columns (`ACTIVE`, `INACTIVE`, or `ARCHIVED`);
   the first six columns and which farmers are found are unchanged.
+- The eight Yes/No questions on record pages and intake forms use dropdowns, with their boolean values and required answers preserved.
+- The household relationship question reads “Relationship to the head (needed with a household)”.
+- Plain true and false values read Yes and No, including on administration screens.
+- Seed checks validate sections on record and intake tabs while allowing unattached legacy rows to remain after an upgrade.
 - Woreda (Other) and Kebele (Other) show, under the location, as soon as "Other" is picked at that level of the
   location, and are required on Farmer registration (optional on data migration). A text widget variant,
   `oan-location-other`, reads the level from the path the location widget saves at every step (the platform holds
@@ -184,6 +190,12 @@ the git log and the pull requests.
 - Gen1 ODK: family size and male, female and children counts are kept as answered when they cover the members listed. A registered farmer the head names by ODK Farmer ID is listed as a member.
 - A refused answer in an ingested form is left blank; the other answers of its section are saved. Before, the whole section was dropped.
 - A saved draft no longer opens with every filled section marked "Modified", which blocked Submit until each was saved again.
+- Farmer intake form: no row is lost or mixed up when a section with a table (household members, phones, lands, crops,
+  livestock, farm inputs) is saved more than once. The portal gave rows an id by their place in the server's last
+  answer; a row now keeps its own id (`oan/intake/ownRows.ts`). The farmer's own row among the members keeps its id and
+  its other fields when the Household Head answer changes to No and back. When "diseased" or a "used" answer changes
+  from Yes to No, the disease or the amount is emptied too; values the form does not show stay. A new row still
+  sends every required field, so the server refuses an incomplete one as before.
 - The head's row in Household members is no longer marked for deletion on a saved or submitted farmer form. The household entered in the same form was read as an existing household picked in the lookup.
 - Next on Household members no longer checks the household in the browser. A form with no member listed can go on, and the head is not compared with the farmer. The server's own checks on the rows are unchanged.
 

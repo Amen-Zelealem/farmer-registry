@@ -45,6 +45,12 @@ def seed_widgets():
     return found
 
 
+def _is_always_required_self_sentinel(widget, condition):
+    return (condition.get("operator") == "notEquals"
+            and condition.get("field") == widget.get("widget-data-path")
+            and condition.get("value") == "__required__")
+
+
 def web_rule(widget):
     """When the web makes this widget mandatory: "always", (field, value) or None."""
     if widget.get("widget-required"):
@@ -54,6 +60,8 @@ def web_rule(widget):
     for action in actions:
         if action.get("action") == "require":
             condition = action["condition"]
+            if _is_always_required_self_sentinel(widget, condition):
+                return "always"
             # "empty" only relaxes a requirement (the FAN is spared when a FIN is held, the map pin when
             # the record is imported): the web asks for less than ODK, never for more.
             if condition.get("operator") == "empty":

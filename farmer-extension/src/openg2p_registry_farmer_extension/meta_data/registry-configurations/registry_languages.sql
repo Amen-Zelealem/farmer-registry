@@ -1103,6 +1103,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "nrlais_response": "NRLAIS response",
  "odk_farmer_id": "Farmer Reference ID",
  "pesticide_use": "Do you use pesticide on your farm?",
+ "phone_number_needed": "Enter a phone number, either the farmer''s own or another person''s",
  "phone_numbers": "Phone numbers",
  "rule_location": "{label}: the place chosen is not in the Master Data list. Choose the region, zone, woreda and kebele again.",
  "size_of_group": "Household size",

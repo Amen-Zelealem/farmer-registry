@@ -212,12 +212,12 @@ describe('Next on the members section', () => {
 });
 
 describe('exclude_values', () => {
-    const list = [{ value_code: 'SELF' }, { value_code: 'SPOUSE' }, { value_code: 'CHILD' }];
+    const list = [{ value_code: 'Head' }, { value_code: 'SELF' }, { value_code: 'SPOUSE' }, { value_code: 'CHILD' }];
 
-    it('leaves the named codes out and does not send the parameter', async () => {
+    it('leaves Head and SELF out and does not send the parameter', async () => {
         const handler = vi.fn(async () => list);
         const options = await withExcludedValues(handler)('attributes', 'values', 'POST',
-            { attribute_id: 'RELATIONSHIP_TO_HEAD', exclude_values: ['SELF'] });
+            { attribute_id: 'RELATIONSHIP_TO_HEAD', exclude_values: ['Head', 'SELF'] });
         expect(options).toEqual([{ value_code: 'SPOUSE' }, { value_code: 'CHILD' }]);
         expect(handler).toHaveBeenCalledWith('attributes', 'values', 'POST', { attribute_id: 'RELATIONSHIP_TO_HEAD' }, undefined);
     });

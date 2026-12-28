@@ -830,6 +830,68 @@ BEGIN
   END IF;
 END $$;
 
+-- Phone ownership is required in the web row window, but absent from the server
+-- row rules so ODK, imports, Pula, copied and earlier rows remain accepted.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.g2p_register_sections s,
+      jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-id" == "phones_table")') t,
+      jsonb_array_elements(t->'widget-data-columns') c
+    WHERE s.section_id = 'farmer_phones' AND (t->>'widget-required')::boolean IS TRUE
+      AND c->>'column-key' = 'is_own_phone'
+      AND (c->>'widget-required')::boolean IS FALSE
+      AND NOT (c ? 'widget-data-default')
+      AND c->'widget-data-options'->'actions' @> '[{"action":"require","condition":{"field":"is_own_phone","operator":"notEquals","value":"__required__"}}]'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'Phone ownership must be answered in the required phone row without a default';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.g2p_register_sections s,
+      jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-id" == "phone_number_needed")') w
+    WHERE s.section_id = 'farmer_phones' AND w->>'widget' = 'display'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.registry_languages l
+    WHERE l.language_code = 'en'
+      AND l.domain_translation::jsonb->>'phone_number_needed' =
+          'Enter a phone number, either the farmer''s own or another person''s'
+  ) THEN
+    RAISE EXCEPTION 'The phone-number instruction must be visible and have English text';
+  END IF;
+END $$;
+
+-- Farmer and household-member relationship lists leave out the current Master
+-- Data head value and the old code; stored codes are still translated.
+DO $$
+DECLARE
+  found text;
+BEGIN
+  SELECT string_agg(expected.section_id || '.' || expected.field, ', ') INTO found
+  FROM (VALUES
+    ('farmer_household_lookup', 'relationship_to_head'),
+    ('farmer_household_members', 'relationship_to_the_head'),
+    ('household_members', 'relationship_to_the_head')
+  ) expected(section_id, field)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.g2p_register_sections s
+    WHERE s.section_ui_schema->>'section-id' = expected.section_id
+      AND (s.section_ui_schema::text LIKE ('%"widget-id": "' || expected.field || '"%')
+        OR s.section_ui_schema::text LIKE ('%"column-key": "' || expected.field || '"%'))
+      AND s.section_ui_schema::text ~ '"exclude_values"[[:space:]]*:[[:space:]]*\[[[:space:]]*"SELF"[[:space:]]*,[[:space:]]*"Head"[[:space:]]*\]'
+  );
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Relationship lists must exclude Head and SELF: %', found;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM public.registry_languages l
+      WHERE l.language_code = 'en'
+        AND l.domain_translation::jsonb->>'Head' = 'Head of household'
+        AND l.domain_translation::jsonb->>'SELF' = 'Head of household') THEN
+    RAISE EXCEPTION 'Stored Head and SELF relationship values must keep their readable labels';
+  END IF;
+END $$;
+
 -- Required fields are enforced by the server from the metadata alone
 -- (register_domain/services/required_fields.py), reading each required widget
 -- at "<register id>.<field>" of its own section's register. A required widget
@@ -908,7 +970,7 @@ BEGIN
      -- These seven Yes/No questions use an always-true self-sentinel condition so the dropdown can render false
      -- without the widget package's truthiness-based required border, while UI and intake still require them.
      'has_national_id', 'is_household_head', 'is_psnp_user',
-     'knows_exact_birth_date', 'has_personal_phone', 'other_land_owner',
+     'knows_exact_birth_date', 'has_personal_phone', 'other_land_owner', 'is_own_phone',
      -- ODK 2.4.4: the Amharic names when the Local Language is Amharic, the
      -- livestock types for livestock farming (the commodities are not required: the form hides an other
      -- farmer's crop section), a land's certificate for an owner or a

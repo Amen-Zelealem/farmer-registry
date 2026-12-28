@@ -759,7 +759,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-source": {
           "type": "api",
           "method": "POST",
-          "params": {"attribute_id": "RELATIONSHIP_TO_HEAD", "exclude_values": ["SELF"]},
+         "params": {"attribute_id": "RELATIONSHIP_TO_HEAD", "exclude_values": ["SELF", "Head"]},
           "service": "attributes",
           "endpoint": "values",
           "labelKey": "value_display",
@@ -2058,6 +2058,12 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
     {
      "widgets": [
       {
+       "widget": "display",
+       "widget-id": "phone_number_needed",
+       "widget-type": "layout",
+       "widget-label": "phone_number_needed"
+      },
+      {
        "widget": "dialog-table",
        "widget-id": "phones_table",
        "widget-type": "dialog-table",
@@ -2070,11 +2076,12 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget": "select",
          "column-key": "is_own_phone",
          "widget-type": "input",
-         "widget-data-default": true,
          "widget-label": "has_personal_phone",
          "widget-readonly": false,
+         "widget-required": false,
          "widget-data-path": "is_own_phone",
-         "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
+         "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]},
+         "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "is_own_phone", "operator": "notEquals", "value": "__required__"}}]}
         },
         {
          "widget": "select",
@@ -4402,7 +4409,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-source": {
           "type": "api",
           "method": "POST",
-          "params": {"attribute_id": "RELATIONSHIP_TO_HEAD", "exclude_values": ["SELF"]},
+         "params": {"attribute_id": "RELATIONSHIP_TO_HEAD", "exclude_values": ["SELF", "Head"]},
           "service": "attributes",
           "endpoint": "values",
           "labelKey": "value_display",
@@ -4646,7 +4653,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-source": {
         "type": "api",
         "method": "POST",
-        "params": {"attribute_id": "RELATIONSHIP_TO_HEAD"},
+        "params": {"attribute_id": "RELATIONSHIP_TO_HEAD", "exclude_values": ["SELF", "Head"]},
         "service": "attributes",
         "endpoint": "values",
         "labelKey": "value_display",

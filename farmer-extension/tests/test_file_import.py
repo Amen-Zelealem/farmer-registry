@@ -114,7 +114,7 @@ def test_every_column_is_read_and_the_sections_are_the_odk_intake_sections():
     assert [p['is_primary'] for p in result['farmer_phones']] == [True, False]
     location = result['farmer_location'][0]
     assert location['geo_lowest_level_value_id'] == 'ET0404'
-    assert [h['level_value_id'] for h in json.loads(location['geo_code_hierarchy_json'])['hierarchy']] == ['ET04', 'ET0404']
+    assert [h['level_value_id'] for h in location['geo_code_hierarchy_json']['hierarchy']] == ['ET04', 'ET0404']
     land = result['farmer_lands'][0]
     assert re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}', land['internal_record_id'])
     assert (land['land_size'], land['unit'], land['land_ownership_type'], land['farming_type']) == (1.5, 'HECTARE', 'owner', 'crop_farming')
@@ -127,7 +127,7 @@ def test_gen1_location_codes_are_kept_as_given():
     location = render({**BASE, 'region': ' et03 ', 'zone': 'ET0311', 'woreda': '31512',
                        'kebele': '03113151299_pula_new'})['farmer_location'][0]
     assert location['geo_lowest_level_value_id'] == '03113151299_pula_new'
-    assert [h['level_value_id'] for h in json.loads(location['geo_code_hierarchy_json'])['hierarchy']] == [
+    assert [h['level_value_id'] for h in location['geo_code_hierarchy_json']['hierarchy']] == [
         'ET03', 'ET0311', '31512', '03113151299_pula_new']
 
 

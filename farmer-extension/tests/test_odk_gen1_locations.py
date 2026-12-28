@@ -2,14 +2,12 @@
 pack keeps Gen 1's codes), so they are taken as sent. The *_code fields the
 form also sends translate them to the earlier geography."""
 
-import json
-
 from openg2p_registry_farmer_extension.odk.transform import location
 
 
 def _ids(locale):
     record = location(locale, None)
-    units = json.loads(record.get("geo_code_hierarchy_json", '{"hierarchy": []}'))["hierarchy"]
+    units = record.get("geo_code_hierarchy_json", {"hierarchy": []})["hierarchy"]
     return [unit["level_value_id"] for unit in units]
 
 

@@ -4,7 +4,6 @@ Pure mapping used by the registered enricher before the native Jinja template.
 Unknown codes stay visible to native validation; no plausible demographics or
 location codes are invented when a submission omits them.
 """
-import json
 import logging
 
 # Absolute: tests load this file by path, with no parent package.
@@ -132,7 +131,7 @@ def location(locale, gps):
     record = {}
     if hierarchy:
         record.update(geo_lowest_level_value_id=hierarchy[-1]["level_value_id"],
-            geo_code_hierarchy_json=json.dumps({"hierarchy": hierarchy}, ensure_ascii=False))
+            geo_code_hierarchy_json={"hierarchy": hierarchy})
     # A code Master Data does not hold is refused at Submit (coded_values).
     if isinstance(gps, dict):
         coords = gps.get("coordinates") or []

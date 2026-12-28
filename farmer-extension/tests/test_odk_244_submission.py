@@ -75,7 +75,7 @@ def test_a_farmer_with_a_fan_reaches_every_section():
 
 def test_the_location_is_master_data_codes_and_the_pin_is_kept():
     location = only(intake_sections(load("fan"))["farmer_location"])
-    hierarchy = json.loads(location["geo_code_hierarchy_json"])["hierarchy"]
+    hierarchy = location["geo_code_hierarchy_json"]["hierarchy"]
     assert [(h["level_mnemonic"], h["level_value_id"]) for h in hierarchy] == [
         ("REGION", "ET14"), ("ZONE", "ET1401"), ("WOREDA", "140101"), ("KEBELE", "140101101001")]
     assert location["geo_lowest_level_value_id"] == "140101101001"
@@ -105,7 +105,7 @@ def test_a_farmer_with_a_rid_and_places_the_lists_did_not_have():
     assert identity["rid"] == "12345678901234567890123456789" and identity["has_national_id"] is False
     assert "foundational_id" not in identity
     location = only(sections["farmer_location"])
-    hierarchy = json.loads(location["geo_code_hierarchy_json"])["hierarchy"]
+    hierarchy = location["geo_code_hierarchy_json"]["hierarchy"]
     assert [h["level_value_id"] for h in hierarchy] == ["ET04", "ET0408"]
     assert location["geo_lowest_level_value_id"] == "ET0408"
     assert (location["other_woreda"], location["other_kebele"]) == ("Sample Woreda", "Sample Kebele")
@@ -156,7 +156,7 @@ def test_an_other_farmer_with_a_fin_reaches_the_same_fields_as_the_main_farmer()
     land = only(sections["farmer_lands"])
     assert land["land_ownership_type"] == "tenant" and land["certificate_storage_id"] == "member-certificate.jpg"
     assert land["other_land_kebele"] == "Sample Kebele" and "land_kebele" not in land
-    hierarchy = json.loads(only(sections["farmer_location"])["geo_code_hierarchy_json"])["hierarchy"]
+    hierarchy = only(sections["farmer_location"])["geo_code_hierarchy_json"]["hierarchy"]
     assert hierarchy[-1]["level_value_id"] == "140101101001"
 
 

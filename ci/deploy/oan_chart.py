@@ -24,7 +24,15 @@ def profile(environment=None, *, use_built=True):
     if use_built and built and environment == 'dev':
         return json.loads(Path(built).read_text(encoding='utf-8'))
     name = 'oan-chart.json' if environment == 'dev' else 'oan-chart-%s.json' % environment
-    return json.loads(Path(__file__).with_name(name).read_text(encoding='utf-8'))
+    committed = json.loads(Path(__file__).with_name(name).read_text(encoding='utf-8'))
+    # A main build deploys the chart it packaged to prod (ci/pipelines/main.groovy). The ATI values still come from the
+    # reviewed pin, so a values change reaches prod only through a pull request.
+    if use_built and built and environment == 'prod':
+        pin = json.loads(Path(built).read_text(encoding='utf-8'))
+        if pin.get('environment') != 'prod':
+            raise ValueError('Built chart pin is not for prod')
+        return dict(pin, values=committed['values'])
+    return committed
 
 
 def verify(path, pin=None):

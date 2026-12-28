@@ -68,9 +68,9 @@ def test_each_additional_farmer_is_a_submission_of_their_own():
     assert sections["farmer_location"][0]["geo_lowest_level_value_id"] == "ET01010101"
     assert sections["farmer_phones"][0]["phone_number"] == "911000002"
     assert sections["farmer_socio_economic_health"][0]["is_psnp_user"] is True
-    assert sections["farmer_membership"][0]["primary_cooperative_name"] == "Own Coop"
+    assert sections["farmer_membership"][0]["other_primary_cooperative"] == "Own Coop"
     land = sections["farmer_lands"][0]
-    assert (land["land_id"], land["land_size"], land["land_kebele"]) == ("PLOT-9", 1.5, "Typed Kebele")
+    assert (land["land_id"], land["land_size"], land["other_land_kebele"]) == ("PLOT-9", 1.5, "Typed Kebele")
     assert sections["farmer_crops_intake"][0]["commodity"] == "wheat"
     assert sections["farmer_farm_inputs_intake"][0]["water_sources"]  # asked once, beside the crops
     assert sections["farmer_livestock_intake"][0]["head_count"] == 3

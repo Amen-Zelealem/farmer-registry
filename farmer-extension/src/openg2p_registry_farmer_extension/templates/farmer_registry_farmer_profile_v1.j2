@@ -17,7 +17,8 @@
 {%- endif -%}
 {%- endmacro -%}
 {%- set source = farmer -%}
-{%- set hierarchy = (source.get('geo_code_hierarchy_json') or {}).get('hierarchy') or [] -%}
+{%- set geo_code_hierarchy_json = source.get('geo_code_hierarchy_json') if source.get('geo_code_hierarchy_json') is mapping else none -%}
+{%- set hierarchy = (geo_code_hierarchy_json or {}).get('hierarchy') or [] -%}
 {%- set geo = namespace(region_id=none, zone_id=none, woreda_id=none, kebele_id=none,
                         region_name=none, zone_name=none, woreda_name=none, kebele_name=none) -%}
 {%- for item in hierarchy -%}
@@ -39,6 +40,8 @@
 {%- if primary.number is none and item.get('is_primary') -%}{%- set primary.number = item.get('phone_number') -%}{%- endif -%}
 {%- endfor -%}
 {%- set phone = primary.number if primary.number is not none else (phones[0].get('phone_number') if phones else none) -%}
+{#- The Amharic names are the Amharic name fields; a name in the farmer's own language fills an empty one
+    only when that language is Amharic, and is sent as "other" for every other or unknown language. -#}
 {%- set amharic = (source.get('language_spoken') or '') | string | upper == 'AMHARIC' -%}
 {%- set has_local = source.get('first_name_local') or source.get('middle_name_local') or source.get('last_name_local') -%}
 {%- set other = has_local and not amharic -%}
@@ -53,6 +56,8 @@
   "fan": {{ (identifier if identifier | length == 16 else none) | tojson }},
   "approved_at": {{ ((approved if approved.endswith('Z') or '+' in approved else approved ~ 'Z') if approved else none) | tojson }},
   "record_status": {{ source.get('record_status') | tojson }},
+  "record_status_reason": {{ source.get('record_status_reason') | tojson }},
+  "registration_date": {{ source.get('registration_date') | tojson }},
   "has_national_id": {{ source.get('has_national_id') | tojson }},
   "rid": {{ source.get('rid') | tojson }},
   "odk_farmer_id": {{ source.get('odk_farmer_id') | tojson }},
@@ -61,9 +66,9 @@
   "middle_name": {{ source.get('middle_name') | tojson }},
   "last_name": {{ source.get('last_name') | tojson }},
   "language_spoken": {{ source.get('language_spoken') | tojson }},
-  "first_name_amh": {{ (source.get('first_name_local') if amharic else none) | tojson }},
-  "middle_name_amh": {{ (source.get('middle_name_local') if amharic else none) | tojson }},
-  "last_name_amh": {{ (source.get('last_name_local') if amharic else none) | tojson }},
+  "first_name_amh": {{ (source.get('first_name_amharic') or (source.get('first_name_local') if amharic else none)) | tojson }},
+  "middle_name_amh": {{ (source.get('father_name_amharic') or (source.get('middle_name_local') if amharic else none)) | tojson }},
+  "last_name_amh": {{ (source.get('grandfather_name_amharic') or (source.get('last_name_local') if amharic else none)) | tojson }},
   "first_name_other": {{ (source.get('first_name_local') if other else none) | tojson }},
   "middle_name_other": {{ (source.get('middle_name_local') if other else none) | tojson }},
   "last_name_other": {{ (source.get('last_name_local') if other else none) | tojson }},
@@ -100,7 +105,7 @@
   "longitude": {{ measurement_json(source.get('longitude')) }},
   "altitude": {{ measurement_json(source.get('altitude')) }},
   "geo_lowest_level_value_id": {{ source.get('geo_lowest_level_value_id') | tojson }},
-  "geo_code_hierarchy_json": {{ source.get('geo_code_hierarchy_json') | tojson }},
+  "geo_code_hierarchy_json": {{ geo_code_hierarchy_json | tojson }},
   "region_id": {{ geo.region_id | tojson }}, "region_name": {{ geo.region_name | tojson }},
   "zone_id": {{ geo.zone_id | tojson }}, "zone_name": {{ geo.zone_name | tojson }},
   "woreda_id": {{ geo.woreda_id | tojson }}, "woreda_name": {{ geo.woreda_name | tojson }},

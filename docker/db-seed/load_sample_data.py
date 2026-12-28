@@ -60,7 +60,6 @@ import mds_client  # noqa: E402  (the registry platform's Master Data client)
 
 FORM = "farmer_ingestion_intake"
 INTAKE_ARTIFACT = "registry.intake_form"
-IDENTITY_DOCUMENT = "identity_document_1"
 PHOTO_LABEL = "profile image"
 PACK = os.environ.get("SAMPLE_PACK", "ETH-OAN")
 OPENG2P_DATA_DIR = Path(os.environ.get("OPENG2P_DATA_DIR", "/openg2p-data"))
@@ -73,17 +72,7 @@ HOUSEHOLD_SECTIONS = ("household_information", "household_household_household_me
 FARMER_SECTIONS = (
     "farmer_consent", "farmer_household_lookup", "farmer_identity", "farmer_personal_details", "farmer_phones",
     "farmer_socio_economic_health", *HOUSEHOLD_SECTIONS, "farmer_location", "farmer_lands",
-    "farmer_crops_intake", "farmer_farm_inputs_intake", "farmer_livestock_intake", "farmer_membership",
-    "farmer_documents",
-)
-SAMPLE_PDF = (
-    b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
-    b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
-    b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 120]/Contents 4 0 R"
-    b"/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
-    b"4 0 obj<</Length 58>>stream\nBT /F1 14 Tf 20 60 Td (Sample identity document) Tj ET\nendstream endobj\n"
-    b"5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n"
-    b"trailer<</Root 1 0 R>>\n%%EOF\n"
+    "farmer_crops_intake", "farmer_livestock_intake", "farmer_membership",
 )
 
 
@@ -198,8 +187,7 @@ def farm_sections(person: dict, farm: dict, farmer_id: str, new_id) -> dict[str,
             **({"year_of_acquisition": f"{int(land['year_of_acquisition']):04d}-01-01"}
                if str(land.get("year_of_acquisition") or "").isdigit() else {}),
         })
-    for section, key in (("farmer_crops_intake", "crops"), ("farmer_farm_inputs_intake", "farm_inputs"),
-                         ("farmer_livestock_intake", "livestock")):
+    for section, key in (("farmer_crops_intake", "crops"), ("farmer_livestock_intake", "livestock")):
         sections[section] = []
         for row in farm.get(key) or []:
             if row.get("land_ref") not in lands:
@@ -263,6 +251,9 @@ def plan(people: list[dict], households: list[dict], farms: dict, geo: Geography
                 "farmer_personal_details": [{"internal_record_id": farmer_id, "first_name": first,
                                              "middle_name": middle, "last_name": last,
                                              "language_spoken": farmer.get("language_spoken"),
+                                             # The ODK form's two language questions; the farmer's language is the mother tongue.
+                                             "mother_tongue": farmer.get("language_spoken"),
+                                             "local_language": farmer.get("local_language"),
                                              **{key: farmer[key] for key in LOCAL_NAME_FIELDS if farmer.get(key)},
                                              "gender": m.get("gender"), "birth_date": m.get("birth_date"),
                                              "knows_exact_birth_date": bool(m.get("birth_date")),
@@ -284,14 +275,10 @@ def plan(people: list[dict], households: list[dict], farms: dict, geo: Geography
                 "farmer_location": [{
                     "internal_record_id": farmer_id, "latitude": m.get("latitude"), "longitude": m.get("longitude"),
                     "address_line_1": words(*(m.get("address_parts") or {}).values()) or None,
-                    # The ODK form's two language questions; the farmer's language is the mother tongue.
-                    "mother_tongue": farmer.get("language_spoken"),
-                    "local_language": farmer.get("local_language"), **geo.location(m["geo_pcode"]),
+                    **geo.location(m["geo_pcode"]),
                 }],
                 **(household_sections(household_id, members, head, names, today, new_id) if m is head else {}),
                 **farm_sections(m, farm, farmer_id, new_id),
-                "farmer_documents": [{"internal_record_id": farmer_id,
-                                      "identity_document_type": farmer.get("identity_document_type")}],
             }
             intakes.append({
                 "individual_id": m["individual_id"], "name": words(first, middle, last),
@@ -406,17 +393,6 @@ class StaffSession:
                                f"{header.get('response_error_message')}")
         return (reply.get("response_body") or {}).get("response_payload") or {}
 
-    def upload_identity_document(self, name: str) -> list[dict]:
-        boundary = uuid.uuid4().hex
-        body = (f'--{boundary}\r\nContent-Disposition: form-data; name="documents"; filename="{name}.pdf"\r\n'
-                "Content-Type: application/pdf\r\n\r\n").encode() + SAMPLE_PDF + f"\r\n--{boundary}--\r\n".encode()
-        status, reply = self._send("/documents/upload_documents", body, f"multipart/form-data; boundary={boundary}")
-        documents = ((reply.get("response_body") or {}).get("response_payload") or {}).get("documents") or []
-        if status != 200 or not documents:
-            header = reply.get("response_header") or {}
-            raise RuntimeError(f"identity document upload failed ({status}): {header.get('response_error_message')}")
-        return [{"document_id": documents[0]["document_id"], "label": IDENTITY_DOCUMENT}]
-
     def upload_photo(self, individual_id: str, image: bytes) -> list[dict]:
         boundary = uuid.uuid4().hex
         body = (f'--{boundary}\r\nContent-Disposition: form-data; name="documents"; '
@@ -509,8 +485,7 @@ class Loader:
         submission_id = None
         for section, rows in intake["sections"].items():
             rows = household_linked(section, rows, household_id)
-            documents = self.submitter.upload_identity_document(intake["individual_id"]) \
-                if section == "farmer_documents" else []
+            documents = []
             if section == "farmer_identity":
                 photo = photo_path(intake["individual_id"])
                 if photo is None:

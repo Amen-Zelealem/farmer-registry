@@ -11,6 +11,7 @@ import json
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
 from jinja2 import ChainableUndefined, Environment, Undefined
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -95,12 +96,58 @@ def test_block_carries_every_farmer_tab_field():
     assert block["region_name"] == "Oromia" and block["woreda_id"] == "w-1"
 
 
+def test_text_location_is_omitted_from_search_and_profile_messages():
+    normal = _both_messages()
+    legacy = _both_messages(geo_code_hierarchy_json=json.dumps(FARMER["geo_code_hierarchy_json"]))
+    for expected, actual in zip(normal, legacy):
+        assert actual["geo_code_hierarchy_json"] is None
+        for level in ("region", "zone", "woreda", "kebele"):
+            assert actual[f"{level}_id"] is None
+            assert actual[f"{level}_name"] is None
+        for key in expected.keys() - {"geo_code_hierarchy_json", "region_id", "region_name", "zone_id",
+                                      "zone_name", "woreda_id", "woreda_name", "kebele_id", "kebele_name"}:
+            assert actual[key] == expected[key], key
+
+
 def test_local_names_go_to_other_unless_the_language_is_amharic():
     block = _block(FARMER)
     assert (block["first_name_other"], block["last_name_other"]) == ("Abbee", "Baqqalaa")
     assert block["first_name_amh"] is None
     amharic = _block({**FARMER, "language_spoken": "AMHARIC"})
     assert amharic["first_name_amh"] == "Abbee" and amharic["first_name_other"] is None
+
+
+AMHARIC_NAMES = {"first_name_amharic": "አበበ", "father_name_amharic": "ከበደ", "grandfather_name_amharic": "አለሙ"}
+LOCAL = ("Abbee", "Kabbadaa", "Baqqalaa")
+
+
+def _names(record, suffix):
+    return tuple(record[f"{part}_name_{suffix}"] for part in ("first", "middle", "last"))
+
+
+def _both_messages(**changes):
+    """The farmer_reference of the search answer and of the profile notice."""
+    record = {**FARMER, **changes}
+    notice = _env().from_string((TEMPLATES / "farmer_registry_farmer_profile_v1.j2").read_text(encoding="utf-8"))
+    return _block(record), json.loads(notice.render(expanded=record))["farmer_reference"]
+
+
+@pytest.mark.parametrize("language", ["Afaan Oromoo", "Tigrinya", "Amharic", "Other", "", None])
+def test_the_amharic_name_fields_are_sent_as_amharic_whatever_the_language(language):
+    for block in _both_messages(language_spoken=language, **AMHARIC_NAMES):
+        assert _names(block, "amh") == ("አበበ", "ከበደ", "አለሙ")
+
+
+@pytest.mark.parametrize("language", ["Amharic", "AMHARIC", "amharic"])
+def test_names_in_an_amharic_farmers_language_fill_the_amharic_fields_left_empty(language):
+    for block in _both_messages(language_spoken=language):
+        assert _names(block, "amh") == LOCAL and _names(block, "other") == (None, None, None)
+
+
+@pytest.mark.parametrize("language", ["Afaan Oromoo", "Tigrinya", "Sidamo", "Other", "KLINGON", "", None])
+def test_names_in_another_or_unknown_language_are_never_sent_as_amharic(language):
+    for block in _both_messages(language_spoken=language):
+        assert _names(block, "other") == LOCAL and _names(block, "amh") == (None, None, None)
 
 
 def test_all_phones_with_the_primary_as_mobile_number():
@@ -263,6 +310,13 @@ def test_known_coordinates_are_sent_and_unknown_ones_are_left_out():
     assert places[1] == {"name": "Plot 2"}
 
 
+def test_admin_area_names_win_over_the_address_note_in_the_farmer_place_name():
+    record = {**FARMER, "kebele_name": "Kebele 01", "woreda_name": "Ada'a", "zone_name": "East Shewa",
+              "region_name": "Oromia", "address_line_1": "near the church", "address_line_2": "blue gate"}
+    place = _response(record)["farmer_personal_details"]["demographic_info"]["place"]
+    assert place["name"] == "Kebele 01, Ada'a, East Shewa, Oromia"
+
+
 def test_profile_notice_carries_the_same_block_without_photo_and_lands():
     template = _env().from_string((TEMPLATES / "farmer_registry_farmer_profile_v1.j2").read_text(encoding="utf-8"))
     notice = json.loads(template.render(expanded={**FARMER, "foundational_id": "1234567890123456"}))
@@ -272,3 +326,9 @@ def test_profile_notice_carries_the_same_block_without_photo_and_lands():
     full = _block({**FARMER, "foundational_id": "1234567890123456"})
     assert {key: value for key, value in full.items() if key not in ("photo", "lands")} == notice["farmer_reference"]
     assert "photo" not in notice["farmer_reference"] and "lands" not in notice["farmer_reference"]
+
+
+def test_block_omits_non_canonical_farmer_ids():
+    assert _block(FARMER)["farmer_id"] == "FR-0000000123"
+    for invalid_id in ("FR-000000000001", "FR-000000001", "TEMP-abc", "FR-１２３４５６７８９０"):
+        assert _block({**FARMER, "functional_record_id": invalid_id})["farmer_id"] is None

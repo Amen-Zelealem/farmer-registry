@@ -100,6 +100,9 @@ class Initializer(BaseInitializer):
         from .land_validate import install as install_land_validate
 
         install_land_validate()
+        from .register_domain.services.migration_form import install as install_migration_form
+
+        install_migration_form()
 
     def migrate_database(self, args):
         async def migrate_registers():

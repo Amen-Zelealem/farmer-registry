@@ -25,7 +25,6 @@ The layout follows the OpenG2P registry repositories (`OpenG2P/farmer-registry`)
 | `integrations/` | Registry connector adapters |
 | `odk/` | Source XLSForms, form builders and media |
 | `test/` | `unit/` (offline, CI), `integration/` (shell harnesses, disposable DBs), `runtime/` (inside built images), `sanity/` (sanity-tests image) |
-| `performance-testing/` | Load-test plan, Locust workloads, bulk seeding and report tools |
 | `scripts/` | `bump-rp-version.sh`, `uninstall-registry.sh`, doc-link check and live operations tools |
 | `docs/` | Current guides |
 
@@ -70,6 +69,15 @@ Following are the images which are created by the CI / CD pipeline from this rep
 Local acceptance runs serially: Commons + Farmer + Crop, then Commons + Farmer +
 Livestock. Existing dev and staging deployments are unchanged by publication
 of this candidate.
+
+## Registry development
+
+Adding or changing a register, table, widget, section/tab, or field-level
+validation in `farmer-extension/`? See the
+[developer guide to building a register](docs/development/building-a-register.md)
+for the end-to-end workflow, the folder-by-folder map of
+`farmer-extension/`, and a checklist of metadata contracts that fail
+silently instead of erroring.
 
 ## Branches, environments and promotion
 

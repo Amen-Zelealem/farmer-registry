@@ -40,6 +40,7 @@ _UPSERT = f"""
 INSERT INTO "public"."g2p_register_farmers" ({", ".join(f'"{c}"' for c in _COLUMNS)})
 VALUES ({", ".join(["%s"] * len(_COLUMNS))})
 ON CONFLICT ("internal_record_id") DO UPDATE SET
+    "functional_record_id" = EXCLUDED."functional_record_id",
     "search_text"   = EXCLUDED."search_text",
     "record_status" = EXCLUDED."record_status",
     "middle_name"   = EXCLUDED."middle_name",

@@ -26,6 +26,7 @@ imports, so they can be tested alone.
 
 from collections.abc import Iterable
 
+from .migration_form import for_form
 from .widget_rules import _Say
 
 MESSAGES = {
@@ -397,7 +398,7 @@ async def form_sections(form_id: str, session) -> list[dict]:
     )
     sections = []
     for section_id, schema, register_id, is_list in result.all():
-        schema = schema or {}
+        schema = for_form(form_id, schema) or {}
         sections.append({"section_id": section_id, "title": schema.get("section-title"), "schema": schema,
                          "register_id": register_id, "is_list": bool(is_list)})
     return sections

@@ -19,7 +19,7 @@ CREATED_BY = "sanity-e2e"
 
 # Fixed so a re-run is idempotent (ON CONFLICT DO UPDATE) rather than additive.
 FARMER_INTERNAL_ID = "00000000-5a11-4e2e-8000-000000000001"
-FARMER_FUNCTIONAL_ID = "SANITY-FARMER-0001"
+FARMER_FUNCTIONAL_ID = "FR-9999990001"
 FARMER_FOUNDATIONAL_ID = "SANITY-UIN-0001"
 
 # The injected farmer's demographics. The e2e asserts these exact values come
@@ -40,7 +40,7 @@ FARMER = {
 # not contain FARMER_FUNCTIONAL_ID or SEARCH_MARKER, so the search_text searches of the other tests
 # never match it.
 NO_FAYDA_INTERNAL_ID = "00000000-5a11-4e2e-8000-000000000002"
-NO_FAYDA_FUNCTIONAL_ID = "SANITY-NOFAYDA-0002"
+NO_FAYDA_FUNCTIONAL_ID = "FR-9999990002"
 NO_FAYDA_RID = "SANITY-RID-0002"
 NO_FAYDA_FARMER = {
     "first_name": "Sanity",

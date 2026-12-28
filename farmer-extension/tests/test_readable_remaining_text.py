@@ -16,11 +16,8 @@ def test_every_document_slot_has_a_label():
 
 def test_one_fayda_name_for_the_fan_and_the_card():
     domain = _DOMAIN
-    # The Fayda ID field takes the FAN only (the FIN is the record's fin) ...
-    for key in ("fayda_fin", "foundational_id"):
-        assert domain[key] == "Fayda ID (FAN)"
-    # ... and the identity document is the Fayda card, which carries both numbers.
-    assert domain["FAYDA"] == "Fayda ID (FAN or FIN)"
+    for key in ("fayda_fin", "foundational_id", "FAYDA"):
+        assert domain[key] == "Fayda Alias Number (FAN)"
     for key in ("fayda_fin", "foundational_id", "FAYDA"):
         assert "credential" not in domain[key].lower()
 
@@ -43,7 +40,7 @@ def test_task_and_history_words_are_sentence_case():
 
 def test_the_fourth_pass_labels_say_what_the_field_holds():
     block = _DOMAIN
-    assert block["other_land_owner"] == "Another land owner in the household"
+    assert block["other_land_owner"] == "Other land owner"
     assert block["enumerator_accuracy"] == "GPS accuracy when collected (m)"
     assert block["farmer_document"] == "Farmer or cooperative document"
     assert block["total_land_crop_sharing_area"] == "Crop-sharing or other land (ha)"

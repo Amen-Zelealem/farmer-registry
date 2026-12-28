@@ -30,7 +30,6 @@ CI or trusted-host environments; the Windows unit result does not establish them
 | Domain behavior | `test/runtime/extension/` | Built staff API image |
 | Connector media/signing | `test/runtime/test_connector_media.py` | Built connector image |
 | Sanity suite | `test/sanity/` | The sanity-tests image against a deployed release |
-| Load testing | `performance-testing/` | Explicit target, authorization and seeded data |
 
 Dev image builds run worker attribution and Partner API signature checks. The
 connector coordinator runs media/signing tests and isolated database rehearsal
@@ -46,6 +45,5 @@ docker run --rm -v "$PWD:/repo:ro" -e PYTHONPATH=/repo/farmer-extension/src \
   extension.test_intake_record_image_urls extension.test_household_family_size
 ```
 
-Never run live intake, approval or load scripts as unit-test checks. Historical
-load results do not establish current capacity. See [performance testing](../../performance-testing/README.md).
+Never run live intake or approval scripts as unit-test checks.
 

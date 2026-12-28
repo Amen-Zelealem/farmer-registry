@@ -75,7 +75,7 @@ def test_a_farmer_with_a_fan_reaches_every_section():
 
 def test_the_location_is_master_data_codes_and_the_pin_is_kept():
     location = only(intake_sections(load("fan"))["farmer_location"])
-    hierarchy = json.loads(location["geo_code_hierarchy_json"])["hierarchy"]
+    hierarchy = location["geo_code_hierarchy_json"]["hierarchy"]
     assert [(h["level_mnemonic"], h["level_value_id"]) for h in hierarchy] == [
         ("REGION", "ET14"), ("ZONE", "ET1401"), ("WOREDA", "140101"), ("KEBELE", "140101101001")]
     assert location["geo_lowest_level_value_id"] == "140101101001"
@@ -90,7 +90,7 @@ def test_lands_keep_the_ownership_the_kebele_and_the_certificate():
     assert lands[0]["land_id"] == "LAND-1" and lands[0]["certificate_storage_id"] == "certificate-1.jpg"
     assert lands[0]["land_kebele"] == "140101101001"
     # A kebele the form's list did not have is kept as typed.
-    assert lands[1]["land_kebele"] == "Sample Kebele" and "land_id" not in lands[1]
+    assert lands[1]["other_land_kebele"] == "Sample Kebele" and "land_kebele" not in lands[1] and "land_id" not in lands[1]
 
 
 def test_groups_the_form_never_asks_make_no_rows():
@@ -105,7 +105,7 @@ def test_a_farmer_with_a_rid_and_places_the_lists_did_not_have():
     assert identity["rid"] == "12345678901234567890123456789" and identity["has_national_id"] is False
     assert "foundational_id" not in identity
     location = only(sections["farmer_location"])
-    hierarchy = json.loads(location["geo_code_hierarchy_json"])["hierarchy"]
+    hierarchy = location["geo_code_hierarchy_json"]["hierarchy"]
     assert [h["level_value_id"] for h in hierarchy] == ["ET04", "ET0408"]
     assert location["geo_lowest_level_value_id"] == "ET0408"
     assert (location["other_woreda"], location["other_kebele"]) == ("Sample Woreda", "Sample Kebele")
@@ -155,8 +155,8 @@ def test_an_other_farmer_with_a_fin_reaches_the_same_fields_as_the_main_farmer()
     assert only(sections["farmer_socio_economic_health"])["is_psnp_user"] is False
     land = only(sections["farmer_lands"])
     assert land["land_ownership_type"] == "tenant" and land["certificate_storage_id"] == "member-certificate.jpg"
-    assert land["land_kebele"] == "Sample Kebele"
-    hierarchy = json.loads(only(sections["farmer_location"])["geo_code_hierarchy_json"])["hierarchy"]
+    assert land["other_land_kebele"] == "Sample Kebele" and "land_kebele" not in land
+    hierarchy = only(sections["farmer_location"])["geo_code_hierarchy_json"]["hierarchy"]
     assert hierarchy[-1]["level_value_id"] == "140101101001"
 
 
@@ -221,7 +221,7 @@ def test_each_other_farmer_keeps_every_answered_field_and_no_value_is_invented()
     assert personal["marital_status"] == "married"
     assert only(first["farmer_socio_economic_health"])["education_level"] == "basic"
     assert only(first["farmer_phones"])["phone_number"] == "911000002"
-    assert only(first["farmer_lands"])["land_kebele"] == "Sample Kebele"
+    assert only(first["farmer_lands"])["other_land_kebele"] == "Sample Kebele"
     # The form does not ask the other farmer's crops, membership, livestock or inputs, and their map pin is
     # the head's: none of them is made up.
     for name in ("farmer_crops_intake", "farmer_livestock_intake", "farmer_farm_inputs_intake"):

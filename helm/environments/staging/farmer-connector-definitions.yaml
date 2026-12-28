@@ -28,3 +28,26 @@ definitions:
       poll_interval_seconds: 30
       target_url: http://farmer-registry-partner-api:8000/partner/ingest_data
       target_headers: {partner-id: farmer-partner, Content-Type: application/json}
+  # Staging reads the same Gen1 form as New Dev; the earlier form stays until it is decided what happens to it.
+  - name: Farmer Registry - ODK Central Ingestion (Gen1 form)
+    platform: odk_central
+    transport_type: odk_central
+    data_model_mnemonic: ODK_TO_FARMER_INTAKE
+    g2p_sender_id: farmer-partner
+    g2p_register_mnemonic: Farmer
+    auth_type: odk_session
+    # Staging Master Data serves the ETH-OAN pack geography (21,037 units, the same pack as New Dev), so the
+    # P-codes the form submits resolve; the definition polls.
+    paused: false
+    auth_secret_from:
+      email: {secret: farmer-odk-central-credentials, key: email}
+      password: {secret: farmer-odk-central-credentials, key: password}
+    source_config:
+      base_url: https://odk-central.qa.oanstaging.com
+      project_id: 1
+      form_id: farmer_profile_test
+      resolve_nav_links: true
+      strict_incremental: false
+      poll_interval_seconds: 30
+      target_url: http://farmer-registry-partner-api:8000/partner/ingest_data
+      target_headers: {partner-id: farmer-partner, Content-Type: application/json}

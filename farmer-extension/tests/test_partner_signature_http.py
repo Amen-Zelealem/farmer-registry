@@ -22,7 +22,10 @@ URL = os.environ.get('OAN_ODK_PM_SIMULATION_URL')
 pytestmark = pytest.mark.skipif(not URL, reason='Requires the local Postman PM-key simulation')
 
 
-@pytest.mark.parametrize('case', ['valid', 'tampered', 'wrong-message', 'wrong-issuer', 'expired', 'wrong-partner-key', 'pm-unavailable'])
+@pytest.mark.parametrize('case', [
+    'valid', 'wrong-signing-key', 'unsigned', 'tampered', 'wrong-message',
+    'wrong-issuer', 'expired', 'wrong-partner-key', 'pm-unavailable',
+])
 def test_real_http_signature_boundary(case):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     public = key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
@@ -45,7 +48,12 @@ def test_real_http_signature_boundary(case):
         config['failure'] = True
     response = httpx.post(URL + '/configure', json=config)
     response.raise_for_status()
-    signature = jwt.encode(claims, key, algorithm='RS256', headers={'kid': kid})
+    if case == 'wrong-signing-key':
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    if case == 'unsigned':
+        signature = jwt.encode(claims, '', algorithm='none', headers={'kid': kid})
+    else:
+        signature = jwt.encode(claims, key, algorithm='RS256', headers={'kid': kid})
     envelope = {'body': {'header': {'sender_id': partner, 'message_id': message_id,
                                     'signature_algorithm': 'RS256'}}}
     submitted = deepcopy(message)

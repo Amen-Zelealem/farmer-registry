@@ -157,7 +157,7 @@ def gaps(loader, integrity, form_sections, intakes):
     found = {}
     for intake in intakes:
         problems, rows = [], {}
-        documents = {"farmer_documents": {loader.IDENTITY_DOCUMENT}}
+        documents = {}
         for section_id, saved in intake["sections"].items():
             # Saved as the loader saves it: a member's household lookup holds the household link, which
             # is what makes the `require` rules conditioned on it apply.

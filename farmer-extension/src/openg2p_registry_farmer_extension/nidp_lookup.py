@@ -44,7 +44,7 @@ MEMBER_FIELDS = (*NAME_FIELDS, "gender", "birth_date")
 # Only this check sets these; a sender must not claim to be verified.
 STATUS_FIELDS = ("fayda_validated", "fayda_response", "enrichment_status", "enrichment_remark",
                  "foundational_id_status", "foundational_id_description", "foundational_id_expiry_date",
-                 "fin_status", "fin_description", "fin_expiry_date",
+                 "fin_status", "fin_description", "fin_expiry_date", "fin_validated", "fin_response",
                  "rid_status", "rid_description", "rid_expiry_date", "rid_validated", "rid_response")
 IDENTITY_FIELDS = ("foundational_id", "fin", "has_national_id", *STATUS_FIELDS[:2], *STATUS_FIELDS[4:])
 # Fayda IDs by length (fields.py): foundational_id holds the FAN only, a FIN is the farmer's fin.
@@ -276,10 +276,11 @@ def _sex(value: Any) -> str:
     return {"MALE": "Male", "M": "Male", "FEMALE": "Female", "F": "Female"}.get(str(value or "").strip().upper(), "")
 
 
-def _with_rid(values: Mapping[str, Any], fayda_id: str) -> dict:
-    """A RID's check is also the RID's own result: rid_validated and rid_response."""
-    rid = {"rid_validated": values.get("fayda_validated"), "rid_response": values.get("fayda_response")}
-    return {**values, **rid} if ID_KINDS.get(len(fayda_id)) == "rid" else dict(values)
+def _with_own_result(values: Mapping[str, Any], fayda_id: str) -> dict:
+    """A FIN's or RID's check is also that ID's own result: fin_ or rid_validated and _response."""
+    kind = ID_KINDS.get(len(fayda_id))
+    own = {f"{kind}_validated": values.get("fayda_validated"), f"{kind}_response": values.get("fayda_response")}
+    return {**values, **own} if kind in ("fin", "rid") else dict(values)
 
 
 def _check(sections: dict, fayda_id: str, store, held_by, env, transport, sleep, today) -> tuple[str, str]:
@@ -292,7 +293,7 @@ def _check(sections: dict, fayda_id: str, store, held_by, env, transport, sleep,
         entry = _ask(fayda_id, env, transport, sleep)
     except _Unavailable as error:
         _logger.error("NIDP lookup gave up: %s", error)
-        _apply(sections, _with_rid({**unverified, "fayda_response": NIDP_ERROR}, fayda_id), None, None)
+        _apply(sections, _with_own_result({**unverified, "fayda_response": NIDP_ERROR}, fayda_id), None, None)
         return "FAILED", f"Fayda: no answer, to be retried ({error})"
 
     language = str(_first(sections, PERSONAL).get("language_spoken") or "")
@@ -304,7 +305,7 @@ def _check(sections: dict, fayda_id: str, store, held_by, env, transport, sleep,
         if holder:
             verdict, detail = "duplicate", f"FAN already held by {holder}"
             values, photo = {**unverified, "fayda_response": values["fayda_response"]}, None
-    _apply(sections, _with_rid(values, fayda_id), photo, store)
+    _apply(sections, _with_own_result(values, fayda_id), photo, store)
     if verdict == "verified":
         return "COMPLETED", "Fayda: verified"
     return "FAILED", f"Fayda: {verdict}, to be retried" + (f" ({detail[:200]})" if detail else "")

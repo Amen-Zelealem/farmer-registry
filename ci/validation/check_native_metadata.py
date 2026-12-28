@@ -216,7 +216,74 @@ def run():
         files = (sorted((package/'data_migrations').glob('*.sql')) + sorted((package/'meta_data').rglob('*.sql'))
                  + sorted((ROOT/'ci/validation/seed_checks').glob('*.sql')))
         snapshots = []
-        for attempt in (1,2):
+        for attempt in (1, 2, 3):
+            # The first replay models a new database. The next two replay over
+            # historical section rows left by an upgrade: the three _record
+            # sections were emitted by the section seed before 5800779, and
+            # the personal-details copy held required radio widgets for these
+            # two questions. They have no tab attachment on the upgraded DB.
+            if attempt == 2:
+                legacy_sections = b"""
+                CREATE OR REPLACE FUNCTION pg_temp.legacy_radio_widgets(node jsonb) RETURNS jsonb
+                LANGUAGE plpgsql IMMUTABLE AS $$
+                DECLARE result jsonb;
+                BEGIN
+                  IF jsonb_typeof(node) = 'object' THEN
+                    SELECT COALESCE(jsonb_object_agg(entry.key, pg_temp.legacy_radio_widgets(entry.value)), '{}')
+                      INTO result FROM jsonb_each(node) entry;
+                    IF result->>'widget-id' IN ('knows_exact_birth_date', 'has_personal_phone') THEN
+                      result := jsonb_set(result, '{widget}', '"radio"'::jsonb, true);
+                      result := jsonb_set(result, '{widget-required}', 'true'::jsonb, true);
+                      result := jsonb_set(result, '{widget-data-format}', '{"layout":"horizontal"}'::jsonb, true);
+                      IF result->>'widget-id' = 'has_personal_phone' THEN
+                        result := jsonb_set(result, '{widget-label}', '"personal_phone_question"'::jsonb, true);
+                      END IF;
+                    END IF;
+                    RETURN result;
+                  ELSIF jsonb_typeof(node) = 'array' THEN
+                    SELECT COALESCE(jsonb_agg(pg_temp.legacy_radio_widgets(entry.value) ORDER BY entry.ordinality), '[]')
+                      INTO result FROM jsonb_array_elements(node) WITH ORDINALITY entry(value, ordinality);
+                    RETURN result;
+                  END IF;
+                  RETURN node;
+                END $$;
+
+                INSERT INTO public.g2p_register_sections
+                (register_id, section_id, section_register_id, is_core_section, section_mnemonic,
+                 section_description, documents_required, no_of_verifications_required, is_list,
+                 section_weightage, section_ui_schema, cr_auto_approve_for_bene_portal,
+                 cr_auto_approve_for_agent_portal, cr_auto_approve_for_staff_portal,
+                 cr_auto_approve_for_partner)
+                SELECT register_id, 'farmer_personal_details_record', section_register_id, is_core_section,
+                       'farmer_personal_details_record', section_description, documents_required,
+                       no_of_verifications_required, is_list, section_weightage,
+                       jsonb_set(pg_temp.legacy_radio_widgets(section_ui_schema), '{section-id}',
+                                 '"farmer_personal_details_record"'::jsonb),
+                       cr_auto_approve_for_bene_portal, cr_auto_approve_for_agent_portal,
+                       cr_auto_approve_for_staff_portal, cr_auto_approve_for_partner
+                FROM public.g2p_register_sections WHERE section_id = 'farmer_personal_details';
+
+                INSERT INTO public.g2p_register_sections
+                (register_id, section_id, section_register_id, is_core_section, section_mnemonic,
+                 section_description, documents_required, no_of_verifications_required, is_list,
+                 section_weightage, section_ui_schema, cr_auto_approve_for_bene_portal,
+                 cr_auto_approve_for_agent_portal, cr_auto_approve_for_staff_portal,
+                 cr_auto_approve_for_partner)
+                SELECT s.register_id, old.old_id, s.section_register_id, s.is_core_section, old.old_id,
+                       s.section_description, s.documents_required, s.no_of_verifications_required,
+                       s.is_list, s.section_weightage,
+                       jsonb_set(s.section_ui_schema, '{section-id}', to_jsonb(old.old_id)),
+                       s.cr_auto_approve_for_bene_portal, s.cr_auto_approve_for_agent_portal,
+                       s.cr_auto_approve_for_staff_portal, s.cr_auto_approve_for_partner
+                FROM public.g2p_register_sections s
+                CROSS JOIN (VALUES
+                  ('farmer_location_record', 'farmer_location'),
+                  ('farmer_socio_economic_health_record', 'farmer_socio_economic_health')
+                ) old(old_id, source_id)
+                WHERE s.section_id = old.source_id;
+                """
+                command('docker', 'exec', '-i', database, 'psql', '-X', '-U', 'postgres', '-d', 'metadata_check',
+                        '-v', 'ON_ERROR_STOP=1', data=legacy_sections)
             for path in files:
                 try:
                     command('docker','exec','-i',database,'psql','-X','-U','postgres','-d','metadata_check',
@@ -224,7 +291,28 @@ def run():
                 except RuntimeError as error:
                     raise RuntimeError(f'{path.relative_to(ROOT)}: {error}') from error
             snapshots.append(native('snapshot').decode().splitlines()[-1])
-        assert snapshots[0] == snapshots[1], 'Repeated metadata differs'
+        assert snapshots[1] == snapshots[2], 'Repeated metadata over legacy rows differs'
+        # Once the old radio section is attached to a live tab the dropdown
+        # check must reject it, rather than ignore a now-visible stale form.
+        command('docker', 'exec', '-i', database, 'psql', '-X', '-U', 'postgres', '-d', 'metadata_check',
+                '-v', 'ON_ERROR_STOP=1', data=b"""
+                INSERT INTO public.g2p_register_ui_tab_sections
+                (tab_section_id, register_id, tab_id, section_id, section_order)
+                VALUES ('farmer_farmer_tab__farmer_personal_details_record',
+                        'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd', 'farmer_farmer_tab',
+                        'farmer_personal_details_record', 99);
+                """)
+        visible_legacy = subprocess.run(
+            ['docker', 'exec', '-i', database, 'psql', '-X', '-U', 'postgres', '-d', 'metadata_check',
+             '-v', 'ON_ERROR_STOP=1'], input=(ROOT/'ci/validation/seed_checks/90_checks.sql').read_bytes(),
+            capture_output=True)
+        message = visible_legacy.stderr.decode(errors='replace') + visible_legacy.stdout.decode(errors='replace')
+        assert visible_legacy.returncode != 0 and 'Farmer Yes/No dropdown copies changed unexpectedly' in message, message[-3000:]
+        command('docker', 'exec', '-i', database, 'psql', '-X', '-U', 'postgres', '-d', 'metadata_check',
+                '-v', 'ON_ERROR_STOP=1', data=b"""
+                DELETE FROM public.g2p_register_ui_tab_sections
+                WHERE tab_section_id = 'farmer_farmer_tab__farmer_personal_details_record';
+                """)
         reporting = (ROOT/'docker/db-seed/reporting_views.sql').read_bytes()
         def sql(data):
             command('docker','exec','-i',database,'psql','-X','-U','postgres','-d','metadata_check',
@@ -325,7 +413,7 @@ def run():
             '-v','ON_ERROR_STOP=1',data=reporting)
         command('docker','exec','-i',database,'psql','-X','-U','postgres','-d','metadata_check',
             '-v','ON_ERROR_STOP=1',data=b"DO $$ BEGIN IF EXISTS (SELECT 1 FROM fr_rpt_farmer WHERE income_sources::text <> '[\"other\"]' OR profile_fields_present IS NULL) THEN RAISE EXCEPTION 'A string multi-select was not read as a list'; END IF; END $$; REFRESH MATERIALIZED VIEW CONCURRENTLY fr_rpt_farmer;")
-        print(json.dumps({'registry':'farmer','metadata_passes':2,'sql_files_per_pass':len(files),
+        print(json.dumps({'registry':'farmer','metadata_passes':3,'sql_files_per_pass':len(files),
             'metadata_identical':True,'reporting_replays':2,'reader_grants_preserved':True,'concurrent_refresh':True,'existing_environment_modified':False}),flush=True)
     finally:
         # Names are random, and cleanup additionally verifies our exact owner label.

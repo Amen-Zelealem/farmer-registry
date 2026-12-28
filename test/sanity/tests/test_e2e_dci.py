@@ -239,5 +239,5 @@ def test_one_search_finds_farmers_by_any_of_several_ids(partner_client, cfg, pri
 
 @pytest.mark.e2e
 def test_an_id_nobody_holds_finds_no_farmer(partner_client, cfg, priv, seeded, farmer_seeded):
-    resp = _require_succ(_post_search(partner_client, _by_id(cfg, priv, "FARMER_ID", "SANITY-NO-SUCH-FARMER")))
+    resp = _require_succ(_post_search(partner_client, _by_id(cfg, priv, "FARMER_ID", "FR-9999999999")))
     assert _records(resp) == []

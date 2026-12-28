@@ -67,14 +67,14 @@ BEGIN
     RAISE EXCEPTION 'Poverty score card labels missing or inconsistent for languages: %', found;
   END IF;
 
-  -- List: the six columns the portal shows first, then the rest.
+  -- List: the six columns the portal shows first, then the rest, with status last.
   IF (SELECT array_agg(e->>'field_name' ORDER BY (e->>'order')::int)
       FROM "public"."g2p_register_schemas" d, json_array_elements(d.search_result_schema) e
       WHERE d.register_id = f)
      IS DISTINCT FROM ARRAY['functional_record_id', 'first_name', 'last_name', 'primary_phone_number', 'total_land_area',
                             'total_plots', 'middle_name', 'gender', 'birth_date', 'region_name', 'zone_name',
-                            'woreda_name', 'kebele_name', 'marital_status', 'education_level'] THEN
-    RAISE EXCEPTION 'Farmer list columns are not Farmer ID, first name, grandfather''s name, mobile, land, plots, then the rest (register-metadata/g2p_register_definitions.sql)';
+                            'woreda_name', 'kebele_name', 'marital_status', 'education_level', 'record_status'] THEN
+    RAISE EXCEPTION 'Farmer list columns are not Farmer ID, first name, grandfather''s name, mobile, land, plots, then the rest with status last (register-metadata/g2p_register_schemas.sql)';
   END IF;
   -- Filters: the list's filters and the list API's filter_by whitelist (core allows 10).
   IF (SELECT array_agg(e->>'field_name' ORDER BY (e->>'order')::int)
@@ -119,7 +119,6 @@ BEGIN
   SELECT string_agg(c.section_id || '.' || c.wid, ', ') INTO found
   FROM (VALUES
     ('farmer_identity', 'rid'), ('farmer_identity', 'foundational_id'),
-    ('farmer_personal_details', 'birth_date_ec'),
     ('farmer_membership', 'primary_cooperative_name'), ('farmer_membership', 'cooperative_union_name')
   ) c(section_id, wid)
   LEFT JOIN "public"."g2p_register_sections" s ON s.section_id = c.section_id
@@ -130,9 +129,32 @@ BEGIN
     RAISE EXCEPTION 'Farmer tab widgets shown only under a condition have no show action: %', found;
   END IF;
 
-  -- The Yes/No questions are radios whose No is the value false. The platform boolean widget saves
-  -- "No" as empty, so a required question could not be answered No and a rule on "No" never matched;
-  -- a radio with static true/false options keeps the answer.
+  -- The Ethiopian twin follows exactly the Gregorian date's visibility rules.
+  -- A non-empty check on the twin alone would leave an empty line after the date is cleared.
+  SELECT s.section_id INTO found
+  FROM "public"."g2p_register_sections" s
+  LEFT JOIN LATERAL (
+    SELECT jsonb_path_query_first(s.section_ui_schema,
+           'lax $.**.widgets[*] ? (@."widget-id" == $id)', jsonb_build_object('id', 'birth_date')) AS x
+  ) gregorian ON true
+  LEFT JOIN LATERAL (
+    SELECT jsonb_path_query_first(s.section_ui_schema,
+           'lax $.**.widgets[*] ? (@."widget-id" == $id)', jsonb_build_object('id', 'birth_date_ec')) AS x
+  ) ethiopian ON true
+  WHERE s.section_id = 'farmer_personal_details'
+    AND jsonb_path_query_array(COALESCE(gregorian.x->'widget-data-options'->'actions', '[]'::jsonb),
+                               'lax $[*] ? (@.action == "show")')
+        IS DISTINCT FROM
+        jsonb_path_query_array(COALESCE(ethiopian.x->'widget-data-options'->'actions', '[]'::jsonb),
+                               'lax $[*] ? (@.action == "show")');
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Farmer birth date twin visibility differs from its Gregorian date: %', found;
+  END IF;
+
+  -- The Yes/No questions are radios or dropdowns whose No is the value false. The platform boolean widget
+  -- saves "No" as empty, so a required question could not be answered No and a rule on "No" never matched;
+  -- a radio or a dropdown with static true/false options keeps the answer (a dropdown left on "Select" is
+  -- null). The optional ones are dropdowns, which offer no "-" choice.
   SELECT string_agg(c.section_id || '.' || c.wid, ', ') INTO found
   FROM (VALUES ('farmer_household_lookup', 'is_psnp_user'),
                ('farmer_socio_economic_health', 'is_farmer'), ('farmer_identity', 'has_national_id'),
@@ -140,7 +162,7 @@ BEGIN
                ('household_information', 'father_included'), ('household_information', 'mother_included')) c(section_id, wid)
   WHERE NOT EXISTS (SELECT 1 FROM "public"."g2p_register_sections" s
           WHERE s.section_id = c.section_id AND jsonb_path_exists(s.section_ui_schema,
-            'lax $.**.widgets[*] ? (@."widget-id" == $id && @.widget == "radio" && exists(@."widget-data-source".options[*] ? (@.value == false)))',
+            'lax $.**.widgets[*] ? (@."widget-id" == $id && (@.widget == "radio" || @.widget == "select") && exists(@."widget-data-source".options[*] ? (@.value == false)))',
             jsonb_build_object('id', c.wid)));
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Yes/No questions that are not radios: %', found;

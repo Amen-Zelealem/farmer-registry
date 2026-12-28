@@ -234,6 +234,3 @@ built-chart/
 __pycache__/
 
 /ci-output/
-
-# Load-test outputs are generated per run
-performance-testing/locust/api/results/

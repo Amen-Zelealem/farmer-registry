@@ -476,7 +476,7 @@ def test_expected_optional_image_change_is_exact(release, monkeypatch, tmp_path,
             if "/eoan/farmer-registry/" in container["image"]:
                 container["image"] += "@" + digest
     before = copy.deepcopy(after)
-    baseline = "registry.gitlab.com/openg2p/platform-services/id-generator/openg2p-id-generator:0.0.0-develop.42"
+    baseline = "example.org/id-generator:1.0.0"
     candidate = "openg2p/openg2p-id-generator:1.1.2"
     kind = "StatefulSet" if case == "unlisted kind" else "Deployment"
     suffix = "other" if case == "unlisted workload" else "id-generator"
@@ -488,11 +488,13 @@ def test_expected_optional_image_change_is_exact(release, monkeypatch, tmp_path,
         resource = workload(kind, suffix, image)
         deployment.pod(resource)["containers"][0]["name"] = container_name
         manifest.append(resource)
-    if case in {"empty list", "empty file", "missing file"}:
-        path = tmp_path / "expected-image-changes.json"
-        monkeypatch.setattr(deployment, "EXPECTED_IMAGE_CHANGES", path)
-        if case != "missing file":
-            path.write_text("[]" if case == "empty list" else "", encoding="utf-8")
+    # The committed list is empty once a change has been applied, so each case brings its own entry.
+    path = tmp_path / "expected-image-changes.json"
+    monkeypatch.setattr(deployment, "EXPECTED_IMAGE_CHANGES", path)
+    entry = {"environment": "dev", "kind": "Deployment", "name": "farmer-registry-id-generator",
+             "container": "id-generator", "from": baseline, "to": candidate}
+    if case != "missing file":
+        path.write_text({"empty list": "[]", "empty file": ""}.get(case, json.dumps([entry])), encoding="utf-8")
     if case == "match":
         deployment.validate(before, after, ECR, TAG, images=images)
     else:

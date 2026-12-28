@@ -261,7 +261,7 @@ registry:
       tag: 262e0d949a99@sha256:1e6fed7eea0b6f7f2efcee1195f7a15f11069fab6e57dd8d386f2f4237993f36
     regType: Farmer
     regRecordType: spdci-extensions-dci:Farmer
-    searchText: SANITY-FARMER-0001
+    searchText: FR-9999990001
     dataScopes: personal_details
     deniedScopes: farmer_identifiers,contact
     registerId: a1a4d25a-1cd4-4356-abac-985a0b3c6bcd
@@ -366,10 +366,13 @@ dashboardApi:
   imagePullSecrets: []
   envFrom: []
   enabled: false
+  # The eoan/ image New Dev runs (built from farmer-registry-dashboard-api by
+  # ci/services, non-root, answers chart requests without a token with 401).
+  # Promotions carry this default, so staging needs no hand pin of its own
+  # (G2R-864). The digest picks the image.
   image:
-    digest: sha256:66934adc8a6f5effb3334c8bd80d5afa7eed76486ad8b0ceaf1638a24bc6e6c2
-    repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/dashboard-api
-    tag: 85fd0a3c2518
+    digest: sha256:fee4d5bfefd6cb16b1be0f4558b5170b21f0fdd3ac37c2789b4450d0a1385a97
+    repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/eoan/farmer-registry/dashboard-api
   replicas: 1
   workers: 2
   dbPool:

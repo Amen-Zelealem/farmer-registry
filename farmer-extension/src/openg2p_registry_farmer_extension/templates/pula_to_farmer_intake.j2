@@ -1,3 +1,6 @@
 {# The connector builds the sections and the Pula enricher makes them safe to save.
    Do not accept an un-enriched payload: undefined input must fail transformation. #}
+{#- Documents (added on the farmer's record) and farm inputs (data migration form only) are not on Farmer registration. -#}
+{%- set _ = expanded.oan_intake_sections.pop('farmer_documents', None) -%}
+{%- set _ = expanded.oan_intake_sections.pop('farmer_farm_inputs_intake', None) -%}
 {{ expanded.oan_intake_sections | tojson }}

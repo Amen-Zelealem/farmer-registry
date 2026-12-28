@@ -7,6 +7,7 @@ Start with [the current refactor candidate](refactor-candidate.md).
 ## Development
 
 - [Domain package](development/farmer-extension.md)
+- [Building a register: registers, widgets, sections/tabs, validation, check-in](development/building-a-register.md)
 - [Background worker extensions](development/worker.md)
 - [Repository layout and ownership](development/repository-layout.md)
 
@@ -30,5 +31,4 @@ Start with [the current refactor candidate](refactor-candidate.md).
 
 - [Tests and execution environments](testing/README.md)
 - [Sanity end-to-end suite](testing/sanity.md)
-- [Performance testing](../performance-testing/README.md)
 

@@ -125,7 +125,7 @@ def test_has_national_id_with_a_fayda_id_is_accepted():
 ])
 def test_has_national_id_without_a_fayda_id_is_refused(record):
     assert coded_values.fayda_problem(record, SAY) == (
-        "Has a Fayda ID: answered Yes, but no Fayda ID (FAN) is entered. Enter the Fayda ID (FAN), or answer No.")
+        "Has a Fayda Alias Number: answered Yes, but no Fayda Alias Number (FAN) is entered. Enter the Fayda Alias Number (FAN), or answer No.")
 
 
 def test_a_fin_counts_as_the_national_id():
@@ -150,6 +150,22 @@ def test_a_wrong_fin_is_refused_for_farmers_and_members(register, monkeypatch):
 
 def test_a_partial_update_that_does_not_carry_the_fayda_id_is_not_judged():
     assert coded_values.fayda_problem({"internal_record_id": "f-1", "has_national_id": True}, SAY) is None
+
+
+def test_fayda_required_can_be_skipped_while_other_checks_still_run(monkeypatch):
+    async def no_master_data(records, say, register="Farmer"):
+        return []
+
+    monkeypatch.setattr(coded_values, "stored_value_problems", no_master_data)
+    records = [{"has_national_id": True, "foundational_id": ""}, {"fin": "12345"}]
+    # Farmer registration (default) refuses both the missing Fayda ID and the bad FIN.
+    default_problems = asyncio.run(coded_values.coded_value_problems(records, SAY))
+    assert len(default_problems) == 2
+    assert any("Has a Fayda Alias Number" in p for p in default_problems)
+    assert any("FIN:" in p for p in default_problems)
+    # Data migration form skips the missing Fayda ID but still checks the FIN format.
+    relaxed_problems = asyncio.run(coded_values.coded_value_problems(records, SAY, require_fayda=False))
+    assert len(relaxed_problems) == 1 and "FIN:" in relaxed_problems[0]
 
 
 # --- location ------------------------------------------------------------------

@@ -29,7 +29,7 @@ def _render(name, expanded):
 
 
 def _farmer(**ids):
-    member = {"first_name": "Almaz", "functional_record_id": "FR-000000000124", "foundational_id": None}
+    member = {"first_name": "Almaz", "functional_record_id": "FR-0000000124", "foundational_id": None}
     household = {"functional_record_id": "HH-000000000001", "household_member": [member]}
     return {"first_name": "Abebe", "internal_record_id": "i-1", "household": household, **ids}
 
@@ -79,7 +79,23 @@ def test_no_id_is_labelled_uin_unless_it_is_a_fayda_id():
     assert '"UIN"' not in text
     members = _render("openg2p_farmer_to_dci.json.j2", _farmer(functional_record_id="FR-0000000123"))
     member_lists = [m["member_identifier"] for m in members["family_details"]["member_list"]]
-    assert [("FID", "FR-000000000124")] in [_types(ids) for ids in member_lists]  # a member, by its own ID
+    assert [("FID", "FR-0000000124")] in [_types(ids) for ids in member_lists]  # a member, by its own ID
+
+
+@pytest.mark.parametrize("name", ["openg2p_farmer_to_dci.json.j2", "farmer_dci_search_response.j2"])
+@pytest.mark.parametrize("invalid_id", [
+    "FR-000000000001",
+    "FR-000000001",
+    "TEMP-abc",
+    "FR-１２３４５６７８９０",
+])
+def test_non_canonical_farmer_ids_are_not_sent_as_farmer_id(name, invalid_id):
+    record = _render(name, _farmer(foundational_id="1234567890123456", functional_record_id=invalid_id))
+    for ids in _farmer_lists(record):
+        assert _types(ids) == [("UIN", "1234567890123456")]
+    member_lists = [m["member_identifier"] for m in record["family_details"]["member_list"]]
+    assert [("FID", "FR-0000000124")] in [_types(ids) for ids in member_lists]
+    assert _types(record["family_details"]["group_identifier"]) == [("FID", "HH-000000000001")]
 
 
 def _partner_api_env():
@@ -131,7 +147,7 @@ def test_a_received_record_takes_the_fayda_id_by_its_type_never_the_farmer_id():
     ids = [{"identifier_type": "FARMER_ID", "identifier_value": "FR-0000000123"},
            {"identifier_type": "RID", "identifier_value": "12345678901234567890123456789"},
            {"identifier_type": "UIN", "identifier_value": "1234 5678 9012 3456"}]
-    members = [{"identifier_type": "FID", "identifier_value": "FR-000000000124"},
+    members = [{"identifier_type": "FID", "identifier_value": "FR-0000000124"},
                {"identifier_type": "FIN", "identifier_value": "123456789012"}]
     rendered = _inbound(ids, members)
     # The Fayda ID takes the FAN; the member's FIN is the member's fin.
@@ -140,7 +156,7 @@ def test_a_received_record_takes_the_fayda_id_by_its_type_never_the_farmer_id():
 
 def test_a_received_record_without_a_fayda_id_has_none():
     ids = [{"identifier_type": "FARMER_ID", "identifier_value": "FR-0000000123"}]
-    assert _fayda(_inbound(ids, [{"identifier_type": "FID", "identifier_value": "FR-000000000124"}])) == ("", "")
+    assert _fayda(_inbound(ids, [{"identifier_type": "FID", "identifier_value": "FR-0000000124"}])) == ("", "")
 
 
 def test_a_sender_that_sends_one_untyped_identifier_still_gives_the_fayda_id():

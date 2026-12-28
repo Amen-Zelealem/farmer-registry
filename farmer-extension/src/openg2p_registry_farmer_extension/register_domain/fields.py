@@ -173,6 +173,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "fin_status": (String, str),
         "fin_description": (Text, str),
         "fin_expiry_date": (Date, date),
+        "fin_validated": (Boolean, bool),
+        "fin_response": (String, str),
         "rid_status": (String, str),
         "rid_description": (Text, str),
         "rid_expiry_date": (Date, date),
@@ -229,6 +231,7 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
         "land_id": (String, str),  # farmer-assigned or external parcel identifier
         "remark": (Text, str),
         "land_kebele": (String, str),
+        "other_land_kebele": (String, str),  # typed when the land's kebele is not in the list (ODK's other_land_kebele)
         # Derived: land_size in hectares (a float, like land_size), and whether a
         # certificate is on file.
         "area_in_hectare": (Float, float),
@@ -286,5 +289,8 @@ OAN_FIELDS: dict[str, dict[str, tuple]] = {
     },
     "MembershipDetails": {
         "primary_commodity": (String, str),  # attribute lookup: the cluster's focal commodity
+        # Typed when the cooperative is "Other PC" or the union "Other CU" (ODK's other_primary_cooperative, other_coop_union).
+        "other_primary_cooperative": (String, str),
+        "other_coop_union": (String, str),
     },
 }

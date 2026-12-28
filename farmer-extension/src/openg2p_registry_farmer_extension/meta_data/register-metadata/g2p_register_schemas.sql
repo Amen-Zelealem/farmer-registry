@@ -307,9 +307,9 @@ INSERT INTO "public"."g2p_register_schemas" ("register_id","deduplicate_schema",
 ]'),
 ('a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','[
  {"weight": 0.3, "field_name": "first_name", "match_type": "fuzzy"},
- {"weight": 0.2, "field_name": "middle_name", "match_type": "fuzzy"},
+ {"weight": 0.1, "field_name": "middle_name", "match_type": "fuzzy"},
  {"weight": 0.2, "field_name": "last_name", "match_type": "fuzzy"},
- {"weight": 0.3, "field_name": "birth_date", "match_type": "exact"}
+ {"weight": 0.4, "field_name": "birth_date", "match_type": "date_range", "range_days": 7}
 ]','[
  {"order": 1, "field_name": "functional_record_id", "display_label": "Farmer ID"},
  {"order": 2, "field_name": "first_name", "display_label": "First name"},
@@ -325,7 +325,8 @@ INSERT INTO "public"."g2p_register_schemas" ("register_id","deduplicate_schema",
  {"order": 12, "field_name": "woreda_name", "display_label": "Woreda"},
  {"order": 13, "field_name": "kebele_name", "display_label": "Kebele"},
  {"order": 14, "field_name": "marital_status", "display_label": "Marital status"},
- {"order": 15, "field_name": "education_level", "display_label": "Education level"}
+ {"order": 15, "field_name": "education_level", "display_label": "Education level"},
+ {"order": 16, "field_name": "record_status", "display_label": "Status"}
 ]','[
  {
   "order": 1,

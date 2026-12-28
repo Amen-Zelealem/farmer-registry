@@ -274,6 +274,11 @@ CHECKS=ci/validation/seed_checks/90_checks.sql
 python3 scripts/operations/commons/check_seed_metadata.py "$CHECKS" > "$STATE/check_seed_metadata.py"
 kubectl exec -i -n "$HELM_NAMESPACE" deploy/farmer-registry-staff-portal-api -c staff-portal-api -- python3 - < "$STATE/check_seed_metadata.py"
 
+# The hub outlives the databases: it still knows the topics from the previous install and refuses
+# to register them again. Settle the active outgoing topics against the hub.
+kubectl exec -i -n "$HELM_NAMESPACE" deploy/farmer-registry-staff-portal-api -c staff-portal-api -- \
+  python3 - < scripts/operations/commons/settle_websub_topics.py
+
 # The partner API's DCI response-signing public key (chart dciSigning hook), for
 # the consuming registries' chart values; the private key never leaves the Secret.
 if kubectl get configmap "$HELM_RELEASE-dci-signing-public" -n "$HELM_NAMESPACE" > /dev/null 2>&1; then

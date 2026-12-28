@@ -49,7 +49,7 @@ def test_verified_result_splits_profile_and_status():
     result = m.parse_result(payload())
     assert (result.internal_record_id, result.checked_id, result.checked_id_column) == ('F1', FIN, 'fin')
     assert set(result.profile) == {'first_name', 'gender', 'birth_date', 'foundational_id', 'fin', 'has_national_id'}
-    assert set(result.status) == {'fayda_validated', 'fayda_response', 'fin_status',
+    assert set(result.status) == {'fayda_validated', 'fayda_response', 'fin_status', 'fin_validated', 'fin_response',
                                   'foundational_id_expiry_date', 'enrichment_status'}
     assert result.photo['data'] == 'aGk='
 

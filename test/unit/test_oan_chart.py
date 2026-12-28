@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import io
+import json
 from pathlib import Path
 import re
 import sys
@@ -265,3 +266,39 @@ def test_operator_scripts_check_the_running_chart_before_installing():
         assert check < text.index('guard verify "$CHART"')
         # A metadata read that fails for any reason other than a missing release stops the run.
         assert "grep -q 'not found'" in text
+
+
+def built_prod_pin(tmp_path, monkeypatch, version='1.0.15-main.3', environment='prod'):
+    built = {'name': 'openg2p-farmer-registry', 'version': version, 'sha256': 'a' * 64,
+             'platformVersion': oan_chart.profile('prod')['platformVersion'], 'environment': environment,
+             'namespace': 'farmer', 'release': 'farmer-registry'}
+    path = tmp_path / 'pin.json'
+    path.write_text(json.dumps(built))
+    monkeypatch.setenv('OAN_BUILT_CHART_PIN', str(path))
+    return built
+
+
+def test_prod_uses_the_built_pin_with_the_committed_ati_values(tmp_path, monkeypatch):
+    built_prod_pin(tmp_path, monkeypatch)
+    prod = oan_chart.profile('prod')
+    assert prod['version'] == '1.0.15-main.3'
+    assert prod['values'] == oan_chart.profile('prod', use_built=False)['values']
+    assert oan_chart.values_files('prod')                     # the ATI files still come from the reviewed pin
+
+
+def test_a_built_dev_pin_is_never_used_for_prod(tmp_path, monkeypatch):
+    built_prod_pin(tmp_path, monkeypatch, environment='dev')
+    with pytest.raises(ValueError, match='not for prod'):
+        oan_chart.profile('prod')
+
+
+def test_a_main_build_of_the_release_prod_already_runs_is_refused(tmp_path, monkeypatch):
+    # main sorts before staging at the same release, so 1.0.13-main.1 is older than 1.0.13-staging.31.
+    built_prod_pin(tmp_path, monkeypatch, version='1.0.13-main.1')
+    metadata = tmp_path / 'metadata.json'
+    metadata.write_text(json.dumps({'chart': 'openg2p-farmer-registry', 'version': '1.0.13-staging.31',
+                                    'appVersion': '1.2.2-rc.625'}))
+    with pytest.raises(ValueError, match='downgrade'):
+        oan_chart.require_current('prod', metadata)
+    built_prod_pin(tmp_path, monkeypatch, version='1.0.15-main.1')
+    assert 'not older' in oan_chart.require_current('prod', metadata)

@@ -152,7 +152,7 @@ def test_native_worker_probe_accepts_existing_hosted_ci_and_jenkins_only():
 
 
 def test_native_worker_probe_accepts_the_main_job_that_builds_for_prod():
-    # main runs dev.groovy's Build (ci/build/images.sh) before prod is deployed from it by the operator job.
+    # main runs ci/build/images.sh in ci/pipelines/main.groovy, which builds and deploys prod.
     assert worker.permitted_ci("linux", {**JENKINS, "JOB_NAME": "OAN Registries/farmer-registry/main", "BRANCH_NAME": "main"})
 
 
@@ -199,3 +199,16 @@ def test_the_chart_version_is_the_image_tag_of_init_yaml():
     for tag in ("0.0.0-develop.57" if version != "0.0.0" else "9.9.9-develop.57", "abcdef012345", version + "-develop"):
         with pytest.raises(ValueError):
             package.chart_version({"IMAGE_TAG": tag})
+
+
+def test_a_main_build_is_packaged_for_prod(tmp_path):
+    import sys
+    sys.path.insert(0, str(ROOT / "ci/deploy"))
+    package = module("package_chart", "ci/deploy/package_chart.py")
+    assert package.target_environment({"BRANCH_NAME": "main"}) == ("prod", "environments/ati/values/farmer.yaml")
+    assert package.target_environment({"BRANCH_NAME": "develop"}) == ("dev", "environments/dev/values/farmer.yaml")
+    archive = tmp_path / "chart.tgz"
+    archive.write_bytes(b"chart")
+    version = names.chart_version() + "-main.3"
+    assert package.pin(archive, version, {"BRANCH_NAME": "main"})["environment"] == "prod"
+    assert package.pin(archive, version)["environment"] == "dev"

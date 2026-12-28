@@ -4,6 +4,7 @@ import importlib.util
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("delivery_environments", ROOT / "ci/environments.py")
@@ -104,16 +105,78 @@ def test_prod_deploys_only_from_main_by_an_approved_operator_action_on_the_contr
     operator = (ROOT / "ci/pipelines/operator.groovy").read_text(encoding="utf-8")
     for action in ("prod-dry-run", "prod-deploy"):
         assert "'" + action + "'" in operator
-    assert "env.BRANCH_NAME == 'main' ? ['prod-dry-run', 'prod-deploy']" in operator
+    assert "env.BRANCH_NAME == 'main' ? ['prod-dry-run', 'prod-deploy', 'prod-rollback']" in operator
     assert "submitter: 'admin'" in operator
     prod = (ROOT / "ci/pipelines/prod.groovy").read_text(encoding="utf-8")
     # ATI allows only the controller's address: the stage runs on the built-in node's label, never on an agent.
     assert "node('ati-prod-deploy')" in prod and "node('oan-ci-deploy" not in prod and "label 'oan-ci-deploy" not in prod
     assert "credentialsId: 'prod-farmer-kubeconfig'" in prod
-    script = (ROOT / "ci/deploy/deploy-prod.sh").read_text(encoding="utf-8")
+    # deploy-prod.sh and rollback-prod.sh share the helm wrapper and the cluster check (prod-common.sh).
+    script = (ROOT / "ci/deploy/deploy-prod.sh").read_text(encoding="utf-8") + (
+        ROOT / "ci/deploy/prod-common.sh").read_text(encoding="utf-8")
     assert "export DELIVERY_ENVIRONMENT=prod HELM_NAMESPACE=farmer HELM_RELEASE=farmer-registry" in script
     for step in ("validate_cluster", "oan_chart.py verify", "oan_chart.py values-files prod", "require-current prod",
                  "hosts-check.sh", "--atomic"):
         assert step in script, step
     # The prod layers, in the order staging applies its own, after oan-helm's ATI values.
     assert script.index("farmer-location") < script.index("farmer-dci-signing") < script.index("farmer-identity")
+
+
+def test_prod_capacity_layer_keeps_the_live_overrides():
+    # Startup migrations on prod's 30 GB register outlast the chart's probe; one worker cannot keep up.
+    values = yaml.safe_load((ROOT / "helm/environments/prod/farmer-capacity.yaml").read_text(encoding="utf-8"))
+    assert values["registry"]["celeryWorker"]["replicaCount"] == 4
+    assert values["registry"]["staffApi"]["startupProbe"]["failureThreshold"] == 90
+    assert values["registry"]["partnerApi"]["startupProbe"]["failureThreshold"] == 90
+
+
+def test_prod_capacity_layer_is_applied_last_by_deploy_and_by_the_pin_check():
+    for path in ("ci/deploy/deploy-prod.sh", "ci/validation/check_prod_pin.sh"):
+        text = (ROOT / path).read_text(encoding="utf-8")
+        assert "farmer-location farmer-dci-signing farmer-identity farmer-capacity" in text, path
+
+
+def test_prod_deploy_takes_a_built_chart_and_still_verifies_it():
+    script = (ROOT / "ci/deploy/deploy-prod.sh").read_text(encoding="utf-8")
+    block = script.split('echo "== chart"', 1)[1].split('echo "== values"', 1)[0]
+    assert 'BUILT_CHART_DIR' in block and 'OAN_BUILT_CHART_PIN="$BUILT_CHART_DIR/pin.json"' in block
+    # Exported before any pin is read, so every oan_chart.py call below sees the built chart.
+    assert block.index("OAN_BUILT_CHART_PIN") < block.index("require-deployable prod")
+    assert "oan_chart.py verify" in block           # checksum and Chart.yaml against the pin, on both paths
+    assert "exactly one" in block                   # a stray or missing archive stops the deploy
+
+
+def test_jenkinsfile_sends_only_the_main_branch_build_to_the_main_pipeline():
+    text = (ROOT / "Jenkinsfile").read_text(encoding="utf-8")
+    assert "env.BRANCH_NAME == 'main' && !env.CHANGE_ID ? 'main'" in text
+    assert "env.BRANCH_NAME == 'staging' && !env.CHANGE_ID ? 'staging'" in text
+
+
+def test_main_builds_deploys_on_the_controller_and_publishes_after_the_deploy():
+    p = (ROOT / "ci/pipelines/main.groovy").read_text(encoding="utf-8")
+    assert "env.BRANCH_NAME != 'main' || env.CHANGE_ID" in p
+    order = ["stage('Test')", "stage('Checks green')", "stage('Build')", "stage('Publish images')",
+             "stage('Package chart')", "stage('Deploy prod')", "stage('Publish chart')"]
+    assert [p.index(s) for s in order] == sorted(p.index(s) for s in order)
+    deploy = p.split("stage('Deploy prod')", 1)[1].split("stage('Publish chart')", 1)[0]
+    assert "agent { label 'ati-prod-deploy' }" in deploy and "credentialsId: 'prod-farmer-kubeconfig'" in deploy
+    assert deploy.index("DRY_RUN=1") < deploy.index("DRY_RUN=0") and "set -eu" in deploy
+    assert 'BUILT_CHART_DIR="$PWD/built-chart"' in deploy
+    assert "input " not in p                                                  # no manual approval
+    assert "ati-prod-deploy" not in p.split("stage('Deploy prod')", 1)[0]     # build never on the controller
+    assert "bash ci/build/publish-images.sh" in p and "image_names.py tag main" in p
+    publish = p.split("stage('Publish chart')", 1)[1]
+    assert "catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE')" in publish
+    assert "ci/deploy/package_chart.py publish" in publish
+
+
+def test_prod_rollback_checks_the_cluster_and_goes_back_one_revision():
+    script = (ROOT / "ci/deploy/rollback-prod.sh").read_text(encoding="utf-8")
+    assert "source ci/deploy/prod-common.sh" in script and "check_cluster" in script
+    assert "helm rollback" in script and "--wait --timeout 30m" in script
+    common = (ROOT / "ci/deploy/prod-common.sh").read_text(encoding="utf-8")
+    assert "validate_cluster" in common and "HELM_IMAGE" in common
+    prod = (ROOT / "ci/pipelines/prod.groovy").read_text(encoding="utf-8")
+    assert "rollback-prod.sh" in prod and "env.PROD_ACTION == 'rollback'" in prod
+    operator = (ROOT / "ci/pipelines/operator.groovy").read_text(encoding="utf-8")
+    assert "case 'prod-rollback': env.PROD_ACTION = 'rollback'" in operator

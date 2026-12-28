@@ -24,10 +24,10 @@ when they are wrong. A plain `helm upgrade` checks nothing.
 | | Dev | Staging | Production |
 | --- | --- | --- | --- |
 | Source branch | `develop` | `staging` | `main` |
-| Pipeline | [`ci/pipelines/dev.groovy`](../ci/pipelines/dev.groovy) | [`ci/pipelines/staging.groovy`](../ci/pipelines/staging.groovy) | operator actions `prod-dry-run`, `prod-deploy` ([`ci/pipelines/prod.groovy`](../ci/pipelines/prod.groovy)) |
+| Pipeline | [`ci/pipelines/dev.groovy`](../ci/pipelines/dev.groovy) | [`ci/pipelines/staging.groovy`](../ci/pipelines/staging.groovy) | [`ci/pipelines/main.groovy`](../ci/pipelines/main.groovy); operator actions `prod-dry-run`, `prod-deploy` ([`ci/pipelines/prod.groovy`](../ci/pipelines/prod.groovy)) as fallback |
 | Namespace, release | `farmer`, `farmer-registry` | `farmer`, `farmer-registry` | `farmer`, `farmer-registry` (ATI oan-cluster) |
 | Registry UI | `https://farmer-registry.development.oanstaging.com` | `https://farmer-registry.oanstaging.com` | `https://farmer-registry-oan.ati.gov.et` |
-| Chart installed | the chart the build packaged; [`oan-chart.json`](../ci/deploy/oan-chart.json) for a deploy run by hand | the rc of the chart develop built from the same tree; [`oan-chart-staging.json`](../ci/deploy/oan-chart-staging.json) for operator actions | a staging rc that staging already ran, pinned in [`oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json) |
+| Chart installed | the chart the build packaged; [`oan-chart.json`](../ci/deploy/oan-chart.json) for a deploy run by hand | the rc of the chart develop built from the same tree; [`oan-chart-staging.json`](../ci/deploy/oan-chart-staging.json) for operator actions | the chart the main build packaged (`<version>-main.<n>`); the chart pinned in [`oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json) for operator actions |
 
 The legacy staging release in namespace `far` (platform rc.544) is not touched by these pipelines.
 
@@ -54,17 +54,27 @@ in [`Jenkinsfile.operator`](../Jenkinsfile.operator). They need protected rehear
 ### Production
 
 Production is ATI's oan-cluster, release `farmer-registry` in namespace `farmer`
-([`helm/environments/prod/delivery.yaml`](../helm/environments/prod/delivery.yaml)). A merge never deploys it. On
-`main` only, a person starts the operator job ([`Jenkinsfile.operator`](../Jenkinsfile.operator)), the `admin` user
-approves, and [`ci/deploy/deploy-prod.sh`](../ci/deploy/deploy-prod.sh) runs on the Jenkins controller, the only
-host ATI allows:
+([`helm/environments/prod/delivery.yaml`](../helm/environments/prod/delivery.yaml)).
+
+A push to `main` (an approved merge of `staging`) runs [`ci/pipelines/main.groovy`](../ci/pipelines/main.groovy):
+validate, wait for every GitHub check of the commit, build the images from `main`'s tree as `<version>-main.<n>`,
+push them to ECR (`ci/build/publish-images.sh`, the same script develop uses), package the chart with them, then on
+the Jenkins controller, the only host ATI allows, run [`ci/deploy/deploy-prod.sh`](../ci/deploy/deploy-prod.sh) with
+`BUILT_CHART_DIR`: a server dry run, then `helm upgrade --atomic`. Last, the same archive is published to oan-helm
+`repository/main/`; a failed publish marks the build unstable, since prod already runs it. There is no approval step:
+the approved pull request into `main` is the approval. Publishing needs oan-helm to accept the `main` channel.
+
+The operator job ([`Jenkinsfile.operator`](../Jenkinsfile.operator)) stays on `main` for the chart pinned in
+`oan-chart-prod.json`: a person starts it and the `admin` user approves.
 
 | `OPERATOR_ACTION` | Effect |
 | --- | --- |
 | `prod-dry-run` | Server dry run of the pinned chart with the prod values. Changes nothing. |
 | `prod-deploy` | `helm upgrade --atomic` of the existing release to the pinned chart. Never installs a missing release. |
+| `prod-rollback` | `helm rollback` to the newest earlier revision that ran (failed revisions skipped), via [`ci/deploy/rollback-prod.sh`](../ci/deploy/rollback-prod.sh). The database is not restored. |
 
-What it installs is fixed by [`oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json):
+What the operator actions install is fixed by [`oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json); a main
+build takes only the values from it:
 
 - **Chart:** a staging rc from oan-helm `repository/staging/` at a fixed commit, with its SHA-256. It is the chart
   staging already ran, so prod runs the image digests staging tested. A develop build is refused
@@ -72,18 +82,19 @@ What it installs is fixed by [`oan-chart-prod.json`](../ci/deploy/oan-chart-prod
 - **Source:** `sourceCommit` (the farmer-registry commit) and `promotedFrom` (the develop build the rc promoted).
   `oan_chart.py verify` refuses an archive whose `oan.org/source-commit` or `oan.org/promoted-from` annotation differs.
 - **Values:** oan-helm `environments/ati/values/{domain,hosts/farmer,farmer}.yaml` at a fixed commit, each with its
-  SHA-256, then this repository's `helm/environments/prod/` layers (location, DCI signing, identity).
+  SHA-256, then this repository's `helm/environments/prod/` layers (location, DCI signing, identity, capacity).
 
 Every push and pull request renders this pin for ATI without a cluster (`ci/validation/check_prod_pin.sh` in the
 `chart` check): checksums, source annotations, lint, oan-helm's hosts check and digest-pinned Farmer Registry images.
 
-To release: promote the change through `develop` and `staging`. Then, by pull request into `main`, set the prod pin to
-the staging rc that staging runs. Run `prod-dry-run`, get release approval, then run `prod-deploy`. The deploy refuses a
-chart older than the one prod runs (`oan_chart.py require-current`).
+To release: promote the change through `develop` and `staging`, then merge `staging` into `main` by pull request. The
+deploy refuses a chart older than the one prod runs (`oan_chart.py require-current`). Versions sort as SemVer, so at
+the same release `1.0.15-main.3` is older than `1.0.15-staging.12`: the release bump of each staging promotion keeps
+`main` ahead. A change to the ATI values is a pull request that moves the `values` pin in `oan-chart-prod.json`.
 
 Still to be decided:
 
-- the backup method and when it runs (`deploy-prod.sh` takes no backup);
+- the backup method and when it runs (`deploy-prod.sh` takes no backup; none for now, owner's decision 2026-12-28);
 - the rollback policy (see [release](release.md#rollback)).
 
 ## Gates before a deploy

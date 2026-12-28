@@ -110,6 +110,7 @@ def test_every_column_is_read_and_the_sections_are_the_odk_intake_sections():
                                                 'foundational_id': '1234567890123456'}]
     personal = result['farmer_personal_details'][0]
     assert (personal['gender'], personal['birth_date'], personal['marital_status']) == ('Male', '1980-01-02', 'married')
+    assert personal['has_personal_phone'] is True
     assert [p['phone_number'] for p in result['farmer_phones']] == ['911000000', '0922000000']
     assert [p['is_primary'] for p in result['farmer_phones']] == [True, False]
     location = result['farmer_location'][0]

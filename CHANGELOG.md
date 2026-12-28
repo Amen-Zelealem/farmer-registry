@@ -22,6 +22,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- Personal information displays “Has a personal phone” as a read-only value derived from the phone rows; staff answer it once on each phone row.
 - ODK and file import store the farmer's location hierarchy as an object, and search responses safely omit legacy text values.
 - Phone rows no longer default “Has personal phone” to Yes. Staff must choose Yes or No for each web-entered number, with visible guidance that the farmer's own number or another person's number is needed; ODK, imports, and earlier rows remain accepted without this web-only answer. Relationship choices no longer offer Head or SELF, while stored head rows continue to display “Head of household”.
 - The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `d5dc819`). The import workbook is rebuilt at the new pin; its code

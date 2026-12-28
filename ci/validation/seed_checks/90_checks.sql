@@ -117,7 +117,7 @@ BEGIN
   END IF;
 END $$;
 
--- The seven required Yes/No questions are selects so false has an unambiguous
+-- The required Yes/No questions are selects so false has an unambiguous
 -- option. Consent keeps its required flag and original agreement wording.
 DO $$
 DECLARE
@@ -126,7 +126,7 @@ BEGIN
   SELECT string_agg(DISTINCT required.widget_id, ', ') INTO found
   FROM (VALUES
     ('consent_form'), ('has_national_id'), ('is_household_head'), ('is_psnp_user'),
-    ('knows_exact_birth_date'), ('has_personal_phone'), ('other_land_owner'), ('other_farmer_in_household')
+    ('knows_exact_birth_date'), ('other_land_owner'), ('other_farmer_in_household')
   ) AS required(widget_id)
   WHERE NOT EXISTS (
     SELECT 1 FROM public.g2p_register_sections s,
@@ -162,7 +162,7 @@ BEGIN
   WHERE s.section_id IN (SELECT pg_temp.oan_used_sections())
     AND w->>'widget-id' IN (
     'consent_form', 'has_national_id', 'is_household_head', 'is_psnp_user',
-    'knows_exact_birth_date', 'has_personal_phone', 'other_land_owner', 'other_farmer_in_household')
+    'knows_exact_birth_date', 'other_land_owner', 'other_farmer_in_household')
     AND (w->>'widget' <> 'select'
       OR w ? 'widget-data-format' AND (
         w->'widget-data-format' ? 'layout' OR w->'widget-data-format' ? 'booleanControlType'));
@@ -176,7 +176,7 @@ BEGIN
   WHERE s.section_id IN (SELECT pg_temp.oan_used_sections())
     AND w->>'widget-id' IN (
     'consent_form', 'has_national_id', 'is_household_head', 'is_psnp_user',
-    'knows_exact_birth_date', 'has_personal_phone', 'other_land_owner', 'other_farmer_in_household')
+    'knows_exact_birth_date', 'other_land_owner', 'other_farmer_in_household')
     AND NOT CASE WHEN w->>'widget-id' = 'consent_form' THEN
       w#>'{widget-data-source,options}' = '[{"label":"consent_agree","value":true}]'::jsonb
     ELSE
@@ -192,7 +192,7 @@ BEGIN
   WHERE s.section_id IN (SELECT pg_temp.oan_used_sections())
     AND w->>'widget-id' IN (
     'has_national_id', 'is_household_head', 'is_psnp_user', 'other_land_owner',
-    'knows_exact_birth_date', 'has_personal_phone', 'other_farmer_in_household')
+    'knows_exact_birth_date', 'other_farmer_in_household')
     AND (w->>'widget-required' IS DISTINCT FROM 'false' OR NOT (w->'widget-data-options'->'actions' @>
       jsonb_build_array(jsonb_build_object('action', 'require', 'condition', jsonb_build_object(
         'field', w->>'widget-data-path', 'operator', 'notEquals', 'value', '__required__')))));
@@ -997,6 +997,29 @@ BEGIN
   WHERE s.section_id IN ('farmer_membership', 'farmer_documents', 'farmer_photo');
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Fields that must be optional are required in the section metadata: %', found;
+  END IF;
+END $$;
+
+-- Has a personal phone is display-only in Personal information; the phone row
+-- remains the only place staff answer it, and the displayed value hides while empty.
+DO $$
+DECLARE
+  found text;
+BEGIN
+  SELECT string_agg(DISTINCT s.section_id || '.' || (w->>'widget-id'), ', ') INTO found
+  FROM public.g2p_register_sections s,
+    jsonb_path_query(s.section_ui_schema, 'lax $.** ? (@."widget-id" == "has_personal_phone")') w
+  WHERE s.section_id IN (SELECT pg_temp.oan_used_sections())
+    AND (s.section_id <> 'farmer_personal_details'
+      OR w->>'widget' <> 'select'
+      OR w->>'widget-label' IS DISTINCT FROM 'personal_phone_question'
+      OR w->>'widget-readonly' IS DISTINCT FROM 'true'
+      OR w->>'widget-required' IS DISTINCT FROM 'false'
+      OR w->'widget-data-options'->'actions' IS DISTINCT FROM jsonb_build_array(
+        jsonb_build_object('action', 'show', 'condition', jsonb_build_object(
+          'field', w->>'widget-data-path', 'operator', 'notEmpty'))));
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'Has a personal phone must be display-only and hidden while empty: %', found;
   END IF;
 END $$;
 

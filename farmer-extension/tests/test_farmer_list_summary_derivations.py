@@ -68,6 +68,17 @@ def test_no_phone_row_keeps_the_farmers_answer():
     assert farmer.has_personal_phone is False
 
 
+def test_changing_a_phone_row_changes_the_approved_farmer_value():
+    farmer = _farmer()
+    phone = _phone("PRIMARY", True)
+    asyncio.run(derivations.refresh_farmer(_Session(farmer, [], [phone]), "f-1"))
+    assert farmer.has_personal_phone is True
+
+    phone.is_own_phone = False
+    asyncio.run(derivations.refresh_farmer(_Session(farmer, [], [phone]), "f-1"))
+    assert farmer.has_personal_phone is False
+
+
 def test_plots_and_mobile_number_follow_the_rows():
     farmer = _farmer()
     phones = [SimpleNamespace(phone_type="MOBILE", phone_e164="+251911000001", phone_number="911000001"),

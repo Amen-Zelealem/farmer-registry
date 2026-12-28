@@ -57,7 +57,7 @@ export function seededEnglishTranslation(key: string): string {
     const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const match = sql.match(new RegExp(`"${escapedKey}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`));
     if (!match) throw new Error(`no English seed translation "${key}"`);
-    return JSON.parse(`"${match[1]}"`);
+    return JSON.parse(`"${match[1].replace(/''/g, "'")}"`);
 }
 
 /** Whether the seeded section is shared by the record and intake pages. */

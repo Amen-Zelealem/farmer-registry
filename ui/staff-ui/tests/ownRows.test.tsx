@@ -27,6 +27,7 @@ import IntakeFormSections from '@/features/intake-form/components/IntakeFormSect
 import { intakeNormalisedRecords } from '@/features/register/utils';
 import { installFarmerHead } from '@/oan/intake/householdHead';
 import { isAddedRow } from '@/oan/widgets/LandActionsWidget';
+import { withRequiredFields } from '@/oan/intake/ownRows';
 import { widget } from './definitions';
 
 type Row = Record<string, any>;
@@ -223,6 +224,21 @@ describe('a new row that lacks a required field', () => {
         page.sent().filter((row) => IDS.includes(row.internal_record_id)).forEach((row) => expect(row).not.toHaveProperty(field));
         expect(page.sent().find((row) => row.edit_action === 'ADD')![field]).toBe('x');
     });
+});
+
+it('does not add a missing is_own_phone to an API row because its requirement is conditional', () => {
+    const columns = widget('farmer_phones', 'phones_table')['widget-data-columns'] as Row[];
+    const row = { internal_record_id: 'synthetic-new-phone', edit_action: 'ADD', phone_type: 'primary', phone_number: '0912345678' };
+    expect(withRequiredFields(row, columns)).not.toHaveProperty('is_own_phone');
+});
+
+it('keeps the stored Head relationship when an old head member row is edited and saved', async () => {
+    const existing = { ...stored('members')[0], is_head: true, relationship_to_the_head: 'Head' };
+    const page = open('members', 'given', [existing]);
+    page.edit(0, { last_name: 'Edited' });
+    await page.next();
+    expect(page.sent()[0]).not.toHaveProperty('relationship_to_the_head');
+    expect(page.byId(existing.internal_record_id)?.relationship_to_the_head).toBe('Head');
 });
 
 describe('an answer changed from Yes to No', () => {

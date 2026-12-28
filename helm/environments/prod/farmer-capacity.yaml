@@ -1,0 +1,14 @@
+# Prod capacity, applied last after oan-helm's ATI values and the other prod layers (ci/deploy/deploy-prod.sh).
+# On prod's 30 GB farmer_registry the APIs' startup data migrations take 5 to 12 minutes, longer than the chart's
+# startup probe allows, so the pods were killed and restarted in a loop until the probe was widened. One celery worker
+# also fell behind. Both were set by hand on the 2026-12-24 upgrade (revision 12); keeping them here means a deploy
+# from this repository does not take them away again.
+registry:
+  celeryWorker:
+    replicaCount: 4
+  staffApi:
+    startupProbe:
+      failureThreshold: 90
+  partnerApi:
+    startupProbe:
+      failureThreshold: 90

@@ -5,45 +5,44 @@
 #
 #   KUBECONFIG=<prod kubeconfig> ci/deploy/deploy-prod.sh            # upgrade
 #   KUBECONFIG=<prod kubeconfig> DRY_RUN=1 ci/deploy/deploy-prod.sh  # server dry run, nothing applied
+#   BUILT_CHART_DIR=built-chart ...                                  # the chart a main build packaged, not the pin
 #
 # Values, in order: oan-helm's environments/ati at the pinned commit (the domain, the release's web addresses, its own
 # values), each checked against its sha256, then this repository's prod layers. The release must already exist and is
 # never moved to an older chart. Helm runs from a pinned image (the controller has no helm); --atomic rolls a failed
 # upgrade back, which restores images only: database changes made by the db-seed hook stay.
 set -euo pipefail
-: "${KUBECONFIG:?bind the prod kubeconfig (Jenkins credential prod-farmer-kubeconfig)}"
-export DELIVERY_ENVIRONMENT=prod HELM_NAMESPACE=farmer HELM_RELEASE=farmer-registry
-HELM_IMAGE=${HELM_IMAGE:-alpine/helm:3.19.0}
+source ci/deploy/prod-common.sh
 work=$(mktemp -d "$PWD/.prod-deploy.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-helm() {
-  docker run --rm --network host -u "$(id -u):$(id -g)" -e HOME=/tmp -e KUBECONFIG=/kubeconfig \
-    -v "$KUBECONFIG:/kubeconfig:ro" -v "$PWD:$PWD" -w "$PWD" "$HELM_IMAGE" "$@"
-}
 fetch() {  # fetch <url> <sha256> <path>
   curl -fsSL --retry 3 -o "$3" "$1"
   [ "$(sha256sum "$3" | cut -d' ' -f1)" = "$2" ] || { echo "STOP: $1 does not match its pinned sha256" >&2; exit 1; }
 }
 
-echo "== cluster"
-python3 - "$KUBECONFIG" "${KUBECONFIG_CREDENTIAL:-prod-farmer-kubeconfig}" <<'EOF'
-import sys
-import yaml
-sys.path.insert(0, 'ci')
-from environments import validate_cluster
-with open(sys.argv[1], encoding='utf-8') as config:
-    validate_cluster('prod', sys.argv[2], yaml.safe_load(config))
-print('   kubeconfig points at prod only')
-EOF
+check_cluster
 
 echo "== chart"
-python3 ci/deploy/oan_chart.py require-deployable prod > /dev/null
 pin=ci/deploy/oan-chart-prod.json
-version=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version'])" "$pin")
-digest=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['sha256'])" "$pin")
-chart="$work/openg2p-farmer-registry-$version.tgz"
-fetch "$(python3 ci/deploy/oan_chart.py url)" "$digest" "$chart"
+if [ -n "${BUILT_CHART_DIR:-}" ]; then
+  # A main build (ci/pipelines/main.groovy) deploys the chart it packaged: its pin.json replaces the chart part of the
+  # committed pin for every oan_chart.py call below (ci/deploy/oan_chart.py profile); the ATI values stay pinned.
+  export OAN_BUILT_CHART_PIN="$BUILT_CHART_DIR/pin.json"
+  archives=("$BUILT_CHART_DIR"/openg2p-farmer-registry-*.tgz)
+  [ "${#archives[@]}" = 1 ] && [ -f "${archives[0]}" ] ||
+    { echo "STOP: $BUILT_CHART_DIR must hold exactly one openg2p-farmer-registry archive" >&2; exit 1; }
+  python3 ci/deploy/oan_chart.py require-deployable prod > /dev/null
+  version=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version'])" "$OAN_BUILT_CHART_PIN")
+  chart="$work/openg2p-farmer-registry-$version.tgz"
+  cp "${archives[0]}" "$chart"
+else
+  python3 ci/deploy/oan_chart.py require-deployable prod > /dev/null
+  version=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version'])" "$pin")
+  digest=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['sha256'])" "$pin")
+  chart="$work/openg2p-farmer-registry-$version.tgz"
+  fetch "$(python3 ci/deploy/oan_chart.py url)" "$digest" "$chart"
+fi
 python3 ci/deploy/oan_chart.py verify "$chart"
 
 echo "== values"
@@ -57,7 +56,7 @@ while read -r url sha; do
   flags+=(-f "$file")
   echo "   $url"
 done < <(python3 ci/deploy/oan_chart.py values-files prod)
-for layer in farmer-location farmer-dci-signing farmer-identity; do
+for layer in farmer-location farmer-dci-signing farmer-identity farmer-capacity; do
   flags+=(-f "helm/environments/prod/$layer.yaml")
   echo "   helm/environments/prod/$layer.yaml"
 done

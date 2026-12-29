@@ -53,6 +53,8 @@ registry:
       tag: 262e0d949a99@sha256:5307b599b6218bac8a406b9428f64f0eaf3e6d5153f620e74eb42a5c6323b6cb
     iamPublicUrl: 'https://staff-iam.{{ .Values.global.baseDomain }}'
     envVars:
+      # Milliseconds. Longer than the 1 hour the ingress keeps idle connections, so it never reuses a closed one.
+      KEEP_ALIVE_TIMEOUT: '3660000'
       COOKIE_DOMAIN: '.{{ .Values.global.baseDomain }}'
       IAM_URL: 'https://staff-iam.{{ .Values.global.baseDomain }}'
       KEYCLOAK_LOGOUT_URL: 'https://keycloak.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/logout'

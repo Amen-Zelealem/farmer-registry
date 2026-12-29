@@ -51,6 +51,19 @@ in [`Jenkinsfile.operator`](../Jenkinsfile.operator). They need protected rehear
 [merge through develop and staging](operations/merge-develop-staging.md) and
 [staging upgrade](operations/staging-upgrade.md).
 
+### Promote button
+
+Instead of merging the promotion pull request, run **Promote branch** in Actions with its number. It takes only an open
+pull request of this repository from `develop` to `staging` or from `staging` to `main`, wants the latest run of every
+workflow on its last commit to be green, and then moves the target branch to exactly that commit, without a merge
+commit. It never forces.
+
+- It refuses when the target branch has commits that the source branch lacks, and names them. A pull request merged with
+  a merge commit leaves such a commit: bring the target branch back into the source branch first.
+- It refuses when the commit has no check at all.
+- The move starts no GitHub workflow that runs on a push.
+- A promotion that GitHub refuses because it changes a workflow file has to be pushed by hand.
+
 ### Production
 
 Production is ATI's oan-cluster, release `farmer-registry` in namespace `farmer`

@@ -184,6 +184,8 @@ the git log and the pull requests.
 
 ### Fixed
 
+- The ARTI logo in the staff portal header shows 32 px tall and no longer overflows the header: openg2p-data is
+  pinned to `228300d` (its PR #120; was `7c216d4`).
 - An "Other" answer reads "Other", not "Other relative" (Gender, and any list or location whose value is
   "Other"). The translation of the code "Other" was the relationship's "Other relative"; the relationship to the
   head now shows Master Data's own name, "Other", as Gen1 and ODK do.

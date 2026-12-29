@@ -27,12 +27,12 @@ COPY docker/db-seed/reporting_views.sql /seed/reporting_views.sql
 # at /openg2p-data; this one checks out the OAN copy at a pinned commit in its place:
 # the ETH-OAN pack's farm facts (samples/farms.json), the sample profile photos
 # (samples/photos/<individual_id>.webp) and the OAN theme. The sample
-# people come from Master Data's API. 7c216d4 is the merge commit of openg2p-data
-# PR #119 on develop (the ARTI logo and tab icon); it includes the "Other" woreda
+# people come from Master Data's API. 228300d is the merge commit of openg2p-data
+# PR #120 on develop (the ARTI logo and tab icon); it includes the "Other" woreda
 # and kebele units of #118, the Gen1 geography of #97 and the Gen1 codes of #94, the pack
 # Master Data is seeded from, so the sample people's places are known.
 ARG OPENG2P_DATA_REPO=https://github.com/Centre-for-Open-Societal-Systems/openg2p-data.git
-ARG OPENG2P_DATA_REF=7c216d41fb4dae2e38d6a64c3d52fee8a9d9ddd5
+ARG OPENG2P_DATA_REF=228300d696762b68c66a2f0c8ae4ea00a1796cc6
 RUN rm -rf /openg2p-data && mkdir -p /openg2p-data && cd /openg2p-data \
     && git init -q && git remote add origin ${OPENG2P_DATA_REPO} \
     && git fetch -q --depth 1 origin ${OPENG2P_DATA_REF} && git checkout -q FETCH_HEAD \

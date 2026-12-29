@@ -98,7 +98,7 @@ BEGIN
   -- Read-only and required settings, by section and widget-id.
   SELECT string_agg(c.section_id || '.' || c.wid, ', ') INTO found
   FROM (VALUES
-    ('farmer_reference_id', 'odk_farmer_id', 'readonly'), ('farmer_ids', 'pula_id', 'readonly'),
+    ('farmer_reference_id', 'odk_farmer_id', 'readonly'), ('farmer_import_information', 'pula_id', 'readonly'),
     ('farmer_personal_details', 'birth_date_ec', 'readonly'),
     ('farmer_membership', 'farmer_cluster_role', 'editable'),
     ('farmer_membership', 'primary_cooperative_name', 'optional'),

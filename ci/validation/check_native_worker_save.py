@@ -149,7 +149,7 @@ async def save_probe(Engine, task):
         # the other farmers question in the household information row (one Household record).
         # The photo is in National ID Information (the identity row), where ingestion puts it too.
         # Identity, Import Information and Enumerator only show, read-only, fields of the Farmer record.
-        # The reference ID travels in the identity row; the Identity section shows it.
+        # The reference ID travels in the identity row; Import Information shows it.
         # Documents and farm inputs are not on the form: the ODK template (odk_to_farmer_intake.j2) leaves them out.
         expect(sorted(bound), sorted([s for s in SECTIONS if s not in ("farmer_documents", "farmer_farm_inputs_intake")] + ["farmer_gps_location",
                                                        "household_other_farmers", "farmer_ids",

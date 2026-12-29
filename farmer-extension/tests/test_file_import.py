@@ -1,6 +1,7 @@
 """The native "Import from file" menu for the Farmer intake form: its own file-import data model whose key paths,
 pass-through pattern and Jinja template take one flat CSV or Excel row (docs/file-import.md). The ODK model is not
 touched."""
+import ast
 import json
 import re
 from pathlib import Path
@@ -23,7 +24,7 @@ SEED = ('data-models/data_models.sql', 'registry-inbound-message-rules/incoming_
         'register-metadata/g2p_registry_documents.sql', 'registry-inbound-message-rules/incoming_templates.sql')
 REQUIRED = {'first_name', 'last_name', 'gender', 'is_household_head'}
 BASE = {'first_name': 'Sample', 'last_name': 'Farmer', 'gender': 'MALE', 'is_household_head': 'yes'}
-SECTIONS = ("farmer_household_lookup", "farmer_identity", "farmer_personal_details", "farmer_photo", "farmer_phones",
+SECTIONS = ("farmer_household_lookup", "farmer_identity", "farmer_personal_details", "farmer_phones",
             "farmer_socio_economic_health", "household_information", "hh_members", "farmer_location", "farmer_lands",
             "farmer_crops_intake", "farmer_livestock_intake", "farmer_membership")
 
@@ -39,6 +40,60 @@ def render(row):
 
 def header():
     return (REPO / 'import-templates' / 'farmer_intake_import_template.csv').read_text(encoding='utf-8').strip().split(',')
+
+
+def intake_templates():
+    documents = {doc_id: filename for doc_id, filename in re.findall(
+        r"\('([^']+)','([^']+\.j2)','templates','[^']+'", sql('register-metadata', 'g2p_registry_documents.sql'))}
+    models = {model: form_id for model, form_id in re.findall(
+        r"\('(?:[^']+)','([^']+)','(?:[^']+)','([^']+)'", sql(
+            'registry-inbound-message-rules', 'incoming_model_semantic_patterns.sql'))}
+    tabs = {tab_id: form_id for tab_id, form_id in re.findall(
+        r"\('([^']+)','([^']+)','[^']+',\d+\)", sql('register-metadata', 'g2p_intake_form_ui_tabs.sql'))}
+    sections = {section_id: mnemonic for _, section_id, mnemonic in re.findall(
+        r"\('([^']+)','([^']+)','[^']+',(?:TRUE|FALSE),'([^']+)'",
+        sql('register-metadata', 'g2p_register_sections.sql'))}
+    form_sections = {}
+    for _, tab_id, section_id, _ in re.findall(
+            r"\('([^']+)','([^']+)','([^']+)',\s*(\d+)\)",
+            sql('register-metadata', 'g2p_intake_form_ui_tab_sections.sql')):
+        if tab_id in tabs:
+            form_sections.setdefault(tabs[tab_id], set()).add(sections[section_id])
+    templates = re.findall(
+        r"\('([^']+)','[^']+','([^']+)','([^']+)'", sql(
+            'registry-inbound-message-rules', 'incoming_templates.sql'))
+    return [(documents[doc_id], models[model]) for _, model, doc_id in templates
+            if doc_id in documents and model in models and models[model] in form_sections]
+
+
+@pytest.mark.parametrize('filename,form_id', intake_templates())
+def test_intake_templates_send_only_sections_on_their_seeded_form(filename, form_id):
+    section_mnemonics = {section_id: mnemonic for _, section_id, mnemonic in re.findall(
+        r"\('([^']+)','([^']+)','[^']+',(?:TRUE|FALSE),'([^']+)'",
+        sql('register-metadata', 'g2p_register_sections.sql'))}
+    form_section_ids = set()
+    tabs_sql = sql('register-metadata', 'g2p_intake_form_ui_tabs.sql')
+    tab_ids = {tab for tab, form in re.findall(r"\('([^']+)','([^']+)'", tabs_sql) if form == form_id}
+    for _, tab_id, section, _ in re.findall(
+            r"\('([^']+)','([^']+)','([^']+)',\s*(\d+)\)",
+            sql('register-metadata', 'g2p_intake_form_ui_tab_sections.sql')):
+        if tab_id in tab_ids:
+            form_section_ids.add(section)
+    form_sections = {section_mnemonics[section] for section in form_section_ids}
+    # What the ODK transform writes and the connectors may send, farm inputs and documents included: the
+    # template has to leave out what this form does not have.
+    transform = (ROOT / 'odk' / 'transform.py').read_text(encoding='utf-8')
+    ingested = ast.literal_eval(re.search(r'^SECTIONS = (\(.*?\))$', transform, re.M | re.S).group(1))
+    template = (ROOT / 'templates' / filename).read_text(encoding='utf-8')
+    expanded = ({**BASE} if 'file_import' in filename else
+                {'oan_intake_sections': {section: [] for section in ingested}})
+    sent = json.loads(Environment().from_string(template).render(expanded=expanded))
+    assert set(sent) <= form_sections, f'{filename} sends sections absent from form {form_id}'
+
+
+def test_retired_photo_attachments_are_removed_for_upgraded_databases():
+    retired = (ROOT / 'data_migrations' / '22_retired_rows.sql').read_text(encoding='utf-8')
+    assert "'farmer_migration_intake__farmer_photo', 'farmer_intake__farmer_photo'" in retired
 
 
 def test_import_configuration_has_a_fixed_id_and_points_at_the_form_own_data_model():
@@ -268,6 +323,6 @@ def test_a_minimal_row_sends_one_record_in_every_single_record_section():
     # 'farmer_documents' must contain exactly one record"), so these sections always carry one, as the
     # ODK intake sends them; an empty answer is an empty record.
     result = render({**BASE, 'is_household_head': 'no'})
-    for section in ('farmer_household_lookup', 'farmer_identity', 'farmer_personal_details', 'farmer_photo',
+    for section in ('farmer_household_lookup', 'farmer_identity', 'farmer_personal_details',
                     'farmer_socio_economic_health', 'farmer_location', 'farmer_membership'):
         assert len(result[section]) == 1, section

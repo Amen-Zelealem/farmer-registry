@@ -1,32 +1,13 @@
 import logging
-from datetime import date
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 
-
-from .domain_validation_utils import as_float, fallback_record_name, parse_date, validation_error
+from .domain_validation_utils import fallback_record_name
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
 
-
-
 class G2PRegisterDomainServiceLand(G2PRegisterDomainService):
-    async def validate_domain_attributes(self, records: list[dict]):
-        for record in records:
-            self._validate_land_size(record)
-            self._validate_year_of_acquisition(record)
-
-    def _validate_land_size(self, record: dict) -> None:
-        land_size = as_float(record.get("land_size"))
-        if land_size is not None and land_size <= 0:
-            validation_error("land_size must be greater than zero when provided")
-
-    def _validate_year_of_acquisition(self, record: dict) -> None:
-        year_of_acquisition = parse_date(record.get("year_of_acquisition"))
-        if year_of_acquisition is not None and year_of_acquisition > date.today():
-            validation_error("year_of_acquisition must not be in the future")
-
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
         _logger.info("Constructing search text for land")
 

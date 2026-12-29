@@ -112,8 +112,8 @@ def test_missing_household_fields_are_listed_by_label():
 
 
 def test_a_language_rewords_by_key():
-    words = {"upstream_land_size": "Land Size: enter more than 0"}
-    assert reword("land_size must be greater than zero when provided", words) == "Land Size: enter more than 0"
+    words = {"upstream_poverty_score": "Poverty Score: enter 0 to 100"}
+    assert reword("poverty_score must be between 0 and 100 when provided", words) == "Poverty Score: enter 0 to 100"
 
 
 def test_an_unknown_message_is_left_as_it_is():

@@ -6565,7 +6565,10 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_personal_phone",
-       "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_personal_phone", "operator": "notEmpty"}}]},
+       "widget-data-options": {"actions": [
+        {"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_personal_phone", "operator": "notEmpty"}},
+        {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.has_personal_phone", "operator": "notEquals", "value": "__never__"}}
+       ]},
        "widget-data-source": {"type": "static", "options": [{"label": "YES", "value": true}, {"label": "NO", "value": false}]}
       }
      ],

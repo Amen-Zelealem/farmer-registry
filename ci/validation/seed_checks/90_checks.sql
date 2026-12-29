@@ -1017,7 +1017,9 @@ BEGIN
       OR w->>'widget-required' IS DISTINCT FROM 'false'
       OR w->'widget-data-options'->'actions' IS DISTINCT FROM jsonb_build_array(
         jsonb_build_object('action', 'show', 'condition', jsonb_build_object(
-          'field', w->>'widget-data-path', 'operator', 'notEmpty'))));
+          'field', w->>'widget-data-path', 'operator', 'notEmpty')),
+        jsonb_build_object('action', 'disable', 'condition', jsonb_build_object(
+          'field', w->>'widget-data-path', 'operator', 'notEquals', 'value', '__never__'))));
   IF found IS NOT NULL THEN
     RAISE EXCEPTION 'Has a personal phone must be display-only and hidden while empty: %', found;
   END IF;

@@ -111,7 +111,22 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
   "noOptionsFound": "No options found",
   "sectionModified": "Modified",
   "searchPlaceholder": "Search...",
-  "supportedDocuments": "Supporting Documents"
+  "supportedDocuments": "Supporting Documents",
+  "clear": "Clear",
+  "dateMustBeInFuture": "Date must be in the future",
+  "dateMustBeInPast": "Date must be in the past",
+  "dateMustBeOnOrAfter": "Date must be on or after {date}",
+  "dateMustBeOnOrBefore": "Date must be on or before {date}",
+  "day": "Day",
+  "gregorian": "Gregorian",
+  "gregorianValue": "(Gregorian): {date}",
+  "month": "Month",
+  "nextLabel": "Next {label}",
+  "new": "New",
+  "old": "Old",
+  "openCalendar": "Open calendar",
+  "previousLabel": "Previous {label}",
+  "year": "Year"
  },
  "due_at": "Due at",
  "errors": {

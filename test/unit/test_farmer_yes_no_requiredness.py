@@ -151,16 +151,21 @@ def test_personal_phone_is_display_only_and_the_row_is_the_single_intake_questio
                  if widget.get("widget-id") == "phones_table")
     own_phone = next(column for column in table["widget-data-columns"] if column["column-key"] == "is_own_phone")
 
+    # SectionRenderer clears widget-readonly in an editable section; the disable action
+    # remains active for the UI while the schema still permits saves of other fields.
+    assert personal["section_ui_schema"]["section-editable"] is True
     assert personal_widget["widget-readonly"] is True
     assert personal_widget["widget-required"] is False
     assert personal_widget["widget-label"] == "personal_phone_question"
     english = next(row for row in definitions.rows("registry_languages") if row["language_code"] == "en")
     labels = {**english["core_translation"], **english["domain_translation"]}
     assert labels[personal_widget["widget-label"]] == "Has a personal phone"
-    assert personal_widget["widget-data-options"]["actions"] == [{
-        "action": "show",
-        "condition": {"field": personal_widget["widget-data-path"], "operator": "notEmpty"},
-    }]
+    assert personal_widget["widget-data-options"]["actions"] == [
+        {"action": "show", "condition": {"field": personal_widget["widget-data-path"], "operator": "notEmpty"}},
+        {"action": "disable", "condition": {
+            "field": personal_widget["widget-data-path"], "operator": "notEquals", "value": "__never__",
+        }},
+    ]
     assert integrity.required_problems(
         [section_for(personal, "has_personal_phone")],
         {personal["section_register_id"]: [{}]}, {}, saving=True,

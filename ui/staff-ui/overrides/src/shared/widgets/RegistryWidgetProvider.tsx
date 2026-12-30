@@ -18,6 +18,7 @@ import { installServerNotice } from '@/oan/intake/serverNotice';
 import { installSubmitOnce } from '@/oan/intake/submitOnce';
 import { intakeText } from '@/oan/intake/text';
 import { withExcludedValues } from '@/oan/widgets/excludedValues';
+import { installDateEntry } from '@/oan/widgets/dateEntry';
 
 type RegistryWidgetProviderProps = ComponentProps<typeof WidgetProvider>;
 type Store = Parameters<typeof installNextGuard>[1];
@@ -53,11 +54,13 @@ export function RegistryWidgetProvider({
   const translate = useMemo(() => intakeText(translations as never), [translations]);
   const translateRef = useRef(translate);
   translateRef.current = translate;
+  // Wrap setError before WidgetProvider renders any registered widget.
+  if (store) installDateEntry(store);
   useEffect(() => {
     if (!store || !rootRef.current) return undefined;
     currentStore = store;
     installServerNotice(() => currentStore, () => translateRef.current);
-    installSubmitOnce();
+    installSubmitOnce(rootRef.current, store);
     const remove = installNextGuard(rootRef.current, store, (key) => translateRef.current(key));
     const removeHead = installFarmerHead(rootRef.current, store as never);
     return () => {

@@ -56,7 +56,7 @@ while read -r url sha; do
   flags+=(-f "$file")
   echo "   $url"
 done < <(python3 ci/deploy/oan_chart.py values-files prod)
-for layer in farmer-location farmer-dci-signing farmer-identity farmer-capacity; do
+for layer in farmer-location farmer-dci-signing farmer-identity farmer-outgestion farmer-capacity; do
   flags+=(-f "helm/environments/prod/$layer.yaml")
   echo "   helm/environments/prod/$layer.yaml"
 done

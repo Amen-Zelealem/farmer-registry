@@ -120,5 +120,5 @@ def test_is_pinned_image_without_a_commit_takes_any_commit12_tag_of_the_old_name
     assert image_names.is_pinned_image(HOST + "/openg2p/farmer-registry/celery:0123456789ab" + DIGEST, "celery")
 
 
-def test_a_main_build_is_tagged_main():
-    assert image_names.tag("main", 3) == image_names.chart_version() + "-main.3"
+def test_a_main_build_is_tagged_as_a_release_candidate():
+    assert image_names.tag("rc", 3) == image_names.chart_version() + "-rc.3"

@@ -209,6 +209,24 @@ def test_a_main_build_is_packaged_for_prod(tmp_path):
     assert package.target_environment({"BRANCH_NAME": "develop"}) == ("dev", "environments/dev/values/farmer.yaml")
     archive = tmp_path / "chart.tgz"
     archive.write_bytes(b"chart")
-    version = names.chart_version() + "-main.3"
+    version = names.chart_version() + "-rc.3"
     assert package.pin(archive, version, {"BRANCH_NAME": "main"})["environment"] == "prod"
     assert package.pin(archive, version)["environment"] == "dev"
+
+
+@pytest.mark.parametrize("branch, extra", [("main", ["--release-candidate"]), ("develop", [])])
+def test_only_a_main_build_publishes_as_a_release_candidate(tmp_path, monkeypatch, branch, extra):
+    import sys
+    sys.path.insert(0, str(ROOT / "ci/deploy"))
+    package = module("package_chart", "ci/deploy/package_chart.py")
+    output = tmp_path / "built-chart"
+    output.mkdir()
+    archive = output / "openg2p-farmer-registry-1.0.16-x.7.tgz"
+    archive.write_bytes(b"chart")
+    monkeypatch.setattr(package, "OUTPUT", output)
+    monkeypatch.setattr(package, "fetch_publisher", lambda work: tmp_path)
+    calls = []
+    monkeypatch.setattr(package.subprocess, "run",
+                        lambda command, env: calls.append(command) or type("Done", (), {"returncode": 0})())
+    assert package.publish_build({"BRANCH_NAME": branch, "GH_TOKEN": "t"}, tmp_path) == 0
+    assert calls == [[sys.executable, str(tmp_path / "publish_chart.py"), str(archive)] + extra]

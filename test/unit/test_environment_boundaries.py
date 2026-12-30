@@ -133,7 +133,7 @@ def test_prod_capacity_layer_keeps_the_live_overrides():
 def test_prod_capacity_layer_is_applied_last_by_deploy_and_by_the_pin_check():
     for path in ("ci/deploy/deploy-prod.sh", "ci/validation/check_prod_pin.sh"):
         text = (ROOT / path).read_text(encoding="utf-8")
-        assert "farmer-location farmer-dci-signing farmer-identity farmer-capacity" in text, path
+        assert "farmer-location farmer-dci-signing farmer-identity farmer-outgestion farmer-capacity" in text, path
 
 
 def test_prod_deploy_takes_a_built_chart_and_still_verifies_it():
@@ -164,7 +164,7 @@ def test_main_builds_deploys_on_the_controller_and_publishes_after_the_deploy():
     assert 'BUILT_CHART_DIR="$PWD/built-chart"' in deploy
     assert "input " not in p                                                  # no manual approval
     assert "ati-prod-deploy" not in p.split("stage('Deploy prod')", 1)[0]     # build never on the controller
-    assert "bash ci/build/publish-images.sh" in p and "image_names.py tag main" in p
+    assert "bash ci/build/publish-images.sh" in p and "image_names.py tag rc" in p
     publish = p.split("stage('Publish chart')", 1)[1]
     assert "catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE')" in publish
     assert "ci/deploy/package_chart.py publish" in publish

@@ -1,6 +1,7 @@
 // A push to main delivers prod (ATI's oan-cluster, helm/environments/prod): it builds the images from main's tree as
-// <version>-main.<BUILD_NUMBER>, pushes them to ECR, packages the chart with them, deploys that chart to prod after a
-// server dry run, and publishes the same archive to oan-helm repository/main/. main is updated only by merging
+// <version>-rc.<BUILD_NUMBER> (a release candidate: oan-helm docs/chart-channels.md), pushes them to ECR, packages the
+// chart with them, deploys that chart to prod after a server dry run, and publishes the same archive to oan-helm
+// repository/main/. main is updated only by merging
 // staging, so the tree is one develop and staging already ran; the approved pull request is the approval.
 // The operator actions prod-dry-run and prod-deploy (ci/pipelines/operator.groovy) stay for the pinned chart.
 def call() {
@@ -33,7 +34,7 @@ def call() {
                         env.SOURCE_COMMIT = sh(returnStdout: true, script: 'git rev-parse --verify HEAD').trim()
                         if (!(env.SOURCE_COMMIT ==~ /[0-9a-f]{40}/)) { error('Invalid source commit') }
                         env.IMAGE_TAG = sh(returnStdout: true,
-                            script: 'python3 ci/deploy/image_names.py tag main "$BUILD_NUMBER"').trim()
+                            script: 'python3 ci/deploy/image_names.py tag rc "$BUILD_NUMBER"').trim()
                         // ci/delivery.py publication records the action; a main build always deploys.
                         env.DELIVERY_ACTION = 'deploy'
                         currentBuild.description = 'Prod ' + env.IMAGE_TAG

@@ -1,5 +1,5 @@
 import { type ComponentType, createElement } from 'react';
-import { FileInputWidget, HeaderSectionWidget, ParentLookupWidget, TextInputWidget, widgetRegistry } from '@openg2p/registry-widgets';
+import { FileInputWidget, HeaderSectionWidget, ParentLookupWidget, TextInputWidget, useBaseWidget, useWidgetContext, widgetRegistry } from '@openg2p/registry-widgets';
 import { AGE_FROM_BIRTH_DATE_WIDGET, AgeFromBirthDateWidget } from './AgeFromBirthDateWidget';
 import { ColumnHeadingWidget } from './ColumnHeadingWidget';
 import { DOCUMENT_SLOT_VARIANT, DOCUMENTS_VARIANT, DocumentsWidget } from './DocumentsWidget';
@@ -18,6 +18,41 @@ import { PARCEL_SHAPE_VARIANT, ParcelShapeWidget } from './ParcelShapeWidget';
 import { installCalendarPopupPlacement } from './calendarPopup';
 import { installPanelSpacing } from './panelSpacing';
 import { recordWidgetConfigs } from '../intake/widgetConfigs';
+
+const CODED_READONLY_TEXT_VARIANT = 'oan-coded-readonly-text';
+
+function CodedReadonlyTextWidget(props: Props) {
+    const { value } = useBaseWidget({ config: props.config as never });
+    const { t } = useWidgetContext();
+    const prefix = String(props.config[CODED_READONLY_TEXT_VARIANT] ?? '');
+    if (value === null || value === undefined || value === '' || !prefix) {
+        return createElement(TextInputWidget, props as never);
+    }
+    const code = String(value);
+    let translated = prefix + code;
+    try {
+        translated = t?.(prefix + code, { defaultValue: prefix + code }) ?? prefix + code;
+    } catch {
+        translated = prefix + code;
+    }
+    if (translated === prefix + code) return createElement(TextInputWidget, props as never);
+    const label = String(props.config['widget-label'] ?? '');
+    let shownLabel = label;
+    try {
+        shownLabel = t?.(label, { defaultValue: label }) ?? label;
+    } catch {
+        shownLabel = label;
+    }
+    return createElement('div', { className: 'mb-[10px] TextDisplayWidget' },
+        createElement('div', { className: 'flex flex-col sm:flex-row sm:items-start' },
+            shownLabel && createElement('div', {
+                className: 'text-base owt-field-label font-medium md:min-w-[120px] sm:pr-4 mb-1 sm:mb-0',
+                style: { fontFamily: 'Roboto, sans-serif' },
+                title: shownLabel,
+            }, `${shownLabel}:`),
+            createElement('div', { className: 'flex-1' },
+                createElement('div', { className: 'text-base owt-text font-medium', title: translated }, translated))));
+}
 
 // The farmer photo is a "header-section" widget in the section metadata, so the
 // widget package leaves its "imageUrl" path out of the saved records
@@ -52,6 +87,7 @@ widgetRegistry.register({ widget: 'file', component: FileOrVariant });
 // location (LocationOtherWidget). Every other text widget is upstream's.
 function TextOrVariant(props: Props) {
     if (props.config['widget-variant'] === LOCATION_OTHER_VARIANT) return createElement(LocationOtherWidget, props as never);
+    if (props.config['widget-variant'] === CODED_READONLY_TEXT_VARIANT) return createElement(CodedReadonlyTextWidget, props);
     return createElement(TextInputWidget, props as never);
 }
 

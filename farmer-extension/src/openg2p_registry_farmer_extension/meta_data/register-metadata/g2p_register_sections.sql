@@ -4866,6 +4866,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "widget-label": "fayda_response",
          "widget-readonly": true,
+         "widget-variant": "oan-coded-readonly-text",
+         "oan-coded-readonly-text": "fayda_response_",
          "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.fayda_response",
        "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.fayda_response", "operator": "notEquals", "value": "__never__"}}]}
         },

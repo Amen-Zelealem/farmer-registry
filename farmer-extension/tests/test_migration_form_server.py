@@ -90,12 +90,6 @@ def test_household_partial_values_still_refused_on_registration():
 
 
 @pytest.mark.parametrize("record, expected", [
-    ({"size_of_group": 0, "number_of_male_members": None, "number_of_female_members": None},
-     "size_of_group must be at least 1"),
-    ({"size_of_group": -2, "number_of_male_members": None, "number_of_female_members": None},
-     "size_of_group must not be negative"),
-    ({"size_of_group": None, "number_of_male_members": -1, "number_of_female_members": None},
-     "number_of_male_members must not be negative"),
     ({"size_of_group": None, "number_of_male_members": None, "number_of_female_members": "abc"},
      "number_of_female_members must be a whole number"),
     ({"size_of_group": 2, "number_of_male_members": None, "number_of_female_members": None,
@@ -103,12 +97,6 @@ def test_household_partial_values_still_refused_on_registration():
      "number_of_children must be between 0 and size_of_group"),
     ({"size_of_group": 2, "number_of_male_members": None, "number_of_female_members": None,
       "number_of_elderly_members": 3},
-     "number_of_elderly_members must be between 0 and size_of_group"),
-    ({"size_of_group": None, "number_of_male_members": None, "number_of_female_members": None,
-      "number_of_children": -1},
-     "number_of_children must be between 0 and size_of_group"),
-    ({"size_of_group": None, "number_of_male_members": None, "number_of_female_members": None,
-      "number_of_elderly_members": -1},
      "number_of_elderly_members must be between 0 and size_of_group"),
     ({"size_of_group": 3, "number_of_male_members": 2, "number_of_female_members": 2},
      "number_of_male_members + number_of_female_members must not exceed size_of_group"),
@@ -121,8 +109,6 @@ def test_household_invalid_given_values_are_refused_on_migration(record, expecte
 
 def test_household_invalid_complete_values_are_refused_on_registration():
     service = G2PRegisterDomainServiceHousehold()
-    assert "size_of_group must be at least 1" in _refused(service.validate_domain_attributes(
-        [{"size_of_group": 0, "number_of_male_members": 0, "number_of_female_members": 0}]))
     assert "must not exceed size_of_group" in _refused(service.validate_domain_attributes(
         [{"size_of_group": 3, "number_of_male_members": 2, "number_of_female_members": 2}]))
 

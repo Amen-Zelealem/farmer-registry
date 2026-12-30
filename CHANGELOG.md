@@ -22,6 +22,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- File imports no longer send the retired Farmer photo intake section.
 - Personal information displays “Has a personal phone” as a read-only value derived from the phone rows; staff answer it once on each phone row.
 - ODK and file import store the farmer's location hierarchy as an object, and search responses safely omit legacy text values.
 - Phone rows no longer default “Has personal phone” to Yes. Staff must choose Yes or No for each web-entered number, with visible guidance that the farmer's own number or another person's number is needed; ODK, imports, and earlier rows remain accepted without this web-only answer. Relationship choices no longer offer Head or SELF, while stored head rows continue to display “Head of household”.
@@ -61,7 +62,8 @@ the git log and the pull requests.
   Farmer's language; new `oan-heading` widget) and the labels First name, Father's name, Grandfather's name.
 - The Farmer record no longer shows the Fayda ID verification card (the platform's id-authentication: no
   authentication service is set up for it; its definition stays, 22_retired_rows.sql takes it off existing
-  databases). PSUT is shown in the Data migration related fields, not in Identity.
+  databases). PSUT is shown in Identity, where staff can edit it. Pula ID and the two ODK ACK IDs are shown in
+  Import Information, read-only and only when they have a value.
 - "Is there any other farmer in the household who has separate land?" is always shown and asked of every farmer
   (Yes or No, required on Farmer registration, optional on the data migration form); it was shown only once the
   farmer answered Yes to being the household head.

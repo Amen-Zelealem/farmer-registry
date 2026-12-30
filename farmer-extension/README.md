@@ -48,7 +48,7 @@ Following OpenG2P's review of the previous registry:
 
 - Identifiers are attributes of the farmer, not a table or a section: the Fayda
   ID is the 16-digit FAN, held in upstream's `foundational_id`, beside `rid`,
-  `odk_farmer_id`, `pula_id` and the Gen 1 `psut` in personal identification.
+  the Gen 1 `psut` in Identity, and `odk_farmer_id`, `pula_id` and `odk_member_id` in Import Information.
   The 12-digit FIN is kept in `fin` for migrated data only: Ethiopia follows the
   FAN, and `fin` is on no screen. The Fayda ID is typed on the intake form and
   verified on the record with the platform's `id-authentication` widget (see

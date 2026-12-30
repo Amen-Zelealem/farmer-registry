@@ -492,6 +492,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.size_of_group",
+       "widget-data-validation": {"min": 1},
        "widget-data-format": {"minimum": 1, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","},
        "widget-data-helptext": "size_of_group_helptext"
       },
@@ -503,6 +504,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_children",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
@@ -519,6 +521,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_female_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       },
       {
@@ -529,6 +532,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_male_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
@@ -545,6 +549,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_elderly_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       },
       {
@@ -1022,6 +1027,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.size_of_group",
+       "widget-data-validation": {"min": 1},
        "widget-data-format": {"minimum": 1, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","},
        "widget-data-helptext": "size_of_group_helptext"
       },
@@ -1033,6 +1039,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_children",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
@@ -1049,6 +1056,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_male_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       },
       {
@@ -1059,6 +1067,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_female_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
@@ -1216,30 +1225,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.legacy_id",
          "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "9055ab43-c85d-4833-bd00-ca657bb72644.legacy_id", "operator": "notEquals", "value": "__never__"}}]}
-        },
-        {
-         "widget": "text",
-         "widget-id": "ids_psut",
-         "widget-type": "input",
-         "widget-label": "psut",
-         "widget-readonly": true,
-         "widget-required": false,
-         "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut",
-         "widget-data-validation": {
-          "maxLength": 100
-         },
-         "widget-data-options": {
-          "actions": [
-           {
-            "action": "disable",
-            "condition": {
-             "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut",
-             "operator": "notEquals",
-             "value": "__never__"
-            }
-           }
-          ]
-         }
         }
        ],
        "panel-id": "farmer_data_migration_col_1",
@@ -1461,75 +1446,15 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
      "widgets": [
       {
        "widget": "text",
-       "widget-id": "pula_id",
+       "widget-id": "ids_psut",
        "widget-type": "input",
-       "widget-label": "pula_id",
-       "widget-readonly": true,
+       "widget-label": "psut",
        "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.pula_id",
-       "widget-data-options": {
-        "actions": [
-         {
-          "action": "disable",
-          "condition": {
-           "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.pula_id",
-           "operator": "notEquals",
-           "value": "__never__"
-          }
-         }
-        ]
-       }
-      },
-      {
-       "widget": "text",
-       "widget-id": "ids_odk_farmer_id",
-       "widget-type": "input",
-       "widget-label": "ids_farmer_odk_ack_id",
-       "widget-readonly": true,
-       "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.odk_farmer_id",
-       "widget-data-options": {
-        "actions": [
-         {
-          "action": "disable",
-          "condition": {
-           "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.odk_farmer_id",
-           "operator": "notEquals",
-           "value": "__never__"
-          }
-         }
-        ]
-       }
-      }
-       ],
-     "panel-id": "farmer_ids_col_1",
-     "panel-orientation": "vertical"
-    },
-    {
-     "widgets": [
-      {
-       "widget": "text",
-       "widget-id": "odk_member_id",
-       "widget-type": "input",
-       "widget-label": "ids_member_odk_ack_id",
-       "widget-readonly": true,
-       "widget-required": false,
-       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.odk_member_id",
-       "widget-data-options": {
-        "actions": [
-         {
-          "action": "disable",
-          "condition": {
-           "field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.odk_member_id",
-           "operator": "notEquals",
-           "value": "__never__"
-          }
-         }
-        ]
-       }
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.psut",
+       "widget-data-validation": {"maxLength": 100}
       }
      ],
-     "panel-id": "farmer_ids_col_2",
+     "panel-id": "farmer_ids_col_1",
      "panel-orientation": "vertical"
     }
    ],
@@ -1539,7 +1464,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
  ],
  "section-id": "farmer_ids",
  "section-title": "farmer_ids",
- "section-editable": false
+ "section-editable": true
 }',FALSE,FALSE,FALSE,FALSE),
 ('a1a4d25a-1cd4-4356-abac-985a0b3c6bcd','farmer_import_information','a1a4d25a-1cd4-4356-abac-985a0b3c6bcd',FALSE,'farmer_import_information','Where an imported record came from',FALSE,0,FALSE,0,'{
  "panels": [
@@ -1556,6 +1481,16 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.import_source",
        "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.import_source", "operator": "notEquals", "value": "__never__"}}]}
+      },
+      {
+       "widget": "text",
+       "widget-id": "pula_id",
+       "widget-type": "input",
+       "widget-label": "pula_id",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.pula_id",
+       "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.pula_id", "operator": "notEmpty"}}, {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.pula_id", "operator": "notEquals", "value": "__never__"}}]}
       }
      ],
      "panel-id": "farmer_import_information_col_1",
@@ -1572,6 +1507,26 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.import_sources",
        "widget-data-options": {"actions": [{"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.import_sources", "operator": "notEquals", "value": "__never__"}}]}
+      },
+      {
+       "widget": "text",
+       "widget-id": "ids_odk_farmer_id",
+       "widget-type": "input",
+       "widget-label": "ids_farmer_odk_ack_id",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.odk_farmer_id",
+       "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.odk_farmer_id", "operator": "notEmpty"}}, {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.odk_farmer_id", "operator": "notEquals", "value": "__never__"}}]}
+      },
+      {
+       "widget": "text",
+       "widget-id": "odk_member_id",
+       "widget-type": "input",
+       "widget-label": "ids_member_odk_ack_id",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.odk_member_id",
+       "widget-data-options": {"actions": [{"action": "show", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.odk_member_id", "operator": "notEmpty"}}, {"action": "disable", "condition": {"field": "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd.odk_member_id", "operator": "notEquals", "value": "__never__"}}]}
       }
      ],
      "panel-id": "farmer_import_information_col_2",
@@ -4121,6 +4076,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.size_of_group",
+       "widget-data-validation": {"min": 1},
        "widget-data-format": {"minimum": 1, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","},
        "widget-data-helptext": "size_of_group_helptext"
       },
@@ -4132,6 +4088,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_children",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],
@@ -4148,6 +4105,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_female_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       },
       {
@@ -4158,6 +4116,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "9055ab43-c85d-4833-bd00-ca657bb72644.number_of_male_members",
+       "widget-data-validation": {"min": 0},
        "widget-data-format": {"minimum": 0, "textAlign": "left", "numericType": "integer", "thousandSeparator": ","}
       }
      ],

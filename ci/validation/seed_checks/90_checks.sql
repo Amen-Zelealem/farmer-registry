@@ -341,7 +341,8 @@ BEGIN
     ('farmer_email', 'email'),
     ('farmer_identity', 'foundational_id'),
     ('farmer_identity', 'rid'),
-    ('farmer_ids', 'pula_id'),
+    ('farmer_ids', 'ids_psut'),
+    ('farmer_import_information', 'pula_id'),
     ('farmer_import_information', 'import_source'),
     ('farmer_land_summary', 'total_land_area'),
     ('farmer_enumerator', 'enumerator_name')

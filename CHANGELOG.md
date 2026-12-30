@@ -192,6 +192,8 @@ the git log and the pull requests.
 
 ### Fixed
 
+- The Celery worker opens a new database connection at every use. Its tasks run on separate event loops and shared
+  pooled connections, so an attempt could fail with "attached to a different loop".
 - The ARTI logo in the staff portal header shows 32 px tall and no longer overflows the header: openg2p-data is
   pinned to `228300d` (its PR #120; was `7c216d4`).
 - An "Other" answer reads "Other", not "Other relative" (Gender, and any list or location whose value is

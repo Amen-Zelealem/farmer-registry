@@ -242,6 +242,49 @@ describe('date entry protection around the package widget', () => {
         expect(page.store.getState().widget.errors.birth_date ?? []).toHaveLength(0);
     });
 
+    for (const kind of ['next', 'edit', 'table', 'submit'] as const) {
+        it.each([['1990-01-15', '1990-01-15'], [undefined, '']] as const)(`${kind}: never keeps a mixture of the stored date (%s) and an unfinished one`, async (stored, back) => {
+            const page = await savePage(kind);
+            const saved = () => (page.store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.birth_date || '';
+            if (stored) act(() => page.store.dispatch(setValues({ [ROOT]: { birth_date: stored } } as never)));
+            // 22 11 19 typed: whole dates with the year that stands in the box come first, then the short year.
+            for (const value of ['1990-01-22', '1990-11-22', '0001-11-22', '0019-11-22']) await act(async () => typeNativeValue(page.input, value));
+            expect(saved()).toBe('1990-11-22');
+            await act(async () => page.input.dispatchEvent(new Event('focusout', { bubbles: true })));
+            expect(saved()).toBe(back);
+            expect(page.input.value).toBe(back);
+            expect(await page.save()).toBe(false);
+            expect(page.message()).toContain('Enter the full date');
+            expect(await page.save()).toBe(true);
+            expect(saved()).toBe(back);
+        });
+    }
+
+    it('keeps the message and holds every save while the date is half typed', async () => {
+        const page = await savePage('next');
+        await act(async () => typeNativeValue(page.input, '', 'input', true));
+        for (let click = 0; click < 3; click++) {
+            await act(async () => page.input.dispatchEvent(new Event('focusout', { bubbles: true })));
+            expect(page.message()).toContain('Enter the full date');
+            expect(await page.save()).toBe(false);
+            expect(page.message()).toContain('Enter the full date');
+        }
+        await act(async () => typeNativeValue(page.input, '1985-10-05'));
+        expect(page.store.getState().widget.errors.birth_date ?? []).toHaveLength(0);
+        expect(await page.save()).toBe(true);
+    });
+
+    it('shows the message only after the mouse button is up, so the click still meets its button', async () => {
+        const page = await savePage('next');
+        act(() => page.store.dispatch(setValues({ [ROOT]: { birth_date: '1985-10-05' } } as never)));
+        await act(async () => typeNativeValue(page.input, '0019-10-05'));
+        await act(async () => { page.input.dispatchEvent(new Event('mousedown', { bubbles: true })); page.input.dispatchEvent(new Event('focusout', { bubbles: true })); });
+        expect(page.input.value).toBe('1985-10-05');
+        expect(page.message()).toBeUndefined();
+        await act(async () => { page.input.dispatchEvent(new Event('mouseup', { bubbles: true })); await new Promise((done) => setTimeout(done, 5)); });
+        expect(page.message()).toContain('Enter the full date');
+    });
+
     it('lets an optional empty date through after the one held click', async () => {
         const page = await savePage('next');
         await act(async () => typeNativeValue(page.input, '', 'input', true));

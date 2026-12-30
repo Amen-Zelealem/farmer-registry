@@ -22,13 +22,17 @@ it packages.
 
 ## Release flow
 
+The promotion does not change the version. Raise `version` in [`init.yaml`](../init.yaml) by a small pull request to
+`develop` after each release to `main`; builds in between differ by their build number.
+
 1. **Merge to `develop`.** The build validates, publishes the images and deploys them to dev. It then publishes the
    packaged chart to oan-helm `repository/develop/`, where oan-helm's workflow updates the index, changelog and
    rollback history. See [dev delivery](dev-farmer-first.md#chart-packaging-and-publication).
-2. **Merge `develop` into `staging`.** The staging build promotes the chart develop built from the same tree. It adds
+2. **Promote `develop` to `staging`** with the [promote button](deployment.md#promote-button). The staging build promotes the chart develop built from the same tree. It adds
    the rc tag to the same image digests, deploys to staging and publishes the rc chart. Nothing is rebuilt. See
    [merge through develop and staging](operations/merge-develop-staging.md).
-3. **Merge `staging` into `main`.** The main build validates, builds and publishes the images from `main`'s tree,
+3. **Promote `staging` to `main`** with the same button, after the release has been approved: this installs on ATI
+   production. The main build validates, builds and publishes the images from `main`'s tree,
    packages `<version>-main.<n>`, dry-runs and deploys it to prod, then publishes it to oan-helm `repository/main/`.
    The images are built again from the tree staging ran, not re-tagged. The operator actions `prod-dry-run` and
    `prod-deploy` stay for the chart pinned in `ci/deploy/oan-chart-prod.json`. See [deployment](deployment.md#production).

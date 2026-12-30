@@ -38,7 +38,7 @@ function config(id = 'birth_date') {
 async function mountDate(store: WidgetStore, id = 'birth_date', protect = true) {
     host = document.createElement('div');
     document.body.append(host);
-    if (protect) installDateEntry(store, host);
+    if (protect) installDateEntry(store, { message: 'Enter the full date' }, host);
     mounted = createRoot(host);
     recordWidgetConfigs();
     const DateWidget = widgetRegistry.getAll().find((entry) => entry.widget === 'date')?.component;
@@ -84,7 +84,7 @@ describe('date entry protection around the package widget', () => {
 
     it('keeps the browser year buffer until all four digits are typed', async () => {
         const store = createWidgetStore();
-        installDateEntry(store);
+        installDateEntry(store, { message: 'Enter the full date' });
         const input = await mountDate(store);
         const values = ['0001-10-05', '0019-10-05', '0198-10-05', '1985-10-05'];
         const expected = [undefined, undefined, undefined, '1985-10-05'];
@@ -97,7 +97,7 @@ describe('date entry protection around the package widget', () => {
 
     it('holds an unfinished year reported by change as well as input', async () => {
         const store = createWidgetStore();
-        installDateEntry(store);
+        installDateEntry(store, { message: 'Enter the full date' });
         const input = await mountDate(store);
         await act(async () => typeNativeValue(input, '0019-10-05', 'change'));
         expect(input.value).toBe('0019-10-05');
@@ -106,7 +106,7 @@ describe('date entry protection around the package widget', () => {
 
     it('takes the same date again after it was removed', async () => {
         const store = createWidgetStore();
-        installDateEntry(store);
+        installDateEntry(store, { message: 'Enter the full date' });
         const input = await mountDate(store);
         const saved = () => (store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.birth_date;
         await act(async () => typeNativeValue(input, '1985-10-05'));
@@ -124,7 +124,7 @@ describe('date entry protection around the package widget', () => {
         ['deleted day over an empty date', undefined, '', true, ''],
     ] as const)('keeps an unfinished %s out of the page and reports it on blur', async (_case, initial, typed, badInput, visible) => {
         const store = createWidgetStore();
-        installDateEntry(store);
+        installDateEntry(store, { message: 'Enter the full date' });
         if (initial) act(() => store.dispatch(setValues({ [ROOT]: { birth_date: initial } } as never)));
         const input = await mountDate(store);
         await act(async () => typeNativeValue(input, typed, 'input', badInput));
@@ -138,12 +138,13 @@ describe('date entry protection around the package widget', () => {
 
     it('clears the unfinished-date message after a complete date or an intentional clear', async () => {
         const store = createWidgetStore();
-        installDateEntry(store);
+        installDateEntry(store, { message: 'Enter the full date' });
         const input = await mountDate(store);
         await act(async () => typeNativeValue(input, '', 'input', true));
         await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
         expect(store.getState().widget.errors.birth_date).toContain('Enter the full date');
         await act(async () => typeNativeValue(input, '1985-10-05'));
+        await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
         expect(store.getState().widget.errors.birth_date ?? []).toHaveLength(0);
         await act(async () => typeNativeValue(input, ''));
         expect((store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.birth_date).toBeFalsy();
@@ -152,7 +153,7 @@ describe('date entry protection around the package widget', () => {
 
     it.each(['1700-01-01', '2030-01-01'])('shows one message for the pasted date %s and does not redraw without end', async (value) => {
         const store = createWidgetStore();
-        installDateEntry(store);
+        installDateEntry(store, { message: 'Enter the full date' });
         const input = await mountDate(store);
         let updates = 0;
         store.subscribe(() => updates++);
@@ -165,7 +166,7 @@ describe('date entry protection around the package widget', () => {
 
     it.each(['1700-01-01', '2027-01-01', '2030-01-01'])('stabilizes package range error for loaded value %s', async (value) => {
         const store = createWidgetStore();
-        installDateEntry(store);
+        installDateEntry(store, { message: 'Enter the full date' });
         act(() => store.dispatch(setValues({ [ROOT]: { birth_date: value } } as never)));
         let updates = 0;
         store.subscribe(() => updates++);
@@ -232,14 +233,21 @@ describe('date entry protection around the package widget', () => {
         expect(await page.save()).toBe(true);
     });
 
-    it('takes the message away when a half typed date in an empty field is deleted again', async () => {
-        const page = await savePage('next');
-        await act(async () => typeNativeValue(page.input, '', 'input', true));
-        await act(async () => page.input.dispatchEvent(new Event('focusout', { bubbles: true })));
-        expect(page.store.getState().widget.errors.birth_date).toContain('Enter the full date');
-        Object.defineProperty(page.input, 'validity', { configurable: true, value: { badInput: false } });
-        await act(async () => page.input.dispatchEvent(new Event('focusout', { bubbles: true })));
-        expect(page.store.getState().widget.errors.birth_date ?? []).toHaveLength(0);
+    it('keeps every key of a date typed anew under the message, and settles it on leaving', async () => {
+        const store = createWidgetStore();
+        act(() => store.dispatch(setValues({ [ROOT]: { birth_date: '1985-10-05' } } as never)));
+        const input = await mountDate(store);
+        const leave = () => act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
+        await act(async () => typeNativeValue(input, '0019-10-05'));
+        await leave();
+        for (const value of ['1985-10-12', '1985-03-12', '0001-03-12', '0198-03-12', '1987-03-12']) {
+            await act(async () => typeNativeValue(input, value));
+            expect(input.value).toBe(value);
+            expect(store.getState().widget.errors.birth_date).toContain('Enter the full date');
+        }
+        await leave();
+        expect((store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.birth_date).toBe('1987-03-12');
+        expect(store.getState().widget.errors.birth_date ?? []).toHaveLength(0);
     });
 
     for (const kind of ['next', 'edit', 'table', 'submit'] as const) {
@@ -259,20 +267,6 @@ describe('date entry protection around the package widget', () => {
             expect(saved()).toBe(back);
         });
     }
-
-    it('keeps the message and holds every save while the date is half typed', async () => {
-        const page = await savePage('next');
-        await act(async () => typeNativeValue(page.input, '', 'input', true));
-        for (let click = 0; click < 3; click++) {
-            await act(async () => page.input.dispatchEvent(new Event('focusout', { bubbles: true })));
-            expect(page.message()).toContain('Enter the full date');
-            expect(await page.save()).toBe(false);
-            expect(page.message()).toContain('Enter the full date');
-        }
-        await act(async () => typeNativeValue(page.input, '1985-10-05'));
-        expect(page.store.getState().widget.errors.birth_date ?? []).toHaveLength(0);
-        expect(await page.save()).toBe(true);
-    });
 
     // A Save that turned grey under the mouse gets a pointerup, but no mouseup.
     it.each(['mouseup', 'pointerup'])('shows the message only after the mouse button is up, so the click still meets its button (%s)', async (up) => {
@@ -315,17 +309,6 @@ describe('date entry protection around the package widget', () => {
         expect(await page.click()).toBe(true);
         expect(page.message()).toBeUndefined();
         expect(page.saved()).toBeFalsy();
-    });
-
-    it('lets the first mouse click through when the unfinished parts were deleted after the message', async () => {
-        const page = await clickPage();
-        await act(async () => typeNativeValue(page.input, '', 'input', true));
-        act(() => page.input.blur());
-        expect(page.message()).toContain('Enter the full date');
-        act(() => page.input.focus());
-        Object.defineProperty(page.input, 'validity', { configurable: true, value: { badInput: false } });
-        expect(await page.click()).toBe(true);
-        expect(page.message()).toBeUndefined();
     });
 
     it('holds the mouse click again when a stored date is left unfinished a second time', async () => {
@@ -374,7 +357,7 @@ describe('date entry protection around the package widget', () => {
 /** The date field inside the markup of each place that saves, with a click on its save button. */
 async function savePage(kind: 'next' | 'edit' | 'table' | 'submit') {
     const store = createWidgetStore();
-    installDateEntry(store, host);
+    installDateEntry(store, { message: 'Enter the full date' }, host);
     const input = await mountDate(store);
     const page = document.createElement('div');
     page.innerHTML = {
@@ -417,7 +400,7 @@ it('routes the unfinished-date message from the real section edit portal to its 
             section: section('farmer_personal_details'), mode: 'RegistryView', isDraft: true, isAccessible: true,
             sectionRegisterId: ROOT, schemaData: data, onSectionSave: () => undefined,
         }))));
-    installDateEntry(store, view.container);
+    installDateEntry(store, { message: 'Enter the full date' }, view.container);
     const removeGuard = installNextGuard(view.container, store, translate);
     fireEvent.click(view.getByRole('button', { name: /edit/i }));
     // The section says that it is being edited before the edit window is drawn, so wait for the box itself.
@@ -452,7 +435,7 @@ it('routes an unfinished date in the real table row portal to its store', async 
     host = document.createElement('div');
     document.body.append(host);
     mounted = createRoot(host);
-    installDateEntry(store, host);
+    installDateEntry(store, { message: 'Enter the full date' }, host);
     const removeGuard = installNextGuard(host, store, translate);
     const table = {
         widget: 'dialog-table', 'widget-id': 'date_rows', 'widget-label': 'Dates', 'widget-data-path': `${ROOT}.date_rows`,

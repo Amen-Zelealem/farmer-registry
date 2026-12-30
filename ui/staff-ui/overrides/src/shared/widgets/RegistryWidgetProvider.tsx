@@ -55,13 +55,13 @@ export function RegistryWidgetProvider({
   const translateRef = useRef(translate);
   translateRef.current = translate;
   // Wrap setError before WidgetProvider renders any registered widget.
-  if (store) installDateEntry(store, undefined, translate('validation_date_full'));
+  if (store) installDateEntry(store, { message: translate('validation_date_full') });
   useEffect(() => {
     if (!store || !rootRef.current) return undefined;
-    installDateEntry(store, rootRef.current, translateRef.current('validation_date_full'));
+    installDateEntry(store, { message: translateRef.current('validation_date_full') }, rootRef.current);
     currentStore = store;
     installServerNotice(() => currentStore, () => translateRef.current);
-    installSubmitOnce(rootRef.current, store);
+    installSubmitOnce();
     const remove = installNextGuard(rootRef.current, store, (key) => translateRef.current(key));
     const removeHead = installFarmerHead(rootRef.current, store as never);
     return () => {

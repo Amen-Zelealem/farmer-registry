@@ -10,7 +10,6 @@ import {
 } from '@openg2p/registry-widgets';
 import { toast } from 'react-toastify';
 import { widgetConfig, type WidgetConfig } from './widgetConfigs';
-import { blockDateErrors } from '../widgets/dateEntry';
 
 // Mandatory means mandatory on Next.
 //
@@ -132,16 +131,6 @@ export function installNextGuard(root: Element, store: Store, t: Translate): () 
         const button = target?.closest?.('button');
         if (!button) return;
         const nextButton = button.closest(NEXT_BUTTON);
-        const editButtons = button.closest('.edit-controls-container .edit-controls-buttons');
-        const editSave = !!editButtons && editButtons.lastElementChild === button;
-        const dialog = button.closest('.dialog-table-modal');
-        const dialogActions = button.parentElement;
-        const dialogSave = !!dialog && !!dialogActions?.classList.contains('mt-6') &&
-            dialogActions.lastElementChild === button;
-        if (nextButton || editSave || dialogSave) {
-            const scope = dialog ?? (editSave ? button.closest('.section') : nextButton?.closest('.intake-form-accordion-item')) ?? root;
-            if (blockDateErrors(event, store, scope)) return;
-        }
         if (!nextButton || !root.contains(nextButton)) return;
         const content = button.closest(SECTION_CONTENT);
         if (!content) return;

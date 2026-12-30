@@ -10,15 +10,12 @@
 // dialog (the success notice, or a new confirmation) has a new title or a new
 // button, so it is not affected.
 
-import { blockDateErrors } from '../widgets/dateEntry';
-
 const DIALOG = '.fixed.inset-0';
 const ACTIONS = 'div.flex.gap-4.w-full.justify-center';
 const INTAKE_FORM = '.intake-form-accordion-content';
 
 const answered = new WeakMap<Element, string>();
 let installed = false;
-let dateGuard: { root: Element; store: Parameters<typeof blockDateErrors>[1] } | undefined;
 
 /** The confirm button of an open dialog on an intake form page, or null. */
 export function confirmButton(target: Element | null): Element | null {
@@ -37,8 +34,7 @@ export function isRepeat(button: Element): boolean {
     return false;
 }
 
-export function installSubmitOnce(root?: Element, store?: Parameters<typeof blockDateErrors>[1]): void {
-    if (root && store) dateGuard = { root, store };
+export function installSubmitOnce(): void {
     if (installed) return;
     installed = true;
     document.addEventListener(
@@ -46,7 +42,6 @@ export function installSubmitOnce(root?: Element, store?: Parameters<typeof bloc
         (event) => {
             const button = confirmButton(event.target as Element | null);
             if (!button) return;
-            if (dateGuard && blockDateErrors(event, dateGuard.store, dateGuard.root)) return;
             if (!isRepeat(button)) return;
             event.preventDefault();
             event.stopPropagation();

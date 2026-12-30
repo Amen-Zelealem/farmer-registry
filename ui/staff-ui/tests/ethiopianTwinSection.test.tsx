@@ -12,6 +12,7 @@ import {
     type WidgetStore,
 } from '@openg2p/registry-widgets';
 import '../overrides/src/oan/widgets/register';
+import { DATE_BOX, typeDate } from './dateBoxes';
 import { allSections, section } from './definitions';
 
 const FARMER = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';
@@ -97,12 +98,12 @@ it('uses the seeded date widget to enter, change, toggle to No, and clear agreei
         birth_date: null,
     }, true);
     await openEdit(view);
-    const birthDate = document.querySelector('input[type="date"]') as HTMLInputElement;
+    const birthDate = document.querySelector(DATE_BOX) as HTMLInputElement;
     expect(birthDate).not.toBeNull();
 
-    fireEvent.change(birthDate, { target: { value: '1990-01-02' } });
+    typeDate(birthDate, '1990-01-02');
     await waitFor(() => expect((store.getState().widget.values as any)[FARMER]?.birth_date_ec).toBe('1982-04-24'));
-    fireEvent.change(birthDate, { target: { value: '1990-01-03' } });
+    typeDate(birthDate, '1990-01-03');
     await waitFor(() => expect((store.getState().widget.values as any)[FARMER]?.birth_date_ec).toBe('1982-04-25'));
 
     const noBirthDate = document.querySelector('[data-widget-id="knows_exact_birth_date"] select');
@@ -111,7 +112,7 @@ it('uses the seeded date widget to enter, change, toggle to No, and clear agreei
     expect((store.getState().widget.values as any)[FARMER]?.birth_date).toBe('1990-01-03');
     expect((store.getState().widget.values as any)[FARMER]?.birth_date_ec).toBe('1982-04-25');
 
-    fireEvent.change(birthDate, { target: { value: '' } });
+    typeDate(birthDate, '');
     await waitFor(() => {
         const farmer = (store.getState().widget.values as any)[FARMER];
         expect(farmer.birth_date).toBeNull();
@@ -164,13 +165,13 @@ it('uses the seeded crop date widget in a Farmer crop row window', async () => {
     const addRecord = [...document.querySelectorAll('button')].find((button) => button.textContent?.includes('addRecord'));
     expect(addRecord).toBeDefined();
     fireEvent.click(addRecord!);
-    await waitFor(() => expect(document.querySelector('input[type="date"]')).not.toBeNull());
-    const plantedDate = document.querySelector('input[type="date"]') as HTMLInputElement;
+    await waitFor(() => expect(document.querySelector(DATE_BOX)).not.toBeNull());
+    const plantedDate = document.querySelector(DATE_BOX) as HTMLInputElement;
 
-    fireEvent.change(plantedDate, { target: { value: '2023-09-12' } });
+    typeDate(plantedDate, '2023-09-12');
     await waitFor(() => expect(Object.entries(store.getState().widget.values).find(([key]) => key.includes('planted_date_ec'))?.[1]).toBe('2016-01-01'));
-    fireEvent.change(plantedDate, { target: { value: '2023-09-11' } });
+    typeDate(plantedDate, '2023-09-11');
     await waitFor(() => expect(Object.entries(store.getState().widget.values).find(([key]) => key.includes('planted_date_ec'))?.[1]).toBe('2015-13-06'));
-    fireEvent.change(plantedDate, { target: { value: '' } });
+    typeDate(plantedDate, '');
     await waitFor(() => expect(Object.entries(store.getState().widget.values).find(([key]) => key.includes('planted_date_ec'))?.[1]).toBeNull());
 });

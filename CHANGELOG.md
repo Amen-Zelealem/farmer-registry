@@ -25,6 +25,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- The rules for unfinished and refused dates also hold in the date box of widget package 1.2.0, which has a field each for day, month and year.
 - The read-only Ethiopian-calendar livestock date reads “Count date EC”, matching its Gregorian “Count date” field.
 - A date left unfinished brings back the date from before it was entered, never a mixture of both, and "Enter the full date" stays until the date is finished, cleared or saved.
 - File imports no longer send the retired Farmer photo intake section.

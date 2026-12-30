@@ -19,6 +19,7 @@ import { installSubmitOnce } from '../overrides/src/oan/intake/submitOnce';
 import { intakeText } from '../overrides/src/oan/intake/text';
 import { recordWidgetConfigs } from '../overrides/src/oan/intake/widgetConfigs';
 import '../overrides/src/oan/widgets/register';
+import { DATE_BOX, leaveUnfinished, shownDate } from './dateBoxes';
 import { section } from './definitions';
 
 const ROOT = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd';
@@ -73,7 +74,15 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-describe('date entry protection around the package widget', () => {
+// These play the browser's own date box, key by key. Packages from 1.2.0 on have none: see datePartsEntry.test.tsx.
+const ownBox = await (async () => {
+    const input = await mountDate(createWidgetStore(), 'birth_date', false);
+    act(() => mounted?.unmount());
+    document.body.replaceChildren();
+    mounted = undefined;
+    return input !== null;
+})();
+describe.skipIf(!ownBox)('date entry protection around the package widget', () => {
     it('reproduces the package parser defect without date entry protection', async () => {
         const store = createWidgetStore();
         const input = await mountDate(store, 'birth_date', false);
@@ -405,7 +414,7 @@ it('routes the unfinished-date message from the real section edit portal to its 
     fireEvent.click(view.getByRole('button', { name: /edit/i }));
     // The section says that it is being edited before the edit window is drawn, so wait for the box itself.
     const input = await waitFor(() => {
-        const box = document.querySelector<HTMLInputElement>('.section[data-section-id$="-edit"] [data-widget-id="birth_date"] input[type="date"]');
+        const box = document.querySelector<HTMLInputElement>(`.section[data-section-id$="-edit"] [data-widget-id="birth_date"] ${DATE_BOX}`);
         expect(box).not.toBeNull();
         return box!;
     });
@@ -416,14 +425,16 @@ it('routes the unfinished-date message from the real section edit portal to its 
     const save = saveButtons[saveButtons.length - 1] as HTMLButtonElement;
     let saves = 0;
     save.addEventListener('click', () => { saves++; });
-    await act(async () => typeNativeValue(input, '0019-01-03'));
-    await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
+    await act(async () => leaveUnfinished(input));
     await waitFor(() => expect(store.getState().widget.errors[dateField.dataset.widgetId!]).toContain('Enter the full date'));
     expect(dateField.querySelector('.owt-field-error')?.textContent).toContain('Enter the full date');
-    expect(input.value).toBe('1990-01-02');
+    expect(shownDate(input)).toBe('1990-01-02');
     await act(async () => fireEvent.click(save));
     expect(saves).toBe(0);
-    expect(input.value).toBe('1990-01-02');
+    expect(shownDate(input)).toBe('1990-01-02');
+    // With a box of parts, Save is grey under a message, and a browser reports only that it was pressed.
+    if (save.disabled) fireEvent.pointerUp(save);
+    await waitFor(() => expect(save.disabled).toBe(false));
     await act(async () => fireEvent.click(save));
     expect(saves).toBe(1);
     expect((store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.birth_date).toBe('1990-01-02');
@@ -450,19 +461,18 @@ it('routes an unfinished date in the real table row portal to its store', async 
     act(() => store.dispatch(setValues({ [ROOT]: { date_rows: [{ occurred_on: '1990-01-02' }] } } as never)));
     const edit = [...host!.querySelectorAll('tbody button')].find((button) => button.textContent === 'common.edit')!;
     await act(async () => edit.click());
-    const rowInput = document.querySelector('.dialog-table-modal input[type="date"]') as HTMLInputElement;
-    await waitFor(() => expect(rowInput.value).toBe('1990-01-02'));
-    await act(async () => typeNativeValue(rowInput, '0019-10-05'));
-    await act(async () => rowInput.dispatchEvent(new Event('focusout', { bubbles: true })));
+    const rowInput = document.querySelector(`.dialog-table-modal ${DATE_BOX}`) as HTMLInputElement;
+    await waitFor(() => expect(shownDate(rowInput)).toBe('1990-01-02'));
+    await act(async () => leaveUnfinished(rowInput));
     await waitFor(() => expect(Object.entries(store.getState().widget.errors).some(([id, errors]) => id.endsWith('-occurred_on') && errors.includes('Enter the full date'))).toBe(true));
     expect(document.querySelector('.dialog-table-modal .owt-field-error')?.textContent).toContain('Enter the full date');
-    expect(rowInput.value).toBe('1990-01-02');
+    expect(shownDate(rowInput)).toBe('1990-01-02');
     const save = document.querySelector<HTMLButtonElement>('.dialog-table-modal .mt-6 button:last-child')!;
     let saves = 0;
     save.addEventListener('click', () => { saves++; });
     await act(async () => fireEvent.click(save));
     expect(saves).toBe(0);
-    expect(rowInput.value).toBe('1990-01-02');
+    expect(shownDate(rowInput)).toBe('1990-01-02');
     await act(async () => fireEvent.click(save));
     expect(saves).toBe(1);
     expect((store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.date_rows?.[0]?.occurred_on).toBe('1990-01-02');

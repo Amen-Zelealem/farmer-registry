@@ -2,6 +2,9 @@
 # Prod is ATI's oan-cluster (Rancher rancher.ati.gov.et), installed from oan-helm's environments/ati (branch
 # ati-release): values/domain.yaml, values/hosts/farmer.yaml and values/farmer.yaml, then the prod layers of this
 # directory. Hosts are <name>-oan.ati.gov.et. No connector runs on prod yet.
+# Not here, unlike dev and staging: farmer-pull-secret (its refresher needs an AWS node role; ATI's nodes pull with
+# the ecr-creds Secret), farmer-registrant-auth (no eSignet on prod yet) and farmer-connector-credentials/-definitions
+# (no connector release).
 environment: prod
 namespace: farmer
 release: farmer-registry

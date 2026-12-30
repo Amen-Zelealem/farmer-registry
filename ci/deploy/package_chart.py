@@ -4,7 +4,8 @@ Two stages of every develop build, and of every main build (ci/pipelines/main.gr
 
     package_chart.py package   before the deploy: writes built-chart/<chart>-<version>.tgz and built-chart/pin.json
     package_chart.py publish   after a successful deploy: adds that archive to repository/develop/ of oan-helm
-                               (repository/main/ for a main build; oan-helm picks the channel from the version)
+                               (repository/main/ for a main build, whose <version>-rc.<build> is published with
+                               --release-candidate; otherwise oan-helm picks the channel from the version)
 
 A main build is made for prod: its pin names environment prod and its archive records oan-helm's ATI values as
 its overlay. Every other branch is packaged for dev.
@@ -135,7 +136,10 @@ def publish_build(env, work):
     if len(archives) != 1:
         raise ValueError("expected the one archive of this build in %s" % OUTPUT)
     scripts = fetch_publisher(work)
-    result = subprocess.run([sys.executable, str(scripts / "publish_chart.py"), str(archives[0])], env=env)
+    command = [sys.executable, str(scripts / "publish_chart.py"), str(archives[0])]
+    if env.get("BRANCH_NAME") == "main":
+        command.append("--release-candidate")  # -rc.N to repository/main/; without it oan-helm puts -rc in staging
+    result = subprocess.run(command, env=env)
     if result.returncode == ALREADY_PUBLISHED:
         print("%s was published by an earlier run of this commit." % archives[0].name)
         return 0

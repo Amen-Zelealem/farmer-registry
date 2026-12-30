@@ -8,7 +8,7 @@ How a Farmer Registry version is numbered, built and promoted. Where each versio
 | What | Where it is set | Example |
 | --- | --- | --- |
 | Repository version | `version` in [`init.yaml`](../init.yaml) | `1.0.1` |
-| Build version: image tag and chart version | `<version>-<branch>.<BUILD_NUMBER>` ([`ci/deploy/image_names.py`](../ci/deploy/image_names.py)) | `1.0.1-develop.57` |
+| Build version: image tag and chart version | `<version>-<branch>.<BUILD_NUMBER>`; a build of `main` has `rc` in place of the branch ([`ci/deploy/image_names.py`](../ci/deploy/image_names.py)) | `1.0.1-develop.57` |
 | Staging version | the rc of a develop build, added by the staging promotion | |
 | OpenG2P platform (`rpVersion`) | `ARG BASE_IMAGE_VERSION` in `docker/*/Dockerfile`, `Chart.yaml`, `Chart.lock` and the native contract | `1.2.2-rc.625` |
 | Farmer extension package | `__version__` in `farmer-extension/src/openg2p_registry_farmer_extension/__init__.py` | `1.0.3+oan.1` |
@@ -33,7 +33,7 @@ The promotion does not change the version. Raise `version` in [`init.yaml`](../i
    [merge through develop and staging](operations/merge-develop-staging.md).
 3. **Promote `staging` to `main`** with the same button, after the release has been approved: this installs on ATI
    production. The main build validates, builds and publishes the images from `main`'s tree,
-   packages `<version>-main.<n>`, dry-runs and deploys it to prod, then publishes it to oan-helm `repository/main/`.
+   packages `<version>-rc.<n>`, dry-runs and deploys it to prod, then publishes it to oan-helm `repository/main/`.
    The images are built again from the tree staging ran, not re-tagged. The operator actions `prod-dry-run` and
    `prod-deploy` stay for the chart pinned in `ci/deploy/oan-chart-prod.json`. See [deployment](deployment.md#production).
 

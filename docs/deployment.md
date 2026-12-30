@@ -27,7 +27,7 @@ when they are wrong. A plain `helm upgrade` checks nothing.
 | Pipeline | [`ci/pipelines/dev.groovy`](../ci/pipelines/dev.groovy) | [`ci/pipelines/staging.groovy`](../ci/pipelines/staging.groovy) | [`ci/pipelines/main.groovy`](../ci/pipelines/main.groovy); operator actions `prod-dry-run`, `prod-deploy` ([`ci/pipelines/prod.groovy`](../ci/pipelines/prod.groovy)) as fallback |
 | Namespace, release | `farmer`, `farmer-registry` | `farmer`, `farmer-registry` | `farmer`, `farmer-registry` (ATI oan-cluster) |
 | Registry UI | `https://farmer-registry.development.oanstaging.com` | `https://farmer-registry.oanstaging.com` | `https://farmer-registry-oan.ati.gov.et` |
-| Chart installed | the chart the build packaged; [`oan-chart.json`](../ci/deploy/oan-chart.json) for a deploy run by hand | the rc of the chart develop built from the same tree; [`oan-chart-staging.json`](../ci/deploy/oan-chart-staging.json) for operator actions | the chart the main build packaged (`<version>-main.<n>`); the chart pinned in [`oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json) for operator actions |
+| Chart installed | the chart the build packaged; [`oan-chart.json`](../ci/deploy/oan-chart.json) for a deploy run by hand | the rc of the chart develop built from the same tree; [`oan-chart-staging.json`](../ci/deploy/oan-chart-staging.json) for operator actions | the chart the main build packaged (`<version>-rc.<n>`); the chart pinned in [`oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json) for operator actions |
 
 The legacy staging release in namespace `far` (platform rc.544) is not touched by these pipelines.
 
@@ -71,7 +71,7 @@ Production is ATI's oan-cluster, release `farmer-registry` in namespace `farmer`
 ([`helm/environments/prod/delivery.yaml`](../helm/environments/prod/delivery.yaml)).
 
 A push to `main` (the [promote button](#promote-button) with `staging to main`) runs [`ci/pipelines/main.groovy`](../ci/pipelines/main.groovy):
-validate, wait for every GitHub check of the commit, build the images from `main`'s tree as `<version>-main.<n>`,
+validate, wait for every GitHub check of the commit, build the images from `main`'s tree as `<version>-rc.<n>`,
 push them to ECR (`ci/build/publish-images.sh`, the same script develop uses), package the chart with them, then on
 the Jenkins controller, the only host ATI allows, run [`ci/deploy/deploy-prod.sh`](../ci/deploy/deploy-prod.sh) with
 `BUILT_CHART_DIR`: a server dry run, then `helm upgrade --atomic`. Last, the same archive is published to oan-helm
@@ -103,7 +103,7 @@ Every push and pull request renders this pin for ATI without a cluster (`ci/vali
 
 To release: promote the change through `develop` and `staging`, then to `main` with the [promote button](#promote-button). The
 deploy refuses a chart older than the one prod runs (`oan_chart.py require-current`). Versions sort as SemVer, so at
-the same release `1.0.15-main.3` is older than `1.0.15-staging.12`: raise the version after each release to `main`
+the same release `1.0.15-rc.3` is older than `1.0.15-staging.12`: raise the version after each release to `main`
 ([release](release.md#release-flow)), so that the next one is ahead of everything prod may run. A change to the ATI values is a pull request that moves the `values` pin in `oan-chart-prod.json`.
 
 Still to be decided:

@@ -10,6 +10,9 @@ type Props = {
     onChange?: (value: unknown) => void;
     onBlur?: () => void;
     isEnabled?: boolean;
+    isRequired?: boolean;
+    error?: string[];
+    touched?: boolean;
 };
 
 type Handler = (service: string, endpoint: string, method: string, params: Record<string, unknown>) => Promise<unknown>;
@@ -78,7 +81,7 @@ function read(request: Handler, source: GeoSource, endpoint: string, params: Rec
  *   widget-variant: "oan-land-kebele"
  *   oan-geo-source: {service, method, levelsEndpoint, valuesEndpoint} (Master Data, as the geo hierarchy widget)
  */
-export function LandKebeleWidget({ config, value, onChange, onBlur, isEnabled = true }: Props) {
+export function LandKebeleWidget({ config, value, onChange, onBlur, isEnabled = true, isRequired = false, error = [], touched = false }: Props) {
     const { t, schemaData, dataSourceRequestHandler } = useWidgetContext();
     const values = useSelector((state: WidgetRootState) => state.widget.values);
     const source = config['oan-geo-source'] as GeoSource | undefined;
@@ -135,13 +138,16 @@ export function LandKebeleWidget({ config, value, onChange, onBlur, isEnabled = 
 
     if (!enabled) return <span>{name}</span>;
 
+    // The library leaves it to each field to show its own message.
+    const message = touched && error.length > 0 && <p className="owt-field-error text-sm mt-1" role="alert">{error[0]}</p>;
+
     // In the row's dialog: the label beside the field, in the library's field layout (as FileCellWidget).
     const fieldLabel = typeof config['widget-label'] === 'string' ? config['widget-label'] : '';
     const labelled = (field: ReactNode) => (!fieldLabel ? field : (
         <div className="flex">
             <label className="owt-field-label">
                 <span>{t ? t(fieldLabel, { defaultValue: fieldLabel }) : fieldLabel}</span>
-                {config['widget-required'] === true && <span style={{ color: 'var(--owt-color-error, #dc2626)' }}> *</span>}
+                {(isRequired || config['widget-required'] === true) && <span style={{ color: 'var(--owt-color-error, #dc2626)' }}> *</span>}
             </label>
             {field}
         </div>
@@ -167,6 +173,7 @@ export function LandKebeleWidget({ config, value, onChange, onBlur, isEnabled = 
                 {STYLE}
                 {typed}
                 {!woreda && <div className="oan-land-kebele-hint">{label('land_kebele_no_woreda')}</div>}
+                {message}
             </div>
         );
     }
@@ -194,6 +201,7 @@ export function LandKebeleWidget({ config, value, onChange, onBlur, isEnabled = 
                 <option value={OTHER}>{label('land_kebele_other')}</option>
             </select>
             {other && typed}
+            {message}
         </div>
     );
 }

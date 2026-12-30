@@ -1503,6 +1503,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "household_farmer_location_details": "Location details",
  "relationship_to_the_head_helptext": "Required for every member who is not the head.",
  "household_socio_economic_and_health": "Farmer socio-economic and health",
- "household_farmer_personal_information": "Farmer personal information"
+ "household_farmer_personal_information": "Farmer personal information",
+ "validation_date_full": "Enter the full date"
 }')
 ON CONFLICT ("language_id") DO UPDATE SET "language_code" = EXCLUDED."language_code", "language_label" = EXCLUDED."language_label", "language_flag_base64" = EXCLUDED."language_flag_base64", "is_default" = EXCLUDED."is_default", "core_translation" = EXCLUDED."core_translation", "domain_translation" = EXCLUDED."domain_translation";

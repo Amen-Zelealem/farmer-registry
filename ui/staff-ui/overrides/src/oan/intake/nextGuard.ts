@@ -30,7 +30,7 @@ import { blockDateErrors } from '../widgets/dateEntry';
 // skipped, as the library skips them on Submit.
 
 type Store = {
-    getState: () => { widget: { values: Record<string, unknown> } };
+    getState: () => { widget: { values: Record<string, unknown>; errors?: Record<string, string[]> } };
     dispatch: (action: unknown) => unknown;
 };
 type Translate = (key: string) => string;

@@ -22,6 +22,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- A date left unfinished shows "Enter the full date" and the date that was there before stays.
 - File imports no longer send the retired Farmer photo intake section.
 - Personal information displays “Has a personal phone” as a read-only value derived from the phone rows; staff answer it once on each phone row.
 - ODK and file import store the farmer's location hierarchy as an object, and search responses safely omit legacy text values.

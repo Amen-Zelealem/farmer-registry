@@ -1,49 +1,39 @@
-import { widgetConfig } from '../intake/widgetConfigs';
+import { setError } from '@openg2p/registry-widgets';
 
-type DateStore = {
-    dispatch: (action: unknown) => unknown;
-    getState: () => { widget: { values?: Record<string, unknown>; errors?: Record<string, string[]> } };
-};
-
-const wrappedStores = new WeakSet<object>();
+// Remove this compatibility layer once the package keeps partial date input and range errors stable.
+type DateStore = { dispatch: (action: unknown) => unknown; getState: () => { widget: { errors?: Record<string, string[]> } } };
+type Entry = { store: DateStore; message: string };
+const wrapped = new WeakSet<object>();
+const roots = new Map<Element, Entry>();
+const unfinished = new WeakSet<HTMLInputElement>();
 let listenersInstalled = false;
 
 function sameMessages(a: unknown, b: unknown): boolean {
-    return Array.isArray(a) && Array.isArray(b) && a.length === b.length &&
-        a.every((message, index) => message === b[index]);
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((message, index) => message === b[index]);
 }
 
-/**
- * Install before the widgets mount. A date outside the allowed range makes the package set the same error again on
- * every render, without end; an error the store already has is not set again. Remove both parts when the package
- * reads the year as typed and sets an error once.
- */
-export function installDateEntry(store: DateStore): void {
-    if (!wrappedStores.has(store)) {
+export function installDateEntry(store: DateStore, root?: Element, message = 'Enter the full date'): void {
+    if (root) {
+        roots.set(root, { store, message });
+        root.setAttribute('data-oan-date-store', '');
+    }
+    if (!wrapped.has(store)) {
         const original = store.dispatch.bind(store);
         store.dispatch = (action: unknown) => {
             const value = action as { type?: unknown; payload?: { widgetId?: unknown; errors?: unknown } };
             const id = value?.payload?.widgetId;
-            if (value?.type === 'widget/setError' && typeof id === 'string') {
-                const current = store.getState().widget.errors?.[id];
-                if (sameMessages(current, value.payload?.errors)) return action;
-            }
+            // The package repeats equal errors on each redraw; dropping them prevents the update loop.
+            if (value?.type === 'widget/setError' && typeof id === 'string' &&
+                sameMessages(store.getState().widget.errors?.[id], value.payload?.errors)) return action;
             return original(action);
         };
-        wrappedStores.add(store);
+        wrapped.add(store);
     }
     if (listenersInstalled || typeof document === 'undefined') return;
     listenersInstalled = true;
-    document.addEventListener('input', holdPartialYear, true);
-    document.addEventListener('change', holdPartialYear, true);
-    document.addEventListener('focusout', clearPartialYear, true);
-}
-
-// A date box reports a date after every digit of the year: 0001, 0019, 0198, 1985. The package reads 0001 as
-// 1901 and writes it back into the box, so the browser starts the year again with the next digit. The page does
-// not see the date before the year has four digits; a year left unfinished empties the box.
-function hasUnfinishedYear(input: HTMLInputElement): boolean {
-    return /^0\d{3}-/.test(input.value);
+    document.addEventListener('input', holdUnfinished, true);
+    document.addEventListener('change', holdUnfinished, true);
+    document.addEventListener('focusout', reportUnfinished, true);
 }
 
 function dateBox(event: Event): HTMLInputElement | null {
@@ -51,37 +41,97 @@ function dateBox(event: Event): HTMLInputElement | null {
     return target instanceof HTMLInputElement && target.type === 'date' ? target : null;
 }
 
-function holdPartialYear(event: Event): void {
-    const input = dateBox(event);
-    if (input && hasUnfinishedYear(input)) event.stopImmediatePropagation();
+function isUnfinished(input: HTMLInputElement): boolean {
+    return /^0\d{3}-/.test(input.value) || (input.value === '' && input.validity.badInput);
 }
 
-function clearPartialYear(event: Event): void {
-    const input = dateBox(event);
-    if (!input || !hasUnfinishedYear(input)) return;
-    // The prototype's setter, as a user's change: React keeps its own on the box to notice what the page wrote.
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '');
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+function entryFor(node: Element): Entry | undefined {
+    for (const root of roots.keys()) if (!root.isConnected) roots.delete(root);
+    const local = node.closest('[data-oan-date-store]');
+    if (local && roots.has(local)) return roots.get(local);
+    for (let ancestor: Element | null = node; ancestor; ancestor = ancestor.parentElement) {
+        const id = (ancestor as HTMLElement).dataset.widgetId;
+        if (!id) continue;
+        const matches = [...roots.entries()].filter(([root]) =>
+            [...root.querySelectorAll<HTMLElement>('[data-widget-id]')].some((field) => field.dataset.widgetId === id));
+        if (matches.length === 1) return matches[0][1];
+    }
+    return roots.size === 1 ? roots.values().next().value : undefined;
 }
 
-/**
- * Stop a save while a date field in `scope` holds a date outside its range, and go to that field.
- *
- * The package keeps an error when the date becomes valid from outside the box (Cancel, a calculated date, a
- * corrected start date), so the field is entered and left first: the package then checks the date it has now.
- * Left alone: an empty box (the checks for required fields cover it) and one that nobody can correct.
- */
+function widgetId(input: HTMLInputElement): string | undefined {
+    return input.closest<HTMLElement>('[data-widget-id]')?.dataset.widgetId;
+}
+
+function showFullDate(input: HTMLInputElement, afterBlur = false): void {
+    const entry = entryFor(input);
+    const id = widgetId(input);
+    if (!entry || !id) return;
+    queueMicrotask(() => {
+        if ((afterBlur || unfinished.has(input)) && input.isConnected && entryFor(input) === entry)
+            entry.store.dispatch(setError({ widgetId: id, errors: [entry.message] }));
+    });
+}
+
+function holdUnfinished(event: Event): void {
+    const input = dateBox(event);
+    if (!input) return;
+    if (isUnfinished(input)) {
+        // A year starting with 0 is still being typed; wait until the browser reports all four digits.
+        unfinished.add(input);
+        event.stopImmediatePropagation();
+        return;
+    }
+    unfinished.delete(input);
+}
+
+function reportUnfinished(event: Event): void {
+    const input = dateBox(event);
+    if (!input || (!unfinished.has(input) && !isUnfinished(input))) return;
+    if (input.value === '' && !input.validity.badInput) {
+        // Every part was deleted. The browser reported only the first deletion, so the empty box is reported now.
+        const entry = entryFor(input);
+        const id = widgetId(input);
+        if (entry && id && entry.store.getState().widget.errors?.[id]?.length) entry.store.dispatch(setError({ widgetId: id, errors: [] }));
+        unfinished.delete(input);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+    }
+    // Keep the browser's partial value out of the store; let the package restore its controlled value.
+    unfinished.add(input);
+    showFullDate(input);
+}
+
+/** Stop one save after the package restores its controlled value; keep holding while the input is partial. */
 export function blockDateErrors(event: Event, store: DateStore, scope: Element): boolean {
-    const errorsOf = (id: string) => store.getState().widget.errors?.[id] ?? [];
     const before = document.activeElement;
-    for (const field of Array.from(scope.querySelectorAll<HTMLElement>('[data-widget-id]'))) {
-        const id = field.dataset.widgetId ?? '';
-        if (!errorsOf(id).length || widgetConfig(id)?.widget !== 'date') continue;
-        const input = field.querySelector('input');
-        if (!input || !input.value || input.disabled || input.readOnly) continue;
+    for (const input of Array.from(scope.querySelectorAll<HTMLInputElement>('input[type="date"]'))) {
+        const field = input.closest<HTMLElement>('[data-widget-id]');
+        const id = field?.dataset.widgetId;
+        const owner = entryFor(input);
+        if (!field || !id || !owner || owner.store !== store || input.disabled || input.readOnly) continue;
+        if (isUnfinished(input)) {
+            unfinished.add(input);
+            showFullDate(input);
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            field.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+            input.focus({ preventScroll: true });
+            return true;
+        }
+        if (unfinished.has(input)) {
+            showFullDate(input, true);
+            unfinished.delete(input);
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            field.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+            input.focus({ preventScroll: true });
+            return true;
+        }
+        if (!owner.store.getState().widget.errors?.[id]?.length || !input.value) continue;
         input.focus({ preventScroll: true });
         input.blur();
-        if (!errorsOf(id).length) continue;
+        if (!owner.store.getState().widget.errors?.[id]?.length) continue;
         event.preventDefault();
         event.stopImmediatePropagation();
         field.scrollIntoView?.({ behavior: 'smooth', block: 'center' });

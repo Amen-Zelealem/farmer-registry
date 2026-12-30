@@ -219,5 +219,6 @@
   "unit": "Unit",
   "water_source": "Water Source",
   "year_of_acquisition": "Date of acquisition",
-  "year_of_acquisition_ec": "Acq. Date EC"
+  "year_of_acquisition_ec": "Acq. Date EC",
+  "validation_date_full": "Enter the full date"
 }

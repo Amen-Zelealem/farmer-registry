@@ -25,6 +25,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- The read-only Ethiopian-calendar livestock date reads “Count date EC”, matching its Gregorian “Count date” field.
 - A date left unfinished brings back the date from before it was entered, never a mixture of both, and "Enter the full date" stays until the date is finished, cleared or saved.
 - File imports no longer send the retired Farmer photo intake section.
 - Personal information displays “Has a personal phone” as a read-only value derived from the phone rows; staff answer it once on each phone row.

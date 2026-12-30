@@ -1235,7 +1235,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "is_head_helptext": "Exactly one member is the head. When the farmer is the household head, the farmer is listed and marked as the head automatically.",
  "land_certificate": "Land certificate",
  "certificate_provided": "Certificate provided",
- "collected_date_ec": "Collected Date EC",
+ "collected_date_ec": "Count date EC",
  "legacy_state": "Legacy state",
  "occupation": "Occupation",
  "planted_date_ec": "Planted Date EC",

@@ -274,14 +274,15 @@ describe('date entry protection around the package widget', () => {
         expect(await page.save()).toBe(true);
     });
 
-    it('shows the message only after the mouse button is up, so the click still meets its button', async () => {
+    // A Save that turned grey under the mouse gets a pointerup, but no mouseup.
+    it.each(['mouseup', 'pointerup'])('shows the message only after the mouse button is up, so the click still meets its button (%s)', async (up) => {
         const page = await savePage('next');
         act(() => page.store.dispatch(setValues({ [ROOT]: { birth_date: '1985-10-05' } } as never)));
         await act(async () => typeNativeValue(page.input, '0019-10-05'));
         await act(async () => { page.input.dispatchEvent(new Event('mousedown', { bubbles: true })); page.input.dispatchEvent(new Event('focusout', { bubbles: true })); });
         expect(page.input.value).toBe('1985-10-05');
         expect(page.message()).toBeUndefined();
-        await act(async () => { page.input.dispatchEvent(new Event('mouseup', { bubbles: true })); await new Promise((done) => setTimeout(done, 5)); });
+        await act(async () => { page.input.dispatchEvent(new Event(up, { bubbles: true })); await new Promise((done) => setTimeout(done, 5)); });
         expect(page.message()).toContain('Enter the full date');
     });
 

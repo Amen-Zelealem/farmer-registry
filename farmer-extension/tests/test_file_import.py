@@ -22,9 +22,15 @@ TEMPLATE = 'farmer_file_import_intake.j2'
 SEED = ('data-models/data_models.sql', 'registry-inbound-message-rules/incoming_model_key_paths.sql',
         'registry-inbound-message-rules/incoming_model_semantic_patterns.sql',
         'register-metadata/g2p_registry_documents.sql', 'registry-inbound-message-rules/incoming_templates.sql')
-REQUIRED = {'first_name', 'last_name', 'gender', 'is_household_head'}
+REQUIRED = {'has_national_id', 'first_name', 'last_name', 'gender', 'is_household_head', 'is_psnp_user',
+            'farming_type', 'marital_status', 'education_level', 'source_of_income', 'mother_tongue',
+            'knows_exact_birth_date', 'consent_form'}
+CONDITIONAL = {'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic', 'other_language',
+               'other_farmer_in_household', 'household_size', 'number_of_male_members',
+               'number_of_female_members', 'other_land_owner', 'fayda_id', 'land_size',
+               'land_ownership_type', 'land_kebele', 'other_land_kebele'}
 BASE = {'first_name': 'Sample', 'last_name': 'Farmer', 'gender': 'MALE', 'is_household_head': 'yes'}
-SECTIONS = ("farmer_household_lookup", "farmer_identity", "farmer_personal_details", "farmer_phones",
+SECTIONS = ("farmer_household_lookup", "farmer_identity", "farmer_personal_details", "farmer_consent", "farmer_phones",
             "farmer_socio_economic_health", "household_information", "hh_members", "farmer_location", "farmer_lands",
             "farmer_crops_intake", "farmer_livestock_intake", "farmer_membership")
 
@@ -39,7 +45,7 @@ def render(row):
 
 
 def header():
-    return (REPO / 'import-templates' / 'farmer_intake_import_template.csv').read_text(encoding='utf-8').strip().split(',')
+    return (REPO / 'import-templates' / 'farmer_intake_import_template.csv').read_text(encoding='utf-8').splitlines()[0].split(',')
 
 
 def intake_templates():
@@ -137,20 +143,21 @@ def test_pass_through_enricher_returns_the_row_unchanged_and_is_exported_by_name
     assert 'from .pass_through import G2PPassThroughEnricherService' in (package / '__init__.py').read_text(encoding='utf-8')
 
 
-def test_blank_file_is_header_only_and_every_column_is_documented():
+def test_example_file_has_headers_only_and_every_column_is_documented():
     raw = (REPO / 'import-templates' / 'farmer_intake_import_template.csv').read_bytes()
-    assert b'\r' not in raw and len(raw.decode('utf-8').splitlines()) == 1, 'sample rows belong in openg2p-data'
+    assert b'\r' not in raw and len(raw.decode('utf-8').splitlines()) == 1
     columns = header()
     assert len(columns) == len(set(columns))
     section = (REPO / 'docs/file-import.md').read_text(encoding='utf-8').split('## Farmer intake')[1].split('\n## ')[0]
-    documented = dict(re.findall(r'^\| `(\w+)` \|[^|]*\|\s*(Yes|No) \|', section, re.MULTILINE))
+    documented = dict(re.findall(r'^\| `(\w+)` \|[^|]*\|\s*(Yes|No|Conditional) \|', section, re.MULTILINE))
     assert list(documented) == columns
     assert {c for c, required in documented.items() if required == 'Yes'} == REQUIRED
+    assert {c for c, required in documented.items() if required == 'Conditional'} == CONDITIONAL
 
 
 def test_every_column_is_read_and_the_sections_are_the_odk_intake_sections():
     full = {column: '' for column in header()}
-    full.update(BASE, fayda_id='1234 5678 9012', middle_name='Middle', birth_date='1980-01-02 00:00:00',
+    full.update(BASE, has_national_id='yes', fayda_id='1234 5678 9012', middle_name='Middle', birth_date='1980-01-02 00:00:00',
                 primary_phone_number='+251911000000', secondary_phone_number='0922000000', region='et04', zone='ET0404',
                 latitude='9', longitude='38.7', land_id='PLOT-1', land_size='1.5', land_ownership_type='owner',
                 education_level='primary', disabled='no', is_primary_cooperative_member='no',
@@ -176,6 +183,183 @@ def test_every_column_is_read_and_the_sections_are_the_odk_intake_sections():
     assert (land['land_size'], land['unit'], land['land_ownership_type'], land['farming_type']) == (1.5, 'HECTARE', 'owner', 'crop_farming')
     for section in ('farmer_crops_intake', 'farmer_livestock_intake'):
         assert result[section] == []
+
+
+def test_new_example_maps_all_submit_answers_and_legacy_headers_keep_the_old_shape():
+    example = builder().EXAMPLE_ROW
+    mapped = render(example)
+    personal = mapped['farmer_personal_details'][0]
+    assert {key: personal[key] for key in ('first_name_amharic', 'father_name_amharic',
+                                           'grandfather_name_amharic', 'mother_tongue',
+                                           'knows_exact_birth_date', 'farming_type', 'marital_status')} == {
+        'first_name_amharic': 'አብነት', 'father_name_amharic': 'ምሳሌ',
+        'grandfather_name_amharic': 'አርሶ', 'mother_tongue': 'Other',
+        'knows_exact_birth_date': True, 'farming_type': 'crop_farming', 'marital_status': 'single'}
+    assert mapped['farmer_consent'] == [{'consent_form': True}]
+    assert mapped['household_information'][0]['other_farmer_in_household'] is False
+    assert (mapped['farmer_lands'][0]['land_id'], mapped['farmer_lands'][0]['land_size'],
+            mapped['farmer_lands'][0]['land_ownership_type'], mapped['farmer_lands'][0]['land_kebele'],
+            mapped['farmer_lands'][0]['other_land_kebele']) == (
+                'EXAMPLE-PLOT', 0.5, 'owner', '20102101001', 'Example other kebele')
+    assert mapped['farmer_lands'][0]['geo_code_hierarchy_json']['hierarchy'] == [
+        {'level_mnemonic': level, 'level_value_id': value, 'level_value_mnemonic': value}
+        for level, value in (('REGION', 'ET02'), ('ZONE', 'ET0201'), ('WOREDA', 'ET020102'),
+                             ('KEBELE', '20102101001'))]
+
+    legacy_columns = set(header()) - {'has_national_id', 'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic',
+                                      'mother_tongue', 'other_language', 'knows_exact_birth_date',
+                                      'other_farmer_in_household', 'consent_form', 'land_kebele', 'other_land_kebele'}
+    legacy = render({key: value for key, value in example.items() if key in legacy_columns})
+    assert set(legacy) == set(SECTIONS) - {'farmer_consent'}
+    assert 'farmer_consent' not in legacy
+    assert legacy['farmer_personal_details'] == [{'gender': 'Female', 'first_name': 'Example',
+                                                   'middle_name': 'Sample', 'last_name': 'Farmer',
+                                                   'language_spoken': 'Amharic', 'local_language': 'Amharic',
+                                                   'birth_date': '1980-01-02', 'farming_type': 'crop_farming',
+                                                   'marital_status': 'single', 'has_personal_phone': False}]
+
+
+def test_empty_consent_stays_missing_and_exact_birth_date_uses_birth_date_only_when_blank():
+    for answer in ('', 'no', 'No', 'false', '0'):
+        assert render({**BASE, 'consent_form': answer})['farmer_consent'] == [{}], answer
+
+    inferred = render({**BASE, 'birth_date': '1980-01-02', 'knows_exact_birth_date': ''})
+    assert inferred['farmer_personal_details'][0]['knows_exact_birth_date'] is True
+    answered = render({**BASE, 'birth_date': '1980-01-02', 'knows_exact_birth_date': 'no'})
+    assert answered['farmer_personal_details'][0]['knows_exact_birth_date'] is False
+    assert answered['farmer_personal_details'][0]['birth_date'] == '1980-01-02'
+
+
+def test_national_id_blank_falls_back_and_conflicting_explicit_answers_fail():
+    assert render({**BASE, 'fayda_id': '123456789012'})['farmer_identity'][0]['has_national_id'] is True
+    assert render({**BASE, 'has_national_id': '', 'fayda_id': '123456789012'})['farmer_identity'][0]['has_national_id'] is True
+    assert render({**BASE, 'has_national_id': '', 'fayda_id': ''})['farmer_identity'][0]['has_national_id'] is False
+    with pytest.raises(UndefinedError, match='has_national_id and fayda_id disagree'):
+        render({**BASE, 'has_national_id': 'yes', 'fayda_id': ''})
+    with pytest.raises(UndefinedError, match='has_national_id and fayda_id disagree'):
+        render({**BASE, 'has_national_id': 'no', 'fayda_id': '123456789012'})
+
+
+def test_land_location_is_stored_and_other_kebele_is_mutually_required():
+    old = render({**BASE, 'land_id': 'SYNTHETIC-PLOT'})['farmer_lands'][0]
+    assert not ({'land_kebele', 'other_land_kebele', 'geo_code_hierarchy_json'} & set(old))
+    located = render({**BASE, 'land_id': 'SYNTHETIC-PLOT', 'region': 'et02', 'zone': 'ET0201',
+                      'woreda': 'ET020102', 'land_kebele': '20102101001'})['farmer_lands'][0]
+    assert located['land_kebele'] == '20102101001'
+    assert located['geo_lowest_level_value_id'] == '20102101001'
+    assert [unit['level_value_id'] for unit in located['geo_code_hierarchy_json']['hierarchy']] == [
+        'ET02', 'ET0201', 'ET020102', '20102101001']
+    lower_et = render({**BASE, 'land_id': 'SYNTHETIC-PLOT', 'region': 'et02', 'zone': 'et0201',
+                       'woreda': 'et020102', 'land_kebele': 'et0201020101'})['farmer_lands'][0]
+    assert [unit['level_value_id'] for unit in lower_et['geo_code_hierarchy_json']['hierarchy']] == [
+        'ET02', 'ET0201', 'ET020102', 'ET0201020101']
+    with pytest.raises(UndefinedError, match='column woreda is required when land_kebele is given'):
+        render({**BASE, 'land_id': 'SYNTHETIC-PLOT', 'region': 'ET02', 'zone': 'ET0201',
+                'land_kebele': '20102101001'})
+    other = render({**BASE, 'land_id': 'SYNTHETIC-PLOT', 'other_land_kebele': 'Sample place'})['farmer_lands'][0]
+    assert other['other_land_kebele'] == 'Sample place' and 'land_kebele' not in other
+    assert 'geo_code_hierarchy_json' not in other
+
+
+def test_crop_places_reads_the_land_hierarchy_levels():
+    land = render({**BASE, 'land_id': 'SYNTHETIC-PLOT', 'region': 'ET02', 'zone': 'ET0201',
+                   'woreda': 'ET020102', 'land_kebele': '20102101001'})['farmer_lands'][0]
+    units = land['geo_code_hierarchy_json']['hierarchy']
+    places = {str(unit.get('level_mnemonic')).lower(): unit.get('level_value_id') for unit in units}
+    assert {key: places.get(key) for key in ('region', 'zone', 'woreda', 'kebele')} == {
+        'region': 'ET02', 'zone': 'ET0201', 'woreda': 'ET020102', 'kebele': '20102101001'}
+
+
+def test_new_template_example_passes_real_required_field_evaluator_and_old_row_fails_it():
+    import importlib
+    import sys
+    import types
+
+    services = ROOT / 'register_domain' / 'services'
+    package = types.ModuleType('file_import_required_test_services')
+    package.__path__ = [str(services)]
+    sys.modules.setdefault(package.__name__, package)
+    fi = importlib.import_module(f'{package.__name__}.form_integrity')
+    example = builder().EXAMPLE_ROW
+    mapped = render(example)
+    farmer_id = 'a1a4d25a-1cd4-4356-abac-985a0b3c6bcd'
+    household_id = '9055ab43-c85d-4833-bd00-ca657bb72644'
+
+    def widget(field, required=True, options=None, label=None):
+        result = {'widget': 'text', 'widget-id': field, 'widget-label': label or field,
+                  'widget-required': required, 'widget-data-path': f'{farmer_id}.{field}'}
+        if options:
+            result['widget-data-options'] = options
+        return result
+
+    def section(section_id, register, widgets):
+        return {'section_id': section_id, 'title': section_id, 'register_id': register, 'is_list': False,
+                'schema': {'panels': [{'widgets': widgets}]}}
+
+    conditional = lambda field, value: {'actions': [{'action': 'require', 'condition': {
+        'field': f'{farmer_id}.{field}', 'operator': 'equals', 'value': value}}]}
+    personal_fields = ['first_name', 'last_name', 'gender', 'farming_type', 'marital_status',
+                       'education_level', 'income_sources', 'mother_tongue', 'knows_exact_birth_date', 'is_psnp_user']
+    personal_widgets = [widget(field) for field in personal_fields]
+    personal_widgets += [widget(field, False, conditional('local_language', 'Amharic'), field) for field in
+                         ('first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic')]
+    personal_widgets += [
+        widget('birth_date', False, conditional('knows_exact_birth_date', True)),
+        widget('estimated_age', False, conditional('knows_exact_birth_date', False)),
+        widget('other_language', False, conditional('mother_tongue', 'Other')),
+    ]
+    sections = [section('identity', farmer_id, [widget('has_national_id')]),
+                section('personal', farmer_id, personal_widgets),
+                section('consent', farmer_id, [widget('consent_form', label='consent_form')]),
+                section('socio', farmer_id, [widget('income_sources'), widget('education_level')]),
+                section('lookup', farmer_id, [widget('is_household_head')]),
+                section('household', household_id, [
+                    {'widget': 'number', 'widget-id': field, 'widget-label': field, 'widget-required': True,
+                     'widget-data-path': f'{household_id}.{field}'}
+                    for field in ('size_of_group', 'number_of_male_members', 'number_of_female_members',
+                                  'other_land_owner', 'other_farmer_in_household')])]
+
+    def rows_for(result):
+        rows = {farmer_id: [{**result['farmer_identity'][0], **result['farmer_personal_details'][0], **result['farmer_consent'][0],
+                             **result['farmer_household_lookup'][0],
+                             **result['farmer_socio_economic_health'][0]}],
+                household_id: result['household_information']}
+        return rows
+
+    metadata = (ROOT / 'meta_data' / 'register-metadata' / 'g2p_register_sections.sql').read_text(encoding='utf-8')
+    assert all(f'"{field}"' in metadata for field in (
+        'mother_tongue', 'knows_exact_birth_date', 'consent_form', 'other_farmer_in_household',
+        'has_national_id', 'is_psnp_user',
+        'other_land_owner', 'size_of_group', 'number_of_male_members', 'number_of_female_members',
+        'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic'))
+    for field in ('first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic'):
+        assert metadata.count(f'"widget-label": "{field}"') == 3
+    translations = sql('registry-configurations', 'registry_languages.sql')
+    language_rows = re.findall(r"^\('([^']+)','([^']+)','([^']+)'", translations, re.MULTILINE)
+    assert len(language_rows) == 1 and language_rows[0][1] == 'en'
+    for key, label in (('first_name_amharic', 'First name in Amharic'),
+                       ('father_name_amharic', "Father''s name in Amharic"),
+                       ('grandfather_name_amharic', "Grandfather''s name in Amharic")):
+        assert f'"{key}": "{label}"' in translations
+    assert fi.required_problems(sections, rows_for(mapped), {}) == []
+    for answer in ('', 'no'):
+        missing_consent = render({**example, 'consent_form': answer})
+        assert fi.required_problems(sections, rows_for(missing_consent), {}), answer
+    date_fallback = render({**example, 'knows_exact_birth_date': ''})
+    assert date_fallback['farmer_personal_details'][0]['knows_exact_birth_date'] is True
+    assert fi.required_problems(sections, rows_for(date_fallback), {}) == []
+    approximate = render({**example, 'knows_exact_birth_date': 'no'})
+    assert approximate['farmer_personal_details'][0]['birth_date'] == '1980-01-02'
+    assert approximate['farmer_personal_details'][0]['knows_exact_birth_date'] is False
+    assert fi.required_problems(sections, rows_for(approximate), {})
+
+    old_example = {key: value for key, value in example.items() if key in
+                   (set(header()) - {'has_national_id', 'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic',
+                                     'mother_tongue', 'other_language', 'knows_exact_birth_date',
+                                     'other_farmer_in_household', 'consent_form', 'land_kebele', 'other_land_kebele'})}
+    old_mapped = render(old_example)
+    old_rows = {farmer_id: [old_mapped['farmer_personal_details'][0], {}], household_id: old_mapped['household_information']}
+    assert fi.required_problems(sections, old_rows, {})
 
 
 def test_gen1_location_codes_are_kept_as_given():
@@ -269,7 +453,7 @@ def test_the_jinja_code_list_block_is_what_the_builder_generates():
 def test_builder_columns_are_the_csv_header_and_the_documented_required_columns():
     columns = builder().COLUMNS
     assert list(columns) == header()
-    assert {c for c, spec in columns.items() if spec[1]} == REQUIRED
+    assert {c for c, spec in columns.items() if spec[1]} == REQUIRED | CONDITIONAL
 
 
 def test_workbook_has_the_header_dropdowns_and_the_code_lists():
@@ -278,7 +462,7 @@ def test_workbook_has_the_header_dropdowns_and_the_code_lists():
     assert book.sheetnames == ['Farmer intake', 'Code lists', 'Columns']
     sheet = book['Farmer intake']
     assert [c.value for c in sheet[1]] == header()
-    assert not any(c.value not in (None, '') for row in sheet.iter_rows(min_row=2) for c in row),         'blank template: sample rows belong in openg2p-data'
+    assert all(sheet.cell(row=2, column=index).value is None for index in range(1, sheet.max_column + 1))
     lists = json.loads(SNAPSHOT.read_text(encoding='utf-8'))['lists']
     codes = book['Code lists']
     for index in range(1, codes.max_column + 1, 2):
@@ -291,6 +475,22 @@ def test_workbook_has_the_header_dropdowns_and_the_code_lists():
     assert formulas[f"{openpyxl.utils.get_column_letter(header().index('disabled') + 1)}2"] == '"yes,no"'
     about = [row[0].value for row in book['Columns'].iter_rows(min_row=2) if row[0].value in columns_set()]
     assert about == header()
+    details = book['Columns']
+    assert [cell.value for cell in details[1]] == ['column', 'name', 'example', 'required', 'when', 'maps to', 'format', 'code list']
+    module = builder()
+    assert {details.cell(row=row, column=1).value: details.cell(row=row, column=2).value
+            for row in range(2, len(header()) + 2)} == {
+                c: module.DISPLAY_NAMES.get(c, c.replace('_', ' ').capitalize()) for c in header()}
+    assert {details.cell(row=row, column=1).value: details.cell(row=row, column=3).value
+            for row in range(2, len(header()) + 2)} == {c: module.EXAMPLE_ROW.get(c) or None for c in header()}
+    requirement_rows = {details.cell(row=row, column=1).value: details.cell(row=row, column=4).value
+                        for row in range(2, len(header()) + 2)}
+    assert requirement_rows['land_kebele'] == 'when a land is given and other_land_kebele is empty'
+    assert requirement_rows['other_land_kebele'] == 'when a land is given and land_kebele is empty'
+    assert requirement_rows['disabled'] == 'no'
+    fills = {sheet.cell(row=1, column=index).value: sheet.cell(row=1, column=index).fill.fgColor.rgb
+             for index in range(1, sheet.max_column + 1)}
+    assert fills['has_national_id'] != fills['land_kebele'] and fills['land_kebele'] != fills['first_name']
 
 
 def columns_set():

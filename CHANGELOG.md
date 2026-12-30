@@ -8,6 +8,9 @@ the git log and the pull requests.
 
 ### Added
 
+- Farmer file import: the template has a column for every answer the form needs before Submit, among them mother
+  tongue, the Amharic names, consent and the kebele of the land. Older files are still read.
+
 - Farmer record page: partner and Fayda changes use the original sections again. Typed language and income answers stay
   in those sections. Location names typed before "Other" units existed appear in Additional fields; each location
   name shows once.

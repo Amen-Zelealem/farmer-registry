@@ -36,46 +36,56 @@ DOCKERFILE = REPO / "docker" / "db-seed" / "Dockerfile"
 YES_NO = "YES_NO"
 ROWS = 1000
 
-# column: (maps to, required, kind, list, format). kind: text | code | yes_no | date | number | whole | ptext
+# column: (maps to, requirement, kind, list, format). Requirement is True, False, or "conditional".
 COLUMNS = {
-    "fayda_id": ("Identity", False, "ptext", None, "12-digit FIN or 16-digit FAN, digits only"),
+    "fayda_id": ("Identity", "conditional", "ptext", None, "12-digit FIN or 16-digit FAN, digits only"),
+    "has_national_id": ("Identity", True, "yes_no", YES_NO, "yes or no; if yes, provide fayda_id"),
     "first_name": ("Personal details", True, "text", None, "Text"),
     "middle_name": ("Personal details", False, "text", None, "Text"),
     "last_name": ("Personal details", True, "text", None, "Text"),
     "first_name_local": ("Personal details", False, "text", None, "Ge'ez script"),
     "middle_name_local": ("Personal details", False, "text", None, "Ge'ez script"),
     "last_name_local": ("Personal details", False, "text", None, "Ge'ez script"),
+    "first_name_amharic": ("Personal details", "conditional", "text", None, "Ge'ez script"),
+    "father_name_amharic": ("Personal details", "conditional", "text", None, "Ge'ez script"),
+    "grandfather_name_amharic": ("Personal details", "conditional", "text", None, "Ge'ez script"),
     "gender": ("Personal details", True, "code", "GENDER", "Code"),
     "birth_date": ("Personal details", False, "date", None, "YYYY-MM-DD"),
+    "knows_exact_birth_date": ("Personal details", True, "yes_no", YES_NO, "yes or no; required to submit"),
     "estimated_age": ("Personal details", False, "whole", None, "Whole number, when the birth date is not known"),
-    "marital_status": ("Personal details", False, "code", "MARITAL_STATUS", "Code (required to submit)"),
+    "marital_status": ("Personal details", True, "code", "MARITAL_STATUS", "Code"),
     "language_spoken": ("Personal details", False, "code", "LANGUAGE", "Code"),
+    "mother_tongue": ("Personal details", True, "code", "LANGUAGE", "Code; required to submit"),
     "local_language": ("Personal details", False, "code", "LANGUAGE", "Code"),
-    "farming_type": ("Personal details", False, "code", "FARMING_TYPE", "Code"),
+    "other_language": ("Personal details", "conditional", "text", None, "Text"),
+    "farming_type": ("Personal details", True, "code", "FARMING_TYPE", "Code"),
     "email": ("Personal details", False, "text", None, "Email address"),
     "primary_phone_number": ("Phones", False, "ptext", None, "Ethiopian number; +251 or 251 is dropped"),
     "secondary_phone_number": ("Phones", False, "ptext", None, "Ethiopian number"),
-    "education_level": ("Socio-economic", False, "code", "EDUCATION_LEVEL", "Code (required to submit)"),
-    "source_of_income": ("Socio-economic", False, "code", "SOURCE_OF_INCOME", "Code"),
-    "disabled": ("Socio-economic", False, "yes_no", YES_NO, "yes or no (required to submit)"),
+    "education_level": ("Socio-economic", True, "code", "EDUCATION_LEVEL", "Code"),
+    "source_of_income": ("Socio-economic", True, "code", "SOURCE_OF_INCOME", "Code; required as income source"),
+    "disabled": ("Socio-economic", False, "yes_no", YES_NO, "yes or no"),
     "disability_type": ("Socio-economic", False, "code", "DISABILITY_DOMAIN", "Code"),
     "disability_severity": ("Socio-economic", False, "code", "DISABILITY_SEVERITY", "Code"),
-    "is_psnp_user": ("Socio-economic", False, "yes_no", YES_NO, "yes or no"),
+    "is_psnp_user": ("Socio-economic", True, "yes_no", YES_NO, "yes or no"),
     "is_household_head": ("Household", True, "yes_no", YES_NO, "yes or no"),
-    "household_size": ("Household", False, "whole", None, "Whole number; default 1 (head only)"),
-    "number_of_male_members": ("Household", False, "whole", None, "Whole number (head only)"),
-    "number_of_female_members": ("Household", False, "whole", None, "Whole number (head only)"),
-    "other_land_owner": ("Household", False, "yes_no", YES_NO, "yes or no; default no (head only)"),
-    "region": ("Location", False, "ptext", None, "Master Data geo unit id (P-code), e.g. ET04"),
-    "zone": ("Location", False, "ptext", None, "P-code, e.g. ET0404; needs the region"),
-    "woreda": ("Location", False, "ptext", None, "P-code, e.g. ET040404; needs the zone"),
-    "kebele": ("Location", False, "ptext", None, "P-code, e.g. ET04040404; needs the woreda"),
+    "other_farmer_in_household": ("Household", "conditional", "yes_no", YES_NO, "yes or no"),
+    "household_size": ("Household", "conditional", "whole", None, "Whole number"),
+    "number_of_male_members": ("Household", "conditional", "whole", None, "Whole number"),
+    "number_of_female_members": ("Household", "conditional", "whole", None, "Whole number"),
+    "other_land_owner": ("Household", "conditional", "yes_no", YES_NO, "yes or no"),
+    "region": ("Location", False, "ptext", None, "Master Data geo unit id (P-code), e.g. ET02"),
+    "zone": ("Location", False, "ptext", None, "P-code, e.g. ET0201; needs the region"),
+    "woreda": ("Location", False, "ptext", None, "P-code, e.g. ET020102; needs the zone"),
+    "kebele": ("Location", False, "ptext", None, "Master Data kebele code, e.g. 20102101001; needs the woreda"),
     "latitude": ("Location", False, "number", None, "Decimal degrees, -90 to 90; with longitude"),
     "longitude": ("Location", False, "number", None, "Decimal degrees, -180 to 180; with latitude"),
     "land_id": ("One land", False, "ptext", None, "Land certificate or parcel id"),
-    "land_size": ("One land", False, "number", None, "Number (required to submit when a land is given)"),
+    "land_size": ("One land", "conditional", "number", None, "Number"),
     "land_unit": ("One land", False, "code", "LAND_SIZE_UNIT", "Code; default HECTARE"),
-    "land_ownership_type": ("One land", False, "code", "LAND_OWNERSHIP_TYPE", "Code (required to submit when a land is given)"),
+    "land_ownership_type": ("One land", "conditional", "code", "LAND_OWNERSHIP_TYPE", "Code"),
+    "land_kebele": ("One land", "conditional", "ptext", None, "Master Data kebele code; required when a land is given and other_land_kebele is empty"),
+    "other_land_kebele": ("One land", "conditional", "text", None, "Free text; required when a land is given and land_kebele is empty"),
     "is_primary_cooperative_member": ("Membership", False, "yes_no", YES_NO, "yes or no"),
     "primary_cooperative_name": ("Membership", False, "text", None, "Text"),
     "is_cooperative_union_member": ("Membership", False, "yes_no", YES_NO, "yes or no"),
@@ -84,9 +94,68 @@ COLUMNS = {
     "farmer_cluster_role": ("Membership", False, "code", "FARMER_CLUSTER_ROLE", "Code"),
     "primary_commodity": ("Membership", False, "code", "CROP_COMMODITY", "Code"),
     "identity_document_type": ("Documents", False, "code", "IDENTITY_DOCUMENT_TYPE", "Code; staff attach the file"),
+    "consent_form": ("Consent", True, "yes_no", YES_NO, "yes only when the farmer agreed; no or blank leaves the intake incomplete"),
     "enumerator_name": ("Identity", False, "text", None, "Who collected the data"),
     "enumerator_user_id": ("Identity", False, "ptext", None, "Their user id"),
     "data_collection_date": ("Identity", False, "date", None, "YYYY-MM-DD"),
+}
+EXAMPLE_ROW = {
+    "first_name": "Example", "middle_name": "Sample", "last_name": "Farmer",
+    "first_name_amharic": "አብነት", "father_name_amharic": "ምሳሌ", "grandfather_name_amharic": "አርሶ",
+    "gender": "Female", "local_language": "Amharic", "language_spoken": "Amharic",
+    "mother_tongue": "Other", "other_language": "Example language",
+    "knows_exact_birth_date": "yes", "birth_date": "1980-01-02", "marital_status": "single",
+    "education_level": "illiterate", "disabled": "no", "is_psnp_user": "no", "is_household_head": "yes",
+    "has_national_id": "no",
+    "household_size": "1", "number_of_male_members": "0", "number_of_female_members": "1",
+    "other_land_owner": "no",
+    "farming_type": "crop_farming", "source_of_income": "crop",
+    "other_farmer_in_household": "no", "consent_form": "yes",
+    "land_id": "EXAMPLE-PLOT", "land_size": "0.5", "land_unit": "HECTARE",
+    "land_ownership_type": "owner",
+    "region": "ET02", "zone": "ET0201", "woreda": "ET020102", "kebele": "20102101001",
+    "land_kebele": "20102101001", "other_land_kebele": "Example other kebele",
+}
+DISPLAY_NAMES = {
+    "first_name_amharic": "First name in Amharic",
+    "father_name_amharic": "Father's name in Amharic",
+    "grandfather_name_amharic": "Grandfather's name in Amharic",
+    "mother_tongue": "Mother tongue",
+    "other_language": "Other language",
+    "knows_exact_birth_date": "Knows exact birth date",
+    "other_farmer_in_household": "Other farmer in the household with separate land",
+    "household_size": "Household size",
+    "number_of_male_members": "Male household members",
+    "number_of_female_members": "Female household members",
+    "other_land_owner": "Another land owner in the household",
+    "fayda_id": "FAN or FIN",
+    "land_size": "Land size",
+    "land_ownership_type": "Land ownership type",
+    "land_kebele": "Land kebele code",
+    "other_land_kebele": "Other land kebele name",
+    "consent_form": "Farmer data consent",
+    "has_national_id": "Has a national ID",
+    "is_psnp_user": "PSNP user",
+    "farming_type": "Farming type",
+    "marital_status": "Marital status",
+    "education_level": "Education level",
+    "source_of_income": "Source of income",
+}
+CONDITIONS = {
+    "fayda_id": "has_national_id is yes",
+    "first_name_amharic": "local_language is Amharic",
+    "father_name_amharic": "local_language is Amharic",
+    "grandfather_name_amharic": "local_language is Amharic",
+    "other_language": "mother_tongue is Other",
+    "household_size": "is_household_head is yes",
+    "other_farmer_in_household": "is_household_head is yes",
+    "number_of_male_members": "is_household_head is yes",
+    "number_of_female_members": "is_household_head is yes",
+    "other_land_owner": "is_household_head is yes",
+    "land_size": "a land is given and land_ownership_type is owner",
+    "land_ownership_type": "a land is given",
+    "land_kebele": "a land is given and other_land_kebele is empty",
+    "other_land_kebele": "a land is given and land_kebele is empty",
 }
 
 
@@ -160,7 +229,7 @@ def build(lists, ref):
     from openpyxl.utils import get_column_letter
     from openpyxl.worksheet.datavalidation import DataValidation
 
-    header = CSV.read_text(encoding="utf-8").strip().split(",")
+    header = CSV.read_text(encoding="utf-8").splitlines()[0].split(",")
     if header != list(COLUMNS):
         raise SystemExit("import-templates/farmer_intake_import_template.csv and COLUMNS differ")
     book = Workbook()
@@ -180,13 +249,19 @@ def build(lists, ref):
         ranges[attribute] = f"'Code lists'!${code_col}$2:${code_col}${len(values) + 1}"
 
     required_fill = PatternFill("solid", fgColor="FFF2CC")
+    conditional_fill = PatternFill("solid", fgColor="E2F0D9")
     for index, (column, (maps_to, required, kind, attribute, fmt)) in enumerate(COLUMNS.items(), start=1):
         letter = get_column_letter(index)
         cell = sheet.cell(row=1, column=index, value=column)
         cell.font = Font(bold=True)
-        if required:
+        if required is True:
             cell.fill = required_fill
-        cell.comment = Comment(f"{maps_to}. {'Required. ' if required else ''}{fmt}", "OAN")
+        label = DISPLAY_NAMES.get(column, column.replace("_", " ").capitalize())
+        condition = CONDITIONS.get(column, "")
+        required_text = "Required. " if required is True else (f"Required when {condition}. " if condition else "")
+        if required == "conditional":
+            cell.fill = conditional_fill
+        cell.comment = Comment(f"{label} [{column}]. {maps_to}. {required_text}{fmt}", "Registry")
         sheet.column_dimensions[letter].width = max(14, len(column) + 2)
         area = f"{letter}2:{letter}{ROWS + 1}"
         rule = None
@@ -219,15 +294,18 @@ def build(lists, ref):
             sheet.add_data_validation(rule)
     sheet.freeze_panes = "A2"
 
-    about.append(["column", "required", "maps to", "format", "code list"])
+    about.append(["column", "name", "example", "required", "when", "maps to", "format", "code list"])
     for cell in about[1]:
         cell.font = Font(bold=True)
     for column, (maps_to, required, _kind, attribute, fmt) in COLUMNS.items():
-        about.append([column, "yes" if required else "no", maps_to, fmt, attribute if attribute and attribute != YES_NO else ""])
+        requirement = "yes" if required is True else (f"when {CONDITIONS.get(column, 'applicable')}" if required == "conditional" else "no")
+        about.append([column, DISPLAY_NAMES.get(column, column.replace("_", " ").capitalize()),
+                      EXAMPLE_ROW.get(column, ""), requirement, CONDITIONS.get(column, ""), maps_to, fmt,
+                      attribute if attribute and attribute != YES_NO else ""])
     about.append([])
     about.append([(f"Code lists from openg2p-data {ref} (the commit docker/db-seed/Dockerfile pins). "
                   "Columns: docs/file-import.md. One row is one farmer; the registry checks every row again on import.")])
-    for letter, width in zip("ABCDE", (30, 9, 18, 60, 24)):
+    for letter, width in zip("ABCDEFGH", (30, 34, 20, 11, 48, 18, 60, 24)):
         about.column_dimensions[letter].width = width
     book.properties.title = "Farmer intake import template"
     book.properties.creator = "OAN"
@@ -253,6 +331,8 @@ def main(argv=None):
     update_jinja(lists)
     book = build(lists, ref)
     book.save(XLSX)
+    with CSV.open("w", encoding="utf-8", newline="") as stream:
+        stream.write(",".join(COLUMNS) + "\n")
     print(f"wrote {XLSX.relative_to(REPO)} ({len(COLUMNS)} columns, {len(lists)} code lists, openg2p-data {ref[:12]})")
 
 

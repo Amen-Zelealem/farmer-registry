@@ -285,6 +285,61 @@ describe('date entry protection around the package widget', () => {
         expect(page.message()).toContain('Enter the full date');
     });
 
+    /** One click with the mouse. The button moves, and loses the click, if the message changes before the button is up. */
+    async function clickPage(stored?: string) {
+        const page = await savePage('next');
+        if (stored) act(() => page.store.dispatch(setValues({ [ROOT]: { birth_date: stored } } as never)));
+        act(() => page.input.focus());
+        return {
+            ...page,
+            saved: () => (page.store.getState().widget.values as Record<string, Record<string, unknown>>)[ROOT]?.birth_date,
+            click: async () => {
+                const before = page.message();
+                await act(async () => { document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); page.input.blur(); });
+                const moved = page.message() !== before;
+                let sent = false;
+                await act(async () => { document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); if (!moved) sent = await page.save(); await new Promise((done) => setTimeout(done, 5)); });
+                return sent;
+            },
+        };
+    }
+
+    it.each([['short year', '0019-10-05', false], ['deleted parts', '', true]] as const)('lets the second mouse click through after an empty field was left unfinished (%s)', async (_name, typed, badInput) => {
+        const page = await clickPage();
+        if (!badInput) await act(async () => typeNativeValue(page.input, '1990-10-05'));
+        await act(async () => typeNativeValue(page.input, typed, 'input', badInput));
+        expect(await page.click()).toBe(false);
+        expect(page.message()).toContain('Enter the full date');
+        Object.defineProperty(page.input, 'validity', { configurable: true, value: { badInput: false } });
+        expect(await page.click()).toBe(true);
+        expect(page.message()).toBeUndefined();
+        expect(page.saved()).toBeFalsy();
+    });
+
+    it('lets the first mouse click through when the unfinished parts were deleted after the message', async () => {
+        const page = await clickPage();
+        await act(async () => typeNativeValue(page.input, '', 'input', true));
+        act(() => page.input.blur());
+        expect(page.message()).toContain('Enter the full date');
+        act(() => page.input.focus());
+        Object.defineProperty(page.input, 'validity', { configurable: true, value: { badInput: false } });
+        expect(await page.click()).toBe(true);
+        expect(page.message()).toBeUndefined();
+    });
+
+    it('holds the mouse click again when a stored date is left unfinished a second time', async () => {
+        const page = await clickPage('1985-10-05');
+        for (let time = 0; time < 2; time++) {
+            await act(async () => typeNativeValue(page.input, '0019-10-05'));
+            expect(await page.click()).toBe(false);
+            expect(page.input.value).toBe('1985-10-05');
+            expect(page.message()).toContain('Enter the full date');
+        }
+        expect(await page.click()).toBe(true);
+        expect(page.saved()).toBe('1985-10-05');
+        expect(page.message()).toBeUndefined();
+    });
+
     it('lets an optional empty date through after the one held click', async () => {
         const page = await savePage('next');
         await act(async () => typeNativeValue(page.input, '', 'input', true));
@@ -364,10 +419,14 @@ it('routes the unfinished-date message from the real section edit portal to its 
     installDateEntry(store, view.container);
     const removeGuard = installNextGuard(view.container, store, translate);
     fireEvent.click(view.getByRole('button', { name: /edit/i }));
-    await waitFor(() => expect(document.querySelector('[data-edit-mode="true"]')).not.toBeNull());
-    const sectionEdit = document.querySelector('.section[data-section-id$="-edit"]') as HTMLElement;
-    const dateField = sectionEdit.querySelector('[data-widget-id="birth_date"]') as HTMLElement;
-    const input = dateField.querySelector('input[type="date"]') as HTMLInputElement;
+    // The section says that it is being edited before the edit window is drawn, so wait for the box itself.
+    const input = await waitFor(() => {
+        const box = document.querySelector<HTMLInputElement>('.section[data-section-id$="-edit"] [data-widget-id="birth_date"] input[type="date"]');
+        expect(box).not.toBeNull();
+        return box!;
+    });
+    const sectionEdit = input.closest('.section') as HTMLElement;
+    const dateField = input.closest('[data-widget-id="birth_date"]') as HTMLElement;
     fireEvent.change(sectionEdit.querySelector('[data-widget-id="first_name"] input') as Element, { target: { value: 'Updated synthetic' } });
     const saveButtons = sectionEdit.querySelectorAll('.edit-controls-container .edit-controls-buttons button');
     const save = saveButtons[saveButtons.length - 1] as HTMLButtonElement;

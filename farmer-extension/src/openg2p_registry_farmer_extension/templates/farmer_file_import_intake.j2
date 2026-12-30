@@ -8,11 +8,15 @@
   livestock, household members other than the farmer, the photo and the identity document file. An
   imported intake missing a required field stays a draft with the reason in its remarks until staff complete it
   and submit (register_domain/services/required_fields.py).
-  A value the template cannot read fails this row only, with the column named in the error; that includes a code
+  A value the template cannot read fails this row only, with a sentence that names the column; that includes a code
   that is not in the column's Master Data list (the generated block below). The registry's own rules run again
   when the intake is saved.
 -#}
-{% macro fail(message) %}{{ {}[message].invalid }}{% endmacro %}
+{#- Fails the row with the message exactly as written: calling an undefined value built with the message as its hint
+    raises it unchanged, in the plain and in the chainable environment alike. -#}
+{% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
+{#- A column as staff read it: birth_date is "Birth date". -#}
+{% macro label(key) %}{{ key | replace('_', ' ') | capitalize }}{% endmacro %}
 {% set row = expanded if expanded is defined else {} %}
 {% set cell = {} %}
 {% for key, raw in row.items() %}{% set _ = cell.update({(key | string | trim | lower): ((raw if raw is not none else '') | string | trim)}) %}{% endfor %}
@@ -31,8 +35,8 @@
     the GENDER codes for male and female. -#}
 {% set code_aliases = {'gender': {'M': 'MALE', 'F': 'FEMALE'}} %}
 {% macro mds(key, value) %}{% if value in code_lists[code_columns[key]] %}{{ value }}{% else %}{% set wanted = code(value) %}{% set wanted = code_aliases.get(key, {}).get(wanted, wanted) %}{% for item in code_lists[code_columns[key]] if code(item) == wanted %}{% if loop.first %}{{ item }}{% endif %}{% endfor %}{% endif %}{% endmacro %}
-{% for key, attribute in code_columns.items() %}{% set value = cell.get(key, '') %}
-  {% if value and not mds(key, value) %}{% set got = code(value) %}{{ fail('column ' ~ key ~ ' must be a ' ~ attribute ~ ' code, got ' ~ code_aliases.get(key, {}).get(got, got)) }}{% endif %}
+{% for key in code_columns %}{% set value = cell.get(key, '') %}
+  {% if value and not mds(key, value) %}{{ refuse(label(key) ~ ': choose a code from the list, not "' ~ value ~ '"') }}{% endif %}
 {% endfor %}
 
 {#- yes/no columns: yes, no, true, false, 1, 0; blank is "not given". -#}
@@ -40,44 +44,44 @@
 {% for key in ['has_national_id', 'is_household_head', 'disabled', 'is_psnp_user', 'other_land_owner', 'other_farmer_in_household', 'knows_exact_birth_date', 'consent_form', 'is_primary_cooperative_member', 'is_cooperative_union_member', 'is_farmer_cluster_member'] %}{% set value = cell.get(key, '') | lower %}{% if value %}
   {% if value in ['yes', 'true', '1'] %}{% set _ = yes_no.update({key: true}) %}
   {% elif value in ['no', 'false', '0'] %}{% set _ = yes_no.update({key: false}) %}
-  {% else %}{{ fail('column ' ~ key ~ ' must be yes or no, got ' ~ cell[key]) }}{% endif %}
+  {% else %}{{ refuse(label(key) ~ ' must be yes or no, not "' ~ cell[key] ~ '"') }}{% endif %}
 {% endif %}{% endfor %}
-{% if 'is_household_head' not in yes_no %}{{ fail('column is_household_head is required (yes or no)') }}{% endif %}
+{% if 'is_household_head' not in yes_no %}{{ refuse('Is household head is required (yes or no)') }}{% endif %}
 
 {% set dates = {} %}
 {% for key in ['birth_date', 'data_collection_date'] %}{% set value = cell.get(key, '')[:10] %}{% if value %}
   {% set parts = value.split('-') %}
-  {% if not (parts | length == 3 and parts[0] | length == 4 and parts[1] | length == 2 and parts[2] | length == 2 and (parts | join('')).isdigit()) %}{{ fail('column ' ~ key ~ ' must be a date as YYYY-MM-DD, got ' ~ value) }}{% endif %}
+  {% if not (parts | length == 3 and parts[0] | length == 4 and parts[1] | length == 2 and parts[2] | length == 2 and (parts | join('')).isdigit()) %}{{ refuse(label(key) ~ ' must be a date as YYYY-MM-DD, for example 1980-01-02') }}{% endif %}
   {% set _ = dates.update({key: value}) %}
 {% endif %}{% endfor %}
 
 {% set numbers = {} %}
 {% for key in ['latitude', 'longitude', 'land_size'] %}{% set value = cell.get(key, '') %}{% if value %}
-  {% if not value.replace('-', '', 1).replace('.', '', 1).isdigit() %}{{ fail('column ' ~ key ~ ' must be a number, got ' ~ value) }}{% endif %}
+  {% if not value.replace('-', '', 1).replace('.', '', 1).isdigit() %}{{ refuse(label(key) ~ ' must be a number, not "' ~ value ~ '"') }}{% endif %}
   {% set _ = numbers.update({key: value | float}) %}
 {% endif %}{% endfor %}
 {% for key in ['estimated_age', 'household_size', 'number_of_male_members', 'number_of_female_members'] %}{% set value = cell.get(key, '') %}{% if value %}
-  {% if not value.isdigit() %}{{ fail('column ' ~ key ~ ' must be a whole number, got ' ~ value) }}{% endif %}
+  {% if not value.isdigit() %}{{ refuse(label(key) ~ ' must be a whole number, not "' ~ value ~ '"') }}{% endif %}
   {% set _ = numbers.update({key: value | int}) %}
 {% endif %}{% endfor %}
-{% if 'latitude' in numbers and (numbers['latitude'] < -90 or numbers['latitude'] > 90) %}{{ fail('column latitude must be between -90 and 90, got ' ~ cell.get('latitude')) }}{% endif %}
-{% if 'longitude' in numbers and (numbers['longitude'] < -180 or numbers['longitude'] > 180) %}{{ fail('column longitude must be between -180 and 180, got ' ~ cell.get('longitude')) }}{% endif %}
-{% if ('latitude' in numbers) != ('longitude' in numbers) %}{{ fail('columns latitude and longitude must be given together') }}{% endif %}
+{% if 'latitude' in numbers and (numbers['latitude'] < -90 or numbers['latitude'] > 90) %}{{ refuse('Latitude must be between -90 and 90') }}{% endif %}
+{% if 'longitude' in numbers and (numbers['longitude'] < -180 or numbers['longitude'] > 180) %}{{ refuse('Longitude must be between -180 and 180') }}{% endif %}
+{% if ('latitude' in numbers) != ('longitude' in numbers) %}{{ refuse('Latitude and longitude must be given together') }}{% endif %}
 
 {#- Identity: the fayda_id column takes the FAN (16 digits), which is the Fayda ID, or the FIN (12 digits),
     which is the farmer's fin (the Fayda ID takes the FAN only). The Farmer ID is never imported: the
     platform generates it when the intake is approved. -#}
 {% set fayda_id = cell.get('fayda_id', '') | replace(' ', '') %}
-{% if fayda_id and not (fayda_id.isdigit() and fayda_id | length in [12, 16]) %}{{ fail('column fayda_id must be a 16-digit FAN or a 12-digit FIN, got ' ~ fayda_id) }}{% endif %}
+{% if fayda_id and not (fayda_id.isdigit() and fayda_id | length in [12, 16]) %}{{ refuse('Fayda ID must be a 16-digit FAN or a 12-digit FIN') }}{% endif %}
 {% set identity = {'import_source': 'FILE_IMPORT'} %}
 {% if 'has_national_id' in yes_no %}{% set _ = identity.update({'has_national_id': yes_no['has_national_id']}) %}
 {% else %}{% set _ = identity.update({'has_national_id': fayda_id != ''}) %}{% endif %}
-{% if 'has_national_id' in yes_no and yes_no['has_national_id'] != (fayda_id != '') %}{{ fail('columns has_national_id and fayda_id disagree') }}{% endif %}
+{% if 'has_national_id' in yes_no and yes_no['has_national_id'] != (fayda_id != '') %}{{ refuse('Has national ID and Fayda ID do not match: fill in the Fayda ID for yes, leave it empty for no') }}{% endif %}
 {% if fayda_id | length == 16 %}{% set _ = identity.update({'foundational_id': fayda_id}) %}{% elif fayda_id %}{% set _ = identity.update({'fin': fayda_id}) %}{% endif %}
 {% for key in ['enumerator_name', 'enumerator_user_id'] %}{% if cell.get(key) %}{% set _ = identity.update({key: cell[key]}) %}{% endif %}{% endfor %}
 {% if 'data_collection_date' in dates %}{% set _ = identity.update({'data_collection_date': dates['data_collection_date']}) %}{% endif %}
 
-{% for key in ['first_name', 'last_name', 'gender'] %}{% if not cell.get(key) %}{{ fail('column ' ~ key ~ ' is required') }}{% endif %}{% endfor %}
+{% for key in ['first_name', 'last_name', 'gender'] %}{% if not cell.get(key) %}{{ refuse(label(key) ~ ' is required') }}{% endif %}{% endfor %}
 {% set gender = mds('gender', cell['gender']) %}
 {% set personal = {'gender': gender} %}
 {% for key in ['first_name', 'middle_name', 'last_name', 'first_name_local', 'middle_name_local', 'last_name_local', 'first_name_amharic', 'father_name_amharic', 'grandfather_name_amharic', 'other_language', 'email'] %}{% if cell.get(key) %}{% set _ = personal.update({key: cell[key]}) %}{% endif %}{% endfor %}
@@ -129,7 +133,7 @@
 {% set geo = {} %}
 {% set hierarchy = [] %}
 {% for level in ['region', 'zone', 'woreda', 'kebele'] %}{% set raw = cell.get(level, '') | trim %}{% set value = (raw | upper) if (raw[:2] | lower == 'et' and raw[2:].isdigit()) else raw %}{% if value %}
-  {% if hierarchy | length != loop.index0 %}{{ fail('column ' ~ level ~ ' needs the level above it, got ' ~ value) }}{% endif %}
+  {% if hierarchy | length != loop.index0 %}{{ refuse(label(level) ~ ' needs the ' ~ ['region', 'zone', 'woreda'][loop.index0 - 1] ~ ' as well') }}{% endif %}
   {% set _ = hierarchy.append({'level_mnemonic': level | upper, 'level_value_id': value, 'level_value_mnemonic': value}) %}
 {% endif %}{% endfor %}
 {% if hierarchy %}{% set _ = geo.update({'geo_lowest_level_value_id': hierarchy[-1]['level_value_id'], 'geo_code_hierarchy_json': {'hierarchy': hierarchy}}) %}{% endif %}
@@ -155,7 +159,7 @@
     {% set land_hierarchy = [] %}
     {% for level in ['region', 'zone', 'woreda'] %}
       {% set raw = cell.get(level, '') | trim %}
-      {% if not raw %}{{ fail('column ' ~ level ~ ' is required when land_kebele is given') }}{% endif %}
+      {% if not raw %}{{ refuse(label(level) ~ ' is required when Land kebele is given') }}{% endif %}
       {% set value = (raw | upper) if (raw[:2] | lower == 'et' and raw[2:].isdigit()) else raw %}
       {% set _ = land_hierarchy.append({'level_mnemonic': level | upper, 'level_value_id': value, 'level_value_mnemonic': value}) %}
     {% endfor %}

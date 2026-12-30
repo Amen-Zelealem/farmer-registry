@@ -117,7 +117,7 @@ Every value is checked at three points. The first only helps whoever fills the s
 | Layer | Where | What it checks | On failure |
 |---|---|---|---|
 | 1. Workbook | Excel, while typing | Dropdowns for coded and yes/no columns; date, number, whole-number and latitude/longitude checks; text format for IDs and phone numbers so leading zeros stay | Excel refuses the value. A CSV, or a value pasted over a cell, skips this layer |
-| 2. Import template | `farmer_file_import_intake.j2`, per row | Required columns; codes against the column's Master Data list (`M`/`F` read as `MALE`/`FEMALE`); yes/no values; dates, numbers, whole numbers; Fayda Alias Number length; latitude/longitude range and pairing; each place level has the level above it | That row fails with an error naming the column, for example `column land_ownership_type must be a LAND_OWNERSHIP_TYPE code, got OWNED`. Other rows continue |
+| 2. Import template | `farmer_file_import_intake.j2`, per row | Required columns; codes against the column's Master Data list (`M`/`F` read as `MALE`/`FEMALE`); yes/no values; dates, numbers, whole numbers; Fayda Alias Number length; latitude/longitude range and pairing; each place level has the level above it | That row fails with a sentence naming the column, for example `Land ownership type: choose a code from the list, not "owned"`. Other rows continue |
 | 3. Registry | Farmer intake rules when the intake is saved and finalized | Name rules, phone rules, Fayda Alias Number uniqueness, required fields of each section | The intake stays a draft with the reason in its remarks |
 
 The code lists in layers 1 and 2 are generated from the Master Data lists the staff-portal dropdowns read, at the

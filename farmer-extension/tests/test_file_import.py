@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
-from jinja2 import Environment
+from jinja2 import ChainableUndefined, Environment, Undefined
 from jinja2.exceptions import UndefinedError
 
 ROOT = Path(__file__).resolve().parents[1] / 'src' / 'openg2p_registry_farmer_extension'
@@ -39,9 +39,9 @@ def sql(folder, name):
     return (META / folder / name).read_text(encoding='utf-8')
 
 
-def render(row):
+def render(row, undefined=Undefined):
     text = (ROOT / 'templates' / TEMPLATE).read_text(encoding='utf-8')
-    return json.loads(Environment().from_string(text).render(expanded=row))
+    return json.loads(Environment(undefined=undefined).from_string(text).render(expanded=row))
 
 
 def header():
@@ -234,9 +234,9 @@ def test_national_id_blank_falls_back_and_conflicting_explicit_answers_fail():
     assert render({**BASE, 'fayda_id': '123456789012'})['farmer_identity'][0]['has_national_id'] is True
     assert render({**BASE, 'has_national_id': '', 'fayda_id': '123456789012'})['farmer_identity'][0]['has_national_id'] is True
     assert render({**BASE, 'has_national_id': '', 'fayda_id': ''})['farmer_identity'][0]['has_national_id'] is False
-    with pytest.raises(UndefinedError, match='has_national_id and fayda_id disagree'):
+    with pytest.raises(UndefinedError, match='Has national ID and Fayda ID do not match'):
         render({**BASE, 'has_national_id': 'yes', 'fayda_id': ''})
-    with pytest.raises(UndefinedError, match='has_national_id and fayda_id disagree'):
+    with pytest.raises(UndefinedError, match='Has national ID and Fayda ID do not match'):
         render({**BASE, 'has_national_id': 'no', 'fayda_id': '123456789012'})
 
 
@@ -253,7 +253,7 @@ def test_land_location_is_stored_and_other_kebele_is_mutually_required():
                        'woreda': 'et020102', 'land_kebele': 'et0201020101'})['farmer_lands'][0]
     assert [unit['level_value_id'] for unit in lower_et['geo_code_hierarchy_json']['hierarchy']] == [
         'ET02', 'ET0201', 'ET020102', 'ET0201020101']
-    with pytest.raises(UndefinedError, match='column woreda is required when land_kebele is given'):
+    with pytest.raises(UndefinedError, match='Woreda is required when Land kebele is given'):
         render({**BASE, 'land_id': 'SYNTHETIC-PLOT', 'region': 'ET02', 'zone': 'ET0201',
                 'land_kebele': '20102101001'})
     other = render({**BASE, 'land_id': 'SYNTHETIC-PLOT', 'other_land_kebele': 'Sample place'})['farmer_lands'][0]
@@ -390,27 +390,33 @@ def test_the_farmer_id_is_never_imported_and_no_land_without_land_columns():
     assert result['farmer_lands'] == [] and result['farmer_identity'][0]['has_national_id'] is False
 
 
+# The platform worker renders in ChainableUndefined (a missing key never raises) from 1.2 on, in plain Undefined before.
+@pytest.mark.parametrize('undefined', [Undefined, ChainableUndefined])
 @pytest.mark.parametrize('change,message', [
-    ({'first_name': ''}, 'column first_name is required'),
-    ({'gender': ''}, 'column gender is required'),
-    ({'is_household_head': ''}, 'column is_household_head is required'),
-    ({'is_household_head': 'maybe'}, 'column is_household_head must be yes or no'),
-    ({'fayda_id': '12345'}, 'column fayda_id'),
-    ({'birth_date': '02/01/1980'}, 'column birth_date must be a date'),
-    ({'land_size': 'big'}, 'column land_size must be a number'),
-    ({'household_size': '2.5'}, 'column household_size must be a whole number'),
-    ({'latitude': '91', 'longitude': '38'}, 'column latitude must be between'),
-    ({'latitude': '9'}, 'columns latitude and longitude must be given together'),
-    ({'kebele': 'ET04040404'}, 'column kebele needs the level above it'),
-    ({'gender': 'X'}, 'column gender must be a GENDER code, got X'),
-    ({'marital_status': 'engaged'}, 'column marital_status must be a MARITAL_STATUS code, got ENGAGED'),
-    ({'land_ownership_type': 'owned'}, 'column land_ownership_type must be a LAND_OWNERSHIP_TYPE code, got OWNED'),
-    ({'land_unit': 'feet'}, 'column land_unit must be a LAND_SIZE_UNIT code'),
-    ({'primary_commodity': 'tef'}, 'column primary_commodity must be a CROP_COMMODITY code, got TEF'),
+    ({'first_name': ''}, 'First name is required'),
+    ({'last_name': ''}, 'Last name is required'),
+    ({'gender': ''}, 'Gender is required'),
+    ({'is_household_head': ''}, 'Is household head is required (yes or no)'),
+    ({'is_household_head': 'maybe'}, 'Is household head must be yes or no, not "maybe"'),
+    ({'fayda_id': '12345'}, 'Fayda ID must be a 16-digit FAN or a 12-digit FIN'),
+    ({'birth_date': '02/01/1980'}, 'Birth date must be a date as YYYY-MM-DD, for example 1980-01-02'),
+    ({'land_size': 'big'}, 'Land size must be a number, not "big"'),
+    ({'household_size': '2.5'}, 'Household size must be a whole number, not "2.5"'),
+    ({'latitude': '91', 'longitude': '38'}, 'Latitude must be between -90 and 90'),
+    ({'latitude': '9', 'longitude': '181'}, 'Longitude must be between -180 and 180'),
+    ({'latitude': '9'}, 'Latitude and longitude must be given together'),
+    ({'zone': 'ET0404'}, 'Zone needs the region as well'),
+    ({'kebele': 'ET04040404'}, 'Kebele needs the woreda as well'),
+    ({'gender': 'X'}, 'Gender: choose a code from the list, not "X"'),
+    ({'marital_status': 'engaged'}, 'Marital status: choose a code from the list, not "engaged"'),
+    ({'land_ownership_type': 'owned'}, 'Land ownership type: choose a code from the list, not "owned"'),
+    ({'land_unit': 'feet'}, 'Land unit: choose a code from the list, not "feet"'),
+    ({'primary_commodity': 'tef'}, 'Primary commodity: choose a code from the list, not "tef"'),
 ])
-def test_a_value_the_template_cannot_read_fails_the_row_naming_the_column(change, message):
-    with pytest.raises(UndefinedError, match=message):
-        render({**BASE, **change})
+def test_a_value_the_template_cannot_read_fails_the_row_with_a_plain_sentence(change, message, undefined):
+    with pytest.raises(UndefinedError) as refused:
+        render({**BASE, **change}, undefined)
+    assert str(refused.value) == message
 
 
 # The import template workbook and the code lists: one source (scripts/import_templates/build_import_template.py).

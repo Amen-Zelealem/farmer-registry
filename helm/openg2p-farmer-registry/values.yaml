@@ -101,6 +101,9 @@ registry:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/staff-api
       tag: 262e0d949a99@sha256:f918c5cad9b80f811708c15a679b8c9a5b53dfe78d8579db8a20c217fe9e3bb0
     envVars:
+      # Seconds. The ingress keeps idle connections for 1 hour, the screens for a few seconds; this has to be longer.
+      # gunicorn's default is 2 seconds, and a request sent just when it closes the connection fails.
+      GUNICORN_CMD_ARGS: '--keep-alive 3660'
       # Six random digits: the platform image's one digit collides when submissions arrive together.
       REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}'
       REGISTRY_STAFF_PORTAL_API_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
@@ -154,6 +157,9 @@ registry:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/farmer-registry/partner-api
       tag: 262e0d949a99@sha256:c650ba8b7e50bda7def4d3b8aa0c7e9399d498bb55676000e86af50342d8dff3
     envVars:
+      # Seconds. The ingress keeps idle connections for 1 hour, the screens for a few seconds; this has to be longer.
+      # gunicorn's default is 2 seconds, and a request sent just when it closes the connection fails.
+      GUNICORN_CMD_ARGS: '--keep-alive 3660'
       # Six random digits: the platform image's one digit collides when submissions arrive together.
       REGISTRY_CORE_APPLICATION_REFERENCE_FORMAT: '{DATE:%Y%b%d|upper}-{SECONDS:5}{RAND:6}'
       REGISTRY_PARTNER_API_KEYMANAGER_API_BASE_URL: http://commons-services-keymanager.commons.svc.cluster.local/v1/keymanager

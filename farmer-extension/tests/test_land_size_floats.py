@@ -32,7 +32,7 @@ def test_an_existing_database_is_changed_once():
     # only a numeric column is changed: every boot after the first changes nothing
     assert sql.count("AND data_type = 'numeric') THEN") == 2
     assert sql.count("TYPE double precision USING %I::double precision") == 2
-    # the views on land_size are dropped first; land_candidates.sql and reporting_views.sql make them again
+    # the views on land_size are dropped first; nrlais/candidates.sql and reporting_views.sql make them again
     for view in ("fr_rpt_farmer_main_crop", "fr_rpt_farmer", "fr_rpt_land", "oan_land_enrichment_candidates"):
         assert f"public.{view};" in sql, view
 

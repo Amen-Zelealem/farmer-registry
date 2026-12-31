@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 import httpx
-from openg2p_registry_farmer_extension import land_lookup
+from openg2p_registry_farmer_extension.external_integrations.nrlais import lookup as land_lookup
 
 ROOT = Path(__file__).resolve().parents[1]
 

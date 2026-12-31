@@ -7,7 +7,7 @@ from openg2p_registry_farmer_extension.common.helper import (
     check_size,
     payload_of,
 )
-from openg2p_registry_farmer_extension.ingestion_pipeline.nrlais_ingest import MAX_SHAPE_BYTES, parse_change
+from openg2p_registry_farmer_extension.external_integrations.nrlais.ingest import MAX_SHAPE_BYTES, parse_change
 
 SQUARE = {"type": "Polygon", "coordinates": [[[38.7, 9.0], [38.8, 9.0], [38.8, 9.1], [38.7, 9.0]]]}
 

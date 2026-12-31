@@ -4,7 +4,7 @@ The Pula import service's update endpoint sends every update through the Partner
 (PULA_TO_FARMER_INTAKE, one section per signed message; docs/pula-intake.md):
 
 - named by functional_record_id, a registered farmer: done here, at once, as nidp_ingest.py and
-  nrlais_ingest.py make theirs: one change request of all the section's rows, created by
+  nrlais/ingest.py make theirs: one change request of all the section's rows, created by
   PULA_ACTOR with its AWE workflow started (common/service_token.py), so the section's approval policy
   decides it. A phone or land the farmer has (matched by phone number, land id) is changed, any
   other is added. The platform's own change request worker cannot do this: it keeps only the
@@ -12,7 +12,7 @@ The Pula import service's update endpoint sends every update through the Partner
   correlation id is the change request's id;
 - named by its Mavuno id (pula_id) or a national ID (foundational_id, the FAN; fin; rid),
   a farmer whose form is a draft or awaiting approval: done here, at once,
-  as nrlais_ingest.py saves NRLAIS values on a form. The values are written on the form's
+  as nrlais/ingest.py saves NRLAIS values on a form. The values are written on the form's
   rows; there is no change request, as the form's own approval covers them. The answer's
   correlation id is INTAKE_FORM_PREFIX + the form's submission id.
 
@@ -293,7 +293,7 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
 
     from .enricher_services.g2p_farmer_enricher_services import prepare_update
     from ..common.service_token import service_token
-    from ..land_lookup import enrich_lands
+    from ..external_integrations.nrlais.lookup import enrich_lands
     from ..register_domain.models import G2PRegisterFarmer, G2PRegisterFarmerPhone, G2PRegisterLand
 
     name, rows, source = prepare_update(record)
@@ -336,7 +336,7 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
         raise InvalidPulaUpdate(f"Pula update {name}: the section is on no tab of the farmer")
 
     sections = {name: rows}
-    if name == "farmer_lands":  # as a new farmer's lands are (land_lookup.py); never raises
+    if name == "farmer_lands":  # as a new farmer's lands are (nrlais/lookup.py); never raises
         await asyncio.to_thread(enrich_lands, sections, "PULA", message_id)
     rows = store_documents(sections, session, PULA_ACTOR)[name]
     payload = ChangeRequestRequestPayload(

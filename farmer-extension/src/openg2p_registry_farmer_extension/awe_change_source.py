@@ -10,7 +10,7 @@ change_source is set only by the registry's own code, around its own create_chan
 call (marked), never from the change request's fields: a Staff API caller chooses created_by
 and source_partner_id (sender_app_mnemonic), so those cannot say where a change came from.
 - NRLAIS: NrlaisIngestService._create_change_request, for NRLAIS's signed message
-  (nrlais_ingest.py) and the Lands table's Validate (land_validate.py), whose values the
+  (nrlais/ingest.py) and the Lands table's Validate (nrlais/validate.py), whose values the
   registry looked up in NRLAIS itself;
 - NIDP: nidp_ingest.apply_result, for the dedup service's signed Fayda result.
 """

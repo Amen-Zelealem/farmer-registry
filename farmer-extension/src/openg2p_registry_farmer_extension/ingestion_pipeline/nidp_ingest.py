@@ -1,6 +1,6 @@
 """Partner API ingest for NIDP_FAYDA_UPDATE: the dedup service's Fayda result for a farmer.
 
-One signed message, once per message id, in the way nrlais_ingest.py takes NRLAIS lands:
+One signed message, once per message id, in the way nrlais/ingest.py takes NRLAIS lands:
 the farmer must still have the ID that was checked and the FAN must not be another
 farmer's. The Fayda status fields are written on the farmer; the profile values become
 one change request per section (nidp_message.route), which AWE approves at once and keeps in
@@ -8,7 +8,7 @@ its history (awe_change_source.py, 61_partner_auto_approve.sql). The answer's
 correlation id is the change request ids, comma separated ("" when nothing needed approval).
 
 A farmer still on a draft or pending form (save_on_form) takes the result on the form instead,
-as nrlais_ingest.py saves NRLAIS values there: profile and status values together, the photo
+as nrlais/ingest.py saves NRLAIS values there: profile and status values together, the photo
 when the form has none; the form's own approval covers them. The answer is INTAKE_FORM_PREFIX
 + the form's submission id.
 """
@@ -30,6 +30,7 @@ from ..awe_change_source import marked
 from ..common.helper import INTAKE_FORM_PREFIX, check_size, invalid_request
 from ..common.records import refuse_pending, store_document
 from ..common.service_token import service_token
+from ..external_integrations.nrlais.ingest import NrlaisIngestService
 from . import NIDP_DATA_MODEL
 from .nidp_message import (
     CLEARED_WITH_BIRTH_DATE,
@@ -40,7 +41,6 @@ from .nidp_message import (
     payload_of,
     route,
 )
-from .nrlais_ingest import NrlaisIngestService
 
 NIDP_ACTOR = "National ID Dedup Service"
 FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"

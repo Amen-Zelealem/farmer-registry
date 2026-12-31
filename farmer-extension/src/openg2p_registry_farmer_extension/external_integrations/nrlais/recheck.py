@@ -1,13 +1,13 @@
 """Look up in NRLAIS the lands of intakes submitted for approval that have no NRLAIS answer yet.
 
-A land arriving through the Partner API is looked up by its enricher (land_lookup.enrich_lands).
+A land arriving through the Partner API is looked up by its enricher (nrlais.lookup.enrich_lands).
 A land entered in the staff UI is not: the staff API runs no enricher. This task, scheduled by
 beat on the worker every SCHEDULE_SECONDS like fayda_recheck.py, takes those lands from the
-view the land service reads (oan_land_enrichment_candidates, land_candidates.sql): lands of a
+view the land service reads (oan_land_enrichment_candidates, nrlais/candidates.sql): lands of a
 form submitted and awaiting approval (record_status FINAL), with a Land ID, size and unit, and
 no nrlais_status.
 
-Each is looked up as Validate does (land_lookup.look_up: NRLAIS directly, then the land service)
+Each is looked up as Validate does (nrlais.lookup.look_up: NRLAIS directly, then the land service)
 and a found or not-found answer is saved on the form as the land service's NRLAIS messages are
 (NrlaisIngestService._save_on_form, with its Master Data check): the form's own approval covers
 the values. A land on a form approved meanwhile is left alone: for lands of the register the
@@ -25,7 +25,7 @@ import sys
 import time
 from collections.abc import Callable, Mapping
 
-from .land_lookup import Land, _enabled, look_up
+from .lookup import Land, _enabled, look_up
 
 _logger = logging.getLogger(__name__)
 
@@ -75,7 +75,7 @@ class _Db:
     async def save(self, session, land: Land, fields: dict) -> str | None:
         """Save the values on the land's form; the form's submission id, or None when the land
         is no longer on a form awaiting approval."""
-        from .ingestion_pipeline.nrlais_ingest import NrlaisIngestService, parse_change
+        from .ingest import NrlaisIngestService, parse_change
 
         change = parse_change({"farmer_internal_record_id": land.farmer_internal_record_id,
                                "section_id": "farmer_lands",

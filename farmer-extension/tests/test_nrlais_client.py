@@ -5,7 +5,7 @@ import unittest
 from unittest import mock
 
 import httpx
-from openg2p_registry_farmer_extension import land_lookup, nrlais_client
+from openg2p_registry_farmer_extension.external_integrations.nrlais import client as nrlais_client, lookup as land_lookup
 
 try:
     import pyproj  # noqa: F401

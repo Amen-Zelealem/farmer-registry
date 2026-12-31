@@ -2,8 +2,8 @@
 import asyncio
 
 import pytest
-from openg2p_registry_farmer_extension import land_recheck
-from openg2p_registry_farmer_extension.land_lookup import Land
+from openg2p_registry_farmer_extension.external_integrations.nrlais import recheck as land_recheck
+from openg2p_registry_farmer_extension.external_integrations.nrlais.lookup import Land
 
 ENV = {'OAN_LAND_LOOKUP_ENABLED': 'true'}
 FOUND = {'nrlais_status': 'valid', 'land_size': 1250, 'unit': 'SQUARE_METER'}

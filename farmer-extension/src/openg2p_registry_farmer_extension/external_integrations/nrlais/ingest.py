@@ -28,20 +28,20 @@ from openg2p_registry_core.services.g2p_register_change_request_service import (
 )
 from sqlalchemy import func, select, text
 
-from ..awe_change_source import marked
-from ..common.helper import (
+from ...awe_change_source import marked
+from ...common.helper import (
     INTAKE_FORM_PREFIX,
     InvalidNrlaisMessage,
     check_size,
     invalid_request,
     payload_of,
 )
-from ..common.records import InvalidFormValue, check_coded_values
-from ..common.service_token import service_token
-from ..register_domain.derived import hectares
-from ..register_domain.services.intake_datetimes import datetime_value
-from . import NRLAIS_DATA_MODEL
-from .signed_ingest import SignedIngestService
+from ...common.records import InvalidFormValue, check_coded_values
+from ...common.service_token import service_token
+from ...register_domain.derived import hectares
+from ...register_domain.services.intake_datetimes import datetime_value
+from ...ingestion_pipeline import NRLAIS_DATA_MODEL
+from ...ingestion_pipeline.signed_ingest import SignedIngestService
 
 NRLAIS_ACTOR = "NRLAIS Land Service"
 _logger = logging.getLogger("g2p-partner-service")
@@ -218,7 +218,7 @@ class NrlaisIngestService(SignedIngestService):
         missing = sorted(set(change.record_ids) - set(found))
         if not missing:
             return None
-        from ..register_domain.models import G2PIntakeFormLand
+        from ...register_domain.models import G2PIntakeFormLand
 
         on_forms = (
             select(G2PIntakeFormLand, G2PIntakeFormSubmission)

@@ -97,7 +97,7 @@ class Initializer(BaseInitializer):
         from .household_roster_head import install as install_household_roster_head
 
         install_household_roster_head()
-        from .land_validate import install as install_land_validate
+        from .external_integrations.nrlais.validate import install as install_land_validate
 
         install_land_validate()
         from .register_domain.services.migration_form import install as install_migration_form

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from .. import IMPORTED_RECORDS_ACTOR, IMPORTED_RECORDS_DATA_MODEL, PULA_ACTOR, PULA_DATA_MODEL
 from ...common.helper import FARMER_ID_FORMAT, is_farmer_id
 from ...common.records import store_document, store_documents
-from ...land_lookup import enrich_lands, message_id_of
+from ...external_integrations.nrlais.lookup import enrich_lands, message_id_of
 from ...nidp_lookup import enrich_fayda, fayda_id_holder
 
 _logger = logging.getLogger('g2p-payload-enricher-service')
@@ -42,7 +42,7 @@ LAND_CHILDREN = ("farmer_crops_intake", "farmer_farm_inputs_intake", "farmer_liv
 # Set here, never by a partner.
 FORBIDDEN_KEYS = ("internal_record_id", "link_internal_record_id", "oan_documents", "matched_household_id",
                   "odk_instance_id")
-# Rows one message may carry: in any section, and lands (land_lookup.MAX_LANDS).
+# Rows one message may carry: in any section, and lands (nrlais.lookup.MAX_LANDS).
 MAX_ROWS = 100
 MAX_LANDS = 20
 MAX_REF = 100
@@ -68,7 +68,7 @@ def _rows(name, rows):
 
 
 # Who may send an update, and the actor its files are stored under (nidp_ingest.NIDP_ACTOR,
-# nrlais_ingest.NRLAIS_ACTOR). The data model matches the signed sender.
+# nrlais.ingest.NRLAIS_ACTOR). The data model matches the signed sender.
 SOURCE_ACTORS = {**{source: c.actor for source, c in CONNECTORS.items()}, "NIDP": "National ID Dedup Service", "NRLAIS": "NRLAIS Land Service"}
 FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 # Sections in another register an update may change, and the field that matches a row to

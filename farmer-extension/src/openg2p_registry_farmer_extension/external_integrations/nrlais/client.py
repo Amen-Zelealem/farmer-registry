@@ -1,7 +1,7 @@
 """Direct NRLAIS parcel lookups (public API V1.2, GET {base}/parcel-data).
 
 look_up() answers in the shape of the land service's POST /v1/lookups, so
-land_lookup.py applies both the same way. The values written must stay those of
+nrlais/lookup.py applies both the same way. The values written must stay those of
 oan-land-api-integration (its mapping.yaml): both write the same columns.
 """
 import logging

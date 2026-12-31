@@ -25,6 +25,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- The NRLAIS code has its own folder, `external_integrations/nrlais/`: `land_lookup.py`, `nrlais_client.py`,
+  `land_validate.py`, `land_recheck.py`, `land_candidates.sql` and `ingestion_pipeline/nrlais_ingest.py` are now its
+  `lookup.py`, `client.py`, `validate.py`, `recheck.py`, `candidates.sql` and `ingest.py`. Behaviour is unchanged.
 - The code the Pula, NRLAIS and NIDP integrations share is in `common/`: the partner message checks and the Farmer ID
   format in `helper.py`, stored files, pending change requests and Master Data checks in `records.py`, and the worker's
   AWE token in `service_token.py`. They replace `documents.py`, `farmer_id.py`, `form_values.py` and `worker_token.py`

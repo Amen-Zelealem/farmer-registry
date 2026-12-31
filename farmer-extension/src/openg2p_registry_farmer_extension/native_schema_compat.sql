@@ -56,7 +56,7 @@ BEGIN
             AND data_type = 'numeric') THEN
         IF size = 'land_size' THEN
           -- Views on land_size (the register's, the intake form's) block a change of its type. Each is made
-          -- again: land_candidates.sql right after this hook, the reporting views by
+          -- again: nrlais/candidates.sql right after this hook, the reporting views by
           -- their post-upgrade job (reporting_views.sql), in this order of dependency.
           DROP VIEW IF EXISTS public.fr_rpt_farmer_main_crop;
           DROP MATERIALIZED VIEW IF EXISTS public.fr_rpt_farmer;

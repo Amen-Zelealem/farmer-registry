@@ -1,6 +1,6 @@
 """Optional NRLAIS land enrichment for ODK/Pula intakes.
 
-1. Ask NRLAIS directly (nrlais_client.py), when OAN_NRLAIS_BASE_URL and
+1. Ask NRLAIS directly (nrlais/client.py), when OAN_NRLAIS_BASE_URL and
    OAN_NRLAIS_API_KEY are set.
 2. Send the lands it gave no answer for to the land service, POST /v1/lookups.
 
@@ -23,7 +23,7 @@ from typing import Any
 
 import httpx
 
-from . import nrlais_client
+from . import client as nrlais_client
 
 _logger = logging.getLogger("oan-land-lookup")
 
@@ -195,7 +195,7 @@ def message_id_of(data: Any) -> str | None:
 
 @dataclass(frozen=True)
 class Land:
-    """A land to look up, as oan_land_enrichment_candidates lists it (land_candidates.sql)."""
+    """A land to look up, as oan_land_enrichment_candidates lists it (nrlais/candidates.sql)."""
 
     internal_record_id: str
     farmer_internal_record_id: str
@@ -206,7 +206,7 @@ class Land:
 
 def look_up(land: Land, env=None, message_id: str | None = None) -> dict | None:
     """The land's NRLAIS values, or None when neither NRLAIS nor the land service answered.
-    Used by the Lands table's Validate (land_validate.py) and the worker's land_recheck.py.
+    Used by the Lands table's Validate (nrlais/validate.py) and the worker's nrlais/recheck.py.
     Blocks: run it off the event loop."""
     sections = {
         "farmer_identity": [{"odk_farmer_id": land.farmer_id}],

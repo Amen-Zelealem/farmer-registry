@@ -5,7 +5,7 @@ text into a date for Date columns only (_convert_date_strings_to_objects and
 _normalize_model_value); text for a DateTime column reaches asyncpg unchanged and the
 write fails ("expected a datetime.date or datetime.datetime instance, got 'str'").
 The first such column is the land's nrlais_checked_at, set at intake from
-oan-land-api-integration (land_lookup.py).
+oan-land-api-integration (nrlais/lookup.py).
 
 Text that does not parse is left as it is, so the database still reports it.
 """

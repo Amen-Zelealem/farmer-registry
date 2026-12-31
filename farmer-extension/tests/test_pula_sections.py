@@ -324,7 +324,7 @@ class UpdateSectionsTests(unittest.TestCase):
 
     def test_actors_match_the_ingest_services(self):
         from openg2p_registry_farmer_extension.ingestion_pipeline.nidp_ingest import NIDP_ACTOR
-        from openg2p_registry_farmer_extension.ingestion_pipeline.nrlais_ingest import NRLAIS_ACTOR
+        from openg2p_registry_farmer_extension.external_integrations.nrlais.ingest import NRLAIS_ACTOR
         self.assertEqual(sections.SOURCE_ACTORS['NIDP'], NIDP_ACTOR)
         self.assertEqual(sections.SOURCE_ACTORS['NRLAIS'], NRLAIS_ACTOR)
 

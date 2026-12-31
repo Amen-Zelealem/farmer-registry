@@ -9,7 +9,7 @@ pytest.importorskip("openg2p_registry_core")
 
 from openg2p_registry_core.errors import G2PRegistryException
 from openg2p_registry_farmer_extension.ingestion_pipeline import nrlais_ingest
-from openg2p_registry_farmer_extension.ingestion_pipeline.form_values import InvalidFormValue
+from openg2p_registry_farmer_extension.common.records import InvalidFormValue
 from openg2p_registry_farmer_extension.ingestion_pipeline.nrlais_ingest import (
     NrlaisIngestService,
     parse_change,
@@ -47,7 +47,7 @@ class Session:
 
 @pytest.fixture(autouse=True)
 def coded_values(monkeypatch):
-    """The form save's Master Data check (form_values.check_coded_values), without Master Data:
+    """The form save's Master Data check (records.check_coded_values), without Master Data:
     records what it was asked, and refuses what `refuse` names."""
     asked, refuse = [], {}
 

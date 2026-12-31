@@ -17,7 +17,7 @@ import uuid
 from datetime import date, datetime
 
 from openg2p_fastapi_common.context import component_registry, get_async_session_maker
-from openg2p_registry_core.models import G2PRegisterChangeRequest, IncomingRawData, IncomingRawDataPayload
+from openg2p_registry_core.models import IncomingRawData, IncomingRawDataPayload
 from openg2p_registry_core.models.enum import ApprovalStatusEnum, ProcessStatusEnum
 from openg2p_registry_core.schemas import ChangePayload, ChangeRequestRequestPayload
 from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
@@ -27,9 +27,10 @@ from openg2p_registry_core.services.g2p_register_change_request_service import (
 from sqlalchemy import func, select, text
 
 from ..awe_change_source import marked
+from ..common.helper import INTAKE_FORM_PREFIX, check_size, invalid_request
+from ..common.records import refuse_pending, store_document
+from ..common.service_token import service_token
 from . import NIDP_DATA_MODEL
-from .documents import store_document
-from .worker_token import service_token
 from .nidp_message import (
     CLEARED_WITH_BIRTH_DATE,
     PHOTO_FIELD,
@@ -39,7 +40,7 @@ from .nidp_message import (
     payload_of,
     route,
 )
-from .nrlais_ingest import INTAKE_FORM_PREFIX, NrlaisIngestService, _invalid, check_size
+from .nrlais_ingest import NrlaisIngestService
 
 NIDP_ACTOR = "National ID Dedup Service"
 FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
@@ -105,12 +106,12 @@ class NidpIngestService(NrlaisIngestService):
                 check_size(ingest_data)
                 result = parse_result(payload_of(ingest_data))
             except (InvalidNidpMessage, ValueError) as error:
-                raise _invalid(str(error).replace("NRLAIS", "NIDP")) from None
+                raise invalid_request(str(error).replace("NRLAIS", "NIDP")) from None
             partner, _, _, key_path = await self._match_model_signature_pattern(
                 data_model.data_model_id, ingest_data, session)
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:
-                raise _invalid("NIDP message: header.message_id is required")
+                raise invalid_request("NIDP message: header.message_id is required")
 
             lock = (func.hashtext("farmer-nidp:" + partner.partner_id), func.hashtext(message_id))
             await session.execute(select(func.pg_advisory_lock(*lock)))
@@ -152,7 +153,7 @@ async def apply_result(result, partner_id: str | None, session) -> str:
     changes, unplaced = route(profile, sections, FARMER_REGISTER_ID, dict(farmer))
     if unplaced:
         _logger.warning("NIDP message: no section can edit %s; left out", ", ".join(unplaced))
-    await _refuse_pending(result.internal_record_id, [c.section_id for c in changes], session)
+    await refuse_pending(result.internal_record_id, [c.section_id for c in changes], session)
 
     ids = []
     for change in changes:
@@ -174,13 +175,13 @@ async def apply_result(result, partner_id: str | None, session) -> str:
 async def _check_ids(result, farmer, submission_id: str, session) -> None:
     """Refuse a result for an ID the farmer no longer has, or with a FAN another farmer holds."""
     if compact(farmer.get(result.checked_id_column)) != result.checked_id:
-        raise _invalid("NIDP message: the farmer's ID changed since it was checked")
+        raise invalid_request("NIDP message: the farmer's ID changed since it was checked")
     fan = result.profile.get("foundational_id")
     if fan:
         holder = (await session.execute(text(HOLDER_SQL), {
             "value": fan, "record": result.internal_record_id, "submission": submission_id})).scalar()
         if holder:
-            raise _invalid(f"NIDP message: FAN already held by {holder}")
+            raise invalid_request(f"NIDP message: FAN already held by {holder}")
 
 
 async def save_on_form(result, session) -> str:
@@ -189,11 +190,11 @@ async def save_on_form(result, session) -> str:
     Values and status go in one update, so 67_fayda_id_changed.sql leaves the status as written."""
     farmer = (await session.execute(text(FORM_FARMER_SQL), {"record": result.internal_record_id})).mappings().first()
     if farmer is None:
-        raise _invalid(f"NIDP message: no active farmer {result.internal_record_id}, nor one on a form")
+        raise invalid_request(f"NIDP message: no active farmer {result.internal_record_id}, nor one on a form")
     if farmer["form_approval_status"] != ApprovalStatusEnum.PENDING.value:
-        raise _invalid("NIDP message: this farmer's form was just decided and is not in the register yet; "
-                       "send it again later" if farmer["form_approval_status"] == ApprovalStatusEnum.APPROVED.value
-                       else f"NIDP message: this farmer's form is {farmer['form_approval_status']}")
+        raise invalid_request("NIDP message: this farmer's form was just decided and is not in the register yet; "
+                              "send it again later" if farmer["form_approval_status"] == ApprovalStatusEnum.APPROVED.value
+                              else f"NIDP message: this farmer's form is {farmer['form_approval_status']}")
     submission_id = str(farmer["submission_id"])
     await _check_ids(result, farmer, submission_id, session)
 
@@ -216,20 +217,6 @@ async def save_on_form(result, session) -> str:
          **{f"v_{key}": value for key, value in values.items() if key in columns}})
     return f"{INTAKE_FORM_PREFIX}{submission_id}"
 
-
-async def _refuse_pending(record: str, section_ids: list[str], session, what: str = "NIDP message") -> None:
-    """A section with a pending change request takes no other; refuse before creating any.
-    Also used for Pula updates (pula_ingest.py); `what` begins the message."""
-    if not section_ids:
-        return
-    pending = (await session.execute(
-        select(G2PRegisterChangeRequest.section_id).where(
-            G2PRegisterChangeRequest.internal_record_id == record,
-            G2PRegisterChangeRequest.section_id.in_(section_ids),
-            G2PRegisterChangeRequest.approval_status == ApprovalStatusEnum.PENDING.value))).scalars().all()
-    if pending:
-        raise _invalid(f"{what}: change request pending for {', '.join(sorted(set(pending)))}; "
-                       "send again once it is decided")
 
 async def _write_status(result, session) -> None:
     columns = set((await session.execute(text(COLUMNS_SQL), {"table": "g2p_register_farmers"})).scalars().all())

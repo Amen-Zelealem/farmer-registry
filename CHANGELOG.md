@@ -25,6 +25,10 @@ the git log and the pull requests.
 
 ### Changed
 
+- The code the Pula, NRLAIS and NIDP integrations share is in `common/`: the partner message checks and the Farmer ID
+  format in `helper.py`, stored files, pending change requests and Master Data checks in `records.py`, and the worker's
+  AWE token in `service_token.py`. They replace `documents.py`, `farmer_id.py`, `form_values.py` and `worker_token.py`
+  of `ingestion_pipeline/`. Behaviour is unchanged.
 - The rules for unfinished and refused dates also hold in the date box of widget package 1.2.0, which has a field each for day, month and year.
 - The read-only Ethiopian-calendar livestock date reads “Count date EC”, matching its Gregorian “Count date” field.
 - A date left unfinished brings back the date from before it was entered, never a mixture of both, and "Enter the full date" stays until the date is finished, cleared or saved.

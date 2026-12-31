@@ -14,7 +14,6 @@ from typing import Any, Awaitable, Callable
 
 from fastapi.responses import JSONResponse
 from openg2p_fastapi_common.context import component_registry, get_async_session_maker
-from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from openg2p_registry_core.models import (
     G2PIntakeFormSubmission,
     G2PRegisterSection,
@@ -30,28 +29,27 @@ from openg2p_registry_core.services.g2p_register_change_request_service import (
 from sqlalchemy import func, select, text
 
 from ..awe_change_source import marked
+from ..common.helper import (
+    INTAKE_FORM_PREFIX,
+    InvalidNrlaisMessage,
+    check_size,
+    invalid_request,
+    payload_of,
+)
+from ..common.records import InvalidFormValue, check_coded_values
+from ..common.service_token import service_token
 from ..register_domain.derived import hectares
 from ..register_domain.services.intake_datetimes import datetime_value
 from . import NRLAIS_DATA_MODEL
 from .signed_ingest import SignedIngestService
-from .form_values import InvalidFormValue, check_coded_values
-from .worker_token import service_token
 
 NRLAIS_ACTOR = "NRLAIS Land Service"
 _logger = logging.getLogger("g2p-partner-service")
 
 LAND_SECTION = "farmer_lands"
-# The correlation id of a message saved on a form, in place of a change request's id.
-INTAKE_FORM_PREFIX = "intake-form:"
 MAX_ROWS = 50
-# A whole signed envelope, serialized. A parcel shape is the only large value.
-MAX_MESSAGE_BYTES = 1024 * 1024
 MAX_SHAPE_BYTES = 256 * 1024
 MAX_TEXT = 100
-
-
-class InvalidNrlaisMessage(ValueError):
-    pass
 
 
 def _text(name, value):
@@ -107,16 +105,6 @@ SECTIONS = {
 }
 
 
-def check_size(envelope: Any) -> None:
-    """Refuse an envelope larger than MAX_MESSAGE_BYTES, before any other work on it."""
-    try:
-        size = len(json.dumps(envelope, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
-    except (TypeError, ValueError):
-        raise InvalidNrlaisMessage("NRLAIS message: the body is not JSON") from None
-    if size > MAX_MESSAGE_BYTES:
-        raise InvalidNrlaisMessage(f"NRLAIS message: the body is larger than {MAX_MESSAGE_BYTES} bytes")
-
-
 @dataclass(frozen=True)
 class NrlaisChange:
     farmer_internal_record_id: str
@@ -127,17 +115,6 @@ class NrlaisChange:
     @property
     def record_ids(self) -> list[str]:
         return [row["internal_record_id"] for row in self.rows]
-
-
-def payload_of(envelope: Any) -> Any:
-    """The change: the only record of the DCI message, search_response[0].data.reg_records[0]."""
-    try:
-        (response,) = envelope["body"]["message"]["search_response"]
-        (record,) = response["data"]["reg_records"]
-    except (KeyError, TypeError, ValueError):
-        raise InvalidNrlaisMessage(
-            "NRLAIS message: send one record in message.search_response[0].data.reg_records") from None
-    return record
 
 
 def parse_change(payload: Any) -> NrlaisChange:
@@ -186,10 +163,6 @@ def set_land_values(land: Any, row: dict[str, Any], columns: Any) -> None:
     land.area_in_hectare = hectares(land.land_size, land.unit)
 
 
-def _invalid(message: str) -> G2PRegistryException:
-    return G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
-
-
 class NrlaisIngestService(SignedIngestService):
     async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
         async with get_async_session_maker()() as session:
@@ -200,16 +173,16 @@ class NrlaisIngestService(SignedIngestService):
             try:
                 check_size(ingest_data)
             except InvalidNrlaisMessage as error:
-                raise _invalid(str(error)) from None
+                raise invalid_request(str(error)) from None
             partner, _, _, key_path = await self._match_model_signature_pattern(
                 data_model.data_model_id, ingest_data, session)
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:
-                raise _invalid("NRLAIS message: header.message_id is required")
+                raise invalid_request("NRLAIS message: header.message_id is required")
             try:
                 change = parse_change(payload_of(ingest_data))
             except InvalidNrlaisMessage as error:
-                raise _invalid(str(error)) from None
+                raise invalid_request(str(error)) from None
 
             lock = (func.hashtext("farmer-nrlais:" + partner.partner_id), func.hashtext(message_id))
             await session.execute(select(func.pg_advisory_lock(*lock)))
@@ -262,16 +235,16 @@ class NrlaisIngestService(SignedIngestService):
             try:
                 await check_coded_values("Land", list(values.values()), "NRLAIS message")
             except InvalidFormValue as error:
-                raise _invalid(str(error)) from None
+                raise invalid_request(str(error)) from None
             for land in pending:
                 set_land_values(land, values[land.internal_record_id], G2PIntakeFormLand.__table__.columns)
             return forms.pop()
         if any(form.approval_status == ApprovalStatusEnum.APPROVED.value
                and form.register_ingest_process_status != ProcessStatusEnum.PROCESSED.value for _, form in rows):
-            raise _invalid("NRLAIS message: these lands were just approved and are not in the register yet; "
-                           "send it again later")
-        raise _invalid(f"NRLAIS message: not active lands of farmer "
-                       f"{change.farmer_internal_record_id}, nor on a form awaiting approval: {missing}")
+            raise invalid_request("NRLAIS message: these lands were just approved and are not in the register yet; "
+                                  "send it again later")
+        raise invalid_request(f"NRLAIS message: not active lands of farmer "
+                              f"{change.farmer_internal_record_id}, nor on a form awaiting approval: {missing}")
 
     @staticmethod
     async def save_change(change: NrlaisChange, session, *, source_partner_id: str, created_by: str,
@@ -294,7 +267,7 @@ class NrlaisIngestService(SignedIngestService):
             select(G2PRegisterSection).where(G2PRegisterSection.section_id == change.section_id)
         )).scalar_one_or_none()
         if section is None:
-            raise _invalid(f"NRLAIS message: section {change.section_id} is not configured")
+            raise invalid_request(f"NRLAIS message: section {change.section_id} is not configured")
         payload = ChangeRequestRequestPayload(
             register_id=section.register_id, tab_id=change.tab_id, section_id=change.section_id,
             section_register_id=section.section_register_id,

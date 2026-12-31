@@ -1,14 +1,13 @@
 """NRLAIS Partner API messages: only UPDATEs of NRLAIS fields on the farmer's own records."""
 import pytest
 
-from openg2p_registry_farmer_extension.ingestion_pipeline.nrlais_ingest import (
+from openg2p_registry_farmer_extension.common.helper import (
     MAX_MESSAGE_BYTES,
-    MAX_SHAPE_BYTES,
     InvalidNrlaisMessage,
     check_size,
-    parse_change,
     payload_of,
 )
+from openg2p_registry_farmer_extension.ingestion_pipeline.nrlais_ingest import MAX_SHAPE_BYTES, parse_change
 
 SQUARE = {"type": "Polygon", "coordinates": [[[38.7, 9.0], [38.8, 9.0], [38.8, 9.1], [38.7, 9.0]]]}
 

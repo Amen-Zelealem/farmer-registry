@@ -8,8 +8,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import IMPORTED_RECORDS_ACTOR, IMPORTED_RECORDS_DATA_MODEL, PULA_ACTOR, PULA_DATA_MODEL
-from ..documents import store_document, store_documents
-from ..farmer_id import FARMER_ID_FORMAT, is_farmer_id
+from ...common.helper import FARMER_ID_FORMAT, is_farmer_id
+from ...common.records import store_document, store_documents
 from ...land_lookup import enrich_lands, message_id_of
 from ...nidp_lookup import enrich_fayda, fayda_id_holder
 

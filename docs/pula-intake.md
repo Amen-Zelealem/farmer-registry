@@ -165,7 +165,7 @@ The integration reads this by partner and message id.
    * and stores the files.
 3. `pula_to_farmer_intake.j2` hands the sections to the worker, which saves the intake with "Pula Integration"
    as its creator (`ingestion_pipeline/actor.py`).
-4. The worker submits the intake with its client-credentials token (`ingestion_pipeline/worker_token.py`).
+4. The worker submits the intake with its client-credentials token (`common/service_token.py`).
    An intake the form's rules refuse stays a **draft**, with the reasons in its remarks, for staff to complete
    and submit.
 5. A submitted intake goes for approval. The approver rule in `awe_meta_data/60_pula_approver.sql` names

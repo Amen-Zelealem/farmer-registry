@@ -12,7 +12,7 @@ from ...common.helper import store_document, store_documents
 from ...common.helper import FARMER_ID_FORMAT, is_farmer_id
 from ...external_integrations.nrlais.land_data_enrichment import LANDS, enrich_land, message_id_of
 from ...external_integrations.nrlais.lookup import without_nrlais_result
-from ...nidp_lookup import enrich_fayda, fayda_id_holder, without_fayda_status
+from ...external_integrations.nidp.lookup import enrich_fayda, fayda_id_holder, without_fayda_status
 
 _logger = logging.getLogger('g2p-payload-enricher-service')
 
@@ -65,14 +65,14 @@ def _rows(name, rows):
     for row in rows:
         if not isinstance(row, dict) or not all(isinstance(key, str) for key in row):
             raise ValueError(f"Intake {name}: each row must be an object")
-    # Only the registry's NIDP check writes a farmer's Fayda status (nidp_lookup.py), and only its
+    # Only the registry's NIDP check writes a farmer's Fayda status (nidp/lookup.py), and only its
     # NRLAIS lookup a land's NRLAIS result (nrlais/lookup.py).
     rows = [without_fayda_status({key: value for key, value in row.items() if key not in FORBIDDEN_KEYS})
             for row in rows]
     return [without_nrlais_result(row) for row in rows] if name == LANDS else rows
 
 
-# Who may send an update, and the actor its files are stored under (nidp_ingest.NIDP_ACTOR,
+# Who may send an update, and the actor its files are stored under (nidp.ingest.NIDP_ACTOR,
 # nrlais.ingest.NRLAIS_ACTOR). The data model matches the signed sender.
 SOURCE_ACTORS = {**{source: c.actor for source, c in CONNECTORS.items()}, "NIDP": "National ID Dedup Service", "NRLAIS": "NRLAIS Land Service"}
 FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"

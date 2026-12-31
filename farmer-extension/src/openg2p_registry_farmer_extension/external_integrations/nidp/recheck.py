@@ -3,12 +3,12 @@ draft or submitted, whose Fayda ID was never checked.
 
 67_fayda_id_changed.sql resets the Fayda status whenever a FAN, FIN or RID changes, by any
 path. This task, scheduled by beat on the worker every 30 seconds like fr_id_republish.py,
-takes those farmers and asks NIDP directly, as the arrival check does (nidp_lookup.py).
+takes those farmers and asks NIDP directly, as the arrival check does (nidp/lookup.py).
 
 It also takes intakes, draft or submitted for approval, that have a FAN, FIN or RID but no
 Fayda status (fayda_response empty). The arrival check runs in the Partner API enrichers only,
 so an intake entered in the staff UI is unchecked; the trigger does not fire when a row is
-first saved with its ID. Only NIDP's code writes the status (nidp_lookup.py), so an ID typed or
+first saved with its ID. Only NIDP's code writes the status (nidp/lookup.py), so an ID typed or
 changed on any form, by staff or a partner, comes here. These intakes are checked as an
 ID_CHANGED intake is:
 
@@ -19,7 +19,7 @@ ID_CHANGED intake is:
 * approved farmer: the status fields are written. When the verified details differ from the
   farmer's, or the farmer has no photo, they need a change request: the farmer is left
   unverified and the national ID dedup service, which signs its messages, sends it through
-  the Partner API (nidp_ingest.py) on its next run.
+  the Partner API (nidp/ingest.py) on its next run.
 
 Anything not verified (rejected, no answer, duplicate FAN, ...) is left for the dedup service,
 as on arrival. Every outcome replaces ID_CHANGED or the empty status, so a farmer is taken once
@@ -100,12 +100,12 @@ CLEARED_WITH_BIRTH_DATE = ("birth_date_ec", "estimated_age")
 
 
 def _lookup():
-    from openg2p_registry_farmer_extension import nidp_lookup
+    from openg2p_registry_farmer_extension.external_integrations.nidp import lookup as nidp_lookup
     return nidp_lookup
 
 
 def _message():
-    from openg2p_registry_farmer_extension.ingestion_pipeline import nidp_message
+    from openg2p_registry_farmer_extension.external_integrations.nidp import message as nidp_message
     return nidp_message
 
 

@@ -30,6 +30,9 @@ the git log and the pull requests.
   as Gen 1 holds it and the free-text Current land use field takes it. Before, only six exact names were translated
   to a code and anything else was dropped, so real parcels got no land use. NRLAIS's no-value words ("Undefined",
   "None") are left out, and the text is cut at 100 characters (`nrlais/client.py`).
+- The NIDP code has its own folder, `external_integrations/nidp/`: `nidp_lookup.py`, `fayda_recheck.py`,
+  `ingestion_pipeline/nidp_message.py` and `nidp_ingest.py` are now `nidp/lookup.py`, `recheck.py`,
+  `message.py` and `ingest.py`. Behaviour is unchanged.
 - The NRLAIS code has its own folder, `external_integrations/nrlais/`, and the helpers the integrations share are
   in `common/helper.py`. `land_lookup.py`, `nrlais_client.py`, `land_validate.py`, `land_recheck.py`,
   `land_candidates.sql` and `ingestion_pipeline/nrlais_ingest.py` are now `nrlais/lookup.py`, `client.py`,

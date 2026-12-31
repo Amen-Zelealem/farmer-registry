@@ -1,6 +1,6 @@
 """The dedup service's Fayda result for an approved farmer: checks and routing, no platform code.
 
-nidp_ingest.py receives the signed message; this module says what it may hold
+nidp/ingest.py receives the signed message; this module says what it may hold
 and where each value goes:
 
 * profile values (names, gender, birth date, IDs, the photo) become change
@@ -8,9 +8,9 @@ and where each value goes:
   widget, so they go through approval like any edit;
 * the Fayda status fields (fayda_validated, fayda_response, *_status, ...) are
   read-only on every section and set only by a Fayda check, so they are written
-  on the farmer directly, as the arrival check (nidp_lookup.py) writes them.
+  on the farmer directly, as the arrival check (nidp/lookup.py) writes them.
 
-The rules match nidp_lookup.py and the service's gen2/mapping.py.
+The rules match nidp/lookup.py and the service's gen2/mapping.py.
 """
 import re
 from dataclasses import dataclass
@@ -125,7 +125,7 @@ def parse_result(payload: Any) -> FaydaResult:
         photo = {"name": _text("photo.name", photo.get("name") or "fayda_photo.jpg"),
                  "type": _text("photo.type", photo.get("type") or "image/jpeg"), "data": photo["data"]}
     status = {key: value for key, value in clean.items() if key in STATUS_FIELDS}
-    if column in ("fin", "rid"):  # the FIN's or RID's own result, as nidp_lookup.py writes it
+    if column in ("fin", "rid"):  # the FIN's or RID's own result, as nidp/lookup.py writes it
         status.update({f"{column}_{key[6:]}": status[key] for key in ("fayda_validated", "fayda_response") if key in status})
     return FaydaResult(record, compact(checked), column, verdict, profile, status, photo)
 

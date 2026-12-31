@@ -16,12 +16,12 @@ blocking; the Celery worker runs the enrichers synchronously, outside any
 event loop.
 
 A farmer's Fayda status (STATUS_FIELDS) is written by the registry's NIDP code alone: this
-check, fayda_recheck.py and the dedup service's messages (nidp_ingest.py). Anything else that
+check, nidp/recheck.py and the dedup service's messages (nidp/ingest.py). Anything else that
 saves a farmer has it taken out (without_fayda_status): a partner's rows
 (g2p_farmer_enricher_services._rows), a staff or file-import save of a form
 (G2PFarmerIntakeFormDataService) and, at approval, a change request the registry did not make
 (derivations.keep_registry_results). So a changed FAN, FIN or RID always resets the status
-(67_fayda_id_changed.sql), and fayda_recheck.py asks NIDP again.
+(67_fayda_id_changed.sql), and nidp/recheck.py asks NIDP again.
 """
 import asyncio
 import logging

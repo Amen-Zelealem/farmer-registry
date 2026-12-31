@@ -5,7 +5,7 @@
 -- request, a Pula update, a direct database update), the status no longer applies: it is
 -- cleared and fayda_response becomes ID_CHANGED while any ID remains. If the change removes
 -- the last ID, the response and enrichment status are cleared instead. The registry's recheck
--- task (fayda_recheck.py) then asks NIDP again within a minute for an ID that remains; if NIDP
+-- task (nidp/recheck.py) then asks NIDP again within a minute for an ID that remains; if NIDP
 -- gives no usable answer, the national ID dedup service retries the farmer as usual.
 --
 -- An update that also writes the status is a Fayda check itself (the dedup service writing a

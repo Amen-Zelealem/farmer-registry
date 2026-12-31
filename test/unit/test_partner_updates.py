@@ -9,9 +9,9 @@ PIPELINE = EXT / "ingestion_pipeline"
 INTEGRATIONS = EXT / "external_integrations"
 
 
-@pytest.mark.parametrize("path", [INTEGRATIONS / "nrlais/ingest.py", PIPELINE / "nidp_ingest.py"])
+@pytest.mark.parametrize("path", ["nrlais/ingest.py", "nidp/ingest.py"])
 def test_each_partner_change_request_starts_awe(path):
-    source = (path).read_text(encoding="utf-8")
+    source = (INTEGRATIONS / path).read_text(encoding="utf-8")
     assert "bearer_token=await token()" in source or "bearer_token=await service_token()" in source
     assert "_approve_change_request_core" not in source and "update_mode" not in source
 

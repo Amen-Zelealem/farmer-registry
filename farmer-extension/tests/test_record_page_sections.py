@@ -20,7 +20,7 @@ TAB = "farmer_farmer_tab"
 
 def _nidp_module():
     spec = importlib.util.spec_from_file_location(
-        "nidp_message_record_page", ROOT / "src/openg2p_registry_farmer_extension/ingestion_pipeline/nidp_message.py"
+        "nidp_message_record_page", ROOT / "src/openg2p_registry_farmer_extension/external_integrations/nidp/message.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

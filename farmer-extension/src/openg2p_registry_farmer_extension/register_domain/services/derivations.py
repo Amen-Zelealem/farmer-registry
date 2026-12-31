@@ -274,7 +274,7 @@ class FarmerDerivations(Derivations):
         await super().derive(records)
 
     async def pre_approve(self, change_request, session):
-        from ...nidp_lookup import STATUS_FIELDS
+        from ...external_integrations.nidp.lookup import STATUS_FIELDS
 
         await self.derive_payload(change_request, session)
         await keep_registry_results(change_request, session, STATUS_FIELDS)
@@ -401,7 +401,7 @@ async def _name_kebele(record: dict) -> None:
 async def keep_registry_results(change_request, session, fields) -> None:
     """Drop `fields` (a land's NRLAIS result, a farmer's Fayda status) from a change request the
     registry did not make: only its NRLAIS and NIDP code write them (nrlais/lookup.py,
-    nidp_lookup.py). A Staff API caller chooses created_by and source_partner_id, not
+    nidp/lookup.py). A Staff API caller chooses created_by and source_partner_id, not
     change_request_source (awe_change_source.made_by_registry)."""
     from ...awe_change_source import made_by_registry
 

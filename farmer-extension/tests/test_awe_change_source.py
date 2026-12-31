@@ -51,7 +51,7 @@ class ChangeSourceTests(unittest.TestCase):
         self.assertEqual(self.start(), [{"land_size": 1}])  # the mark ends with the block
 
     def test_what_a_staff_caller_sends_never_marks_a_change(self):
-        from openg2p_registry_farmer_extension.ingestion_pipeline.nidp_ingest import NIDP_ACTOR
+        from openg2p_registry_farmer_extension.external_integrations.nidp.ingest import NIDP_ACTOR
         from openg2p_registry_farmer_extension.external_integrations.nrlais.ingest import NRLAIS_ACTOR
         for spoofed in ({"created_by": NRLAIS_ACTOR}, {"created_by": NIDP_ACTOR},
                         {"source_partner_id": "oan-land-validate"}, {"source_partner_id": "nrlais-land-partner"}):
@@ -59,7 +59,7 @@ class ChangeSourceTests(unittest.TestCase):
 
     def test_only_the_registrys_own_change_requests_are_marked(self):
         nrlais = (EXT / "external_integrations/nrlais/ingest.py").read_text(encoding="utf-8")
-        nidp = (EXT / "ingestion_pipeline/nidp_ingest.py").read_text(encoding="utf-8")
+        nidp = (EXT / "external_integrations/nidp/ingest.py").read_text(encoding="utf-8")
         for text, source in ((nrlais, "NRLAIS"), (nidp, "NIDP")):
             self.assertEqual(text.count("with marked("), 1)
             block = text.split(f'with marked("{source}"):', 1)[1].split("\n\n", 1)[0]

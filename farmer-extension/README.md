@@ -375,19 +375,19 @@ intakes up (`worker.py`):
   and a land whose form was approved meanwhile, are left to the land service's sweep and Validate. No
   answer, a refused save or Master Data down is asked again after 5 minutes, then twice as long each
   time, up to 6 hours. Off unless `OAN_LAND_LOOKUP_ENABLED`.
-- `fayda_recheck.py`, every 30 seconds: farmers whose Fayda ID changed (`ID_CHANGED`), and intakes,
+- `nidp/recheck.py`, every 30 seconds: farmers whose Fayda ID changed (`ID_CHANGED`), and intakes,
   draft or awaiting approval, with a FAN, FIN or RID and no `fayda_response`. NIDP is asked as on
-  arrival (`nidp_lookup.py`); anything not verified is left to the dedup service. A **draft takes the
+  arrival (`nidp/lookup.py`); anything not verified is left to the dedup service. A **draft takes the
   status only**, as staff may be editing it: a verified draft is marked "details are added when it is
   submitted", and once submitted it is asked again and takes the details and photo. Off unless
   `OAN_NIDP_LOOKUP_ENABLED`.
 
 ### Who writes a farmer's Fayda status
 
-The Fayda status (`nidp_lookup.STATUS_FIELDS`: `fayda_validated`, `fayda_response`, `enrichment_status`,
+The Fayda status (`nidp.lookup.STATUS_FIELDS`: `fayda_validated`, `fayda_response`, `enrichment_status`,
 `enrichment_remark` and each ID's status, description, expiry date and response) is written by the
-registry's NIDP code alone: the arrival check, `fayda_recheck.py` and the dedup service's messages
-(`nidp_ingest.py`). It is taken out of a partner's rows (Pula's updates included, and the arrival check
+registry's NIDP code alone: the arrival check, `nidp/recheck.py` and the dedup service's messages
+(`nidp/ingest.py`). It is taken out of a partner's rows (Pula's updates included, and the arrival check
 drops a sent status even when it is off), of a form saved by staff or a file import, and, at approval,
 of any change request the registry did not make (`derivations.keep_registry_results`). So a changed FAN, FIN or RID always resets the status
 (`67_fayda_id_changed.sql`) and is checked again; no save can mark an unchecked ID verified.

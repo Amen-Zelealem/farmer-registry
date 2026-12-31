@@ -12,7 +12,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
     'nidp_lookup',
-    ROOT / 'src/openg2p_registry_farmer_extension/nidp_lookup.py')
+    ROOT / 'src/openg2p_registry_farmer_extension/external_integrations/nidp/lookup.py')
 nidp_lookup = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(nidp_lookup)
 

@@ -3,7 +3,7 @@
 One signed message, once per message id, in the way nrlais/ingest.py takes NRLAIS lands:
 the farmer must still have the ID that was checked and the FAN must not be another
 farmer's. The Fayda status fields are written on the farmer; the profile values become
-one change request per section (nidp_message.route), which AWE approves at once and keeps in
+one change request per section (nidp.message.route), which AWE approves at once and keeps in
 its history (awe_change_source.py, 61_partner_auto_approve.sql). The answer's
 correlation id is the change request ids, comma separated ("" when nothing needed approval).
 
@@ -26,11 +26,11 @@ from openg2p_registry_core.services.g2p_register_change_request_service import (
 )
 from sqlalchemy import func, select, text
 
-from ..awe_change_source import REGISTRY_SOURCE, marked
-from . import NIDP_DATA_MODEL
-from ..common.helper import store_document
-from ..common.service_token import service_token
-from .nidp_message import (
+from ...awe_change_source import REGISTRY_SOURCE, marked
+from ...ingestion_pipeline import NIDP_DATA_MODEL
+from ...common.helper import store_document
+from ...common.service_token import service_token
+from .message import (
     CLEARED_WITH_BIRTH_DATE,
     PHOTO_FIELD,
     InvalidNidpMessage,
@@ -39,8 +39,8 @@ from .nidp_message import (
     payload_of,
     route,
 )
-from ..common.helper import INTAKE_FORM_PREFIX, _invalid, _refuse_pending, check_size
-from ..external_integrations.nrlais.ingest import NrlaisIngestService
+from ...common.helper import INTAKE_FORM_PREFIX, _invalid, _refuse_pending, check_size
+from ..nrlais.ingest import NrlaisIngestService
 
 NIDP_ACTOR = "National ID Dedup Service"
 FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
@@ -187,7 +187,7 @@ async def _check_ids(result, farmer, submission_id: str, session) -> None:
 
 async def save_on_form(result, session) -> str:
     """Write a FaydaResult on the draft or pending form the farmer is on, as a Fayda check on
-    arrival would have (nidp_lookup.py); returns INTAKE_FORM_PREFIX + its submission id.
+    arrival would have (nidp/lookup.py); returns INTAKE_FORM_PREFIX + its submission id.
     Values and status go in one update, so 67_fayda_id_changed.sql leaves the status as written."""
     farmer = (await session.execute(text(FORM_FARMER_SQL), {"record": result.internal_record_id})).mappings().first()
     if farmer is None:
@@ -227,7 +227,7 @@ async def _write_status(result, session) -> None:
         _logger.warning("NIDP message: g2p_register_farmers has no column %s", ", ".join(sorted(missing)))
     if not values:
         return
-    # Column names come from nidp_message.STATUS_FIELDS and the table itself, never from input.
+    # Column names come from nidp.message.STATUS_FIELDS and the table itself, never from input.
     sets = ", ".join(f"{key} = :v_{key}" for key in sorted(values))
     await session.execute(text(f"UPDATE g2p_register_farmers SET {sets} WHERE internal_record_id = :record"),
                           {"record": result.internal_record_id, **{f"v_{k}": v for k, v in values.items()}})

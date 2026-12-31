@@ -15,9 +15,9 @@ def load(name, path):
     return module
 
 
-lookup = load('nidp_lookup', PKG / 'nidp_lookup.py')
-message = load('nidp_message', PKG / 'ingestion_pipeline/nidp_message.py')
-r = load('fayda_recheck', PKG / 'fayda_recheck.py')
+lookup = load('nidp_lookup', PKG / 'external_integrations/nidp/lookup.py')
+message = load('nidp_message', PKG / 'external_integrations/nidp/message.py')
+r = load('fayda_recheck', PKG / 'external_integrations/nidp/recheck.py')
 r._lookup = lambda: lookup
 r._message = lambda: message
 

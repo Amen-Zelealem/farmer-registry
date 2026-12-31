@@ -49,12 +49,12 @@ def answer_with(monkeypatch, nrlais=None, service=None):
 
 
 def test_a_parcel_found_directly_gives_its_values(monkeypatch):
-    parcel = {"parcelArea": "18250.50", "landUse": "Annual Crop"}
+    parcel = {"parcelArea": "18250.50", "landUse": "Rain fed annual crops"}
     answer_with(monkeypatch, nrlais=lambda request: (200, {"parcel": parcel}))
     fields = land_validate.look_up(LAND, ENV)
     assert fields["nrlais_status"] == "valid"
     assert fields["land_size"] == 18250.5 and isinstance(fields["land_size"], float)
-    assert fields["unit"] == "SQUARE_METER" and fields["current_land_use"] == "AGRICULTURAL"
+    assert fields["unit"] == "SQUARE_METER" and fields["current_land_use"] == "Rain fed annual crops"
     change(**fields)  # the Partner API change takes them as they are
 
 

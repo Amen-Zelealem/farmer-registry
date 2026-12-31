@@ -11,7 +11,7 @@ import pytest
 pytest.importorskip("openg2p_registry_core")
 
 from openg2p_registry_core.errors import G2PRegistryException
-from openg2p_registry_farmer_extension.external_integrations.nrlais import lookup as land_lookup, validate as land_validate, client as nrlais_client
+from openg2p_registry_farmer_extension.external_integrations.nrlais import land_data_enrichment as enrichment, validate as land_validate, client as nrlais_client
 from openg2p_registry_farmer_extension.external_integrations.nrlais import ingest as nrlais_ingest
 from openg2p_registry_farmer_extension.external_integrations.nrlais.ingest import parse_change
 
@@ -39,18 +39,18 @@ def answer_with(monkeypatch, nrlais=None, service=None):
         status, body = nrlais(request) if nrlais else (503, {})
         return httpx.Response(status, json=body)
 
-    real = land_lookup.enrich_lands
-    monkeypatch.setattr(land_lookup, "enrich_lands",
+    real = enrichment.enrich_land
+    monkeypatch.setattr(enrichment, "enrich_land",
                         lambda *a, **k: real(*a, **{**k, "transport": httpx.MockTransport(handler)}))
 
 
 def test_a_parcel_found_directly_gives_its_values(monkeypatch):
-    parcel = {"parcelArea": "18250.50", "landUse": "Annual Crop"}
+    parcel = {"parcelArea": "18250.50", "landUse": "Rain fed annual crops"}
     answer_with(monkeypatch, nrlais=lambda request: (200, {"parcel": parcel}))
     fields = land_validate.look_up(LAND, ENV)
     assert fields["nrlais_status"] == "valid"
     assert fields["land_size"] == 18250.5 and isinstance(fields["land_size"], float)
-    assert fields["unit"] == "SQUARE_METER" and fields["current_land_use"] == "AGRICULTURAL"
+    assert fields["unit"] == "SQUARE_METER" and fields["current_land_use"] == "Rain fed annual crops"
     change(**fields)  # the Partner API change takes them as they are
 
 

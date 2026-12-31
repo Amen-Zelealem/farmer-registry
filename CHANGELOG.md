@@ -26,11 +26,18 @@ the git log and the pull requests.
 
 ### Changed
 
+- An NRLAIS lookup now saves the parcel's land use in NRLAIS's own wording (for example "Rain fed annual crops"),
+  as Gen 1 holds it and the free-text Current land use field takes it. Before, only six exact names were translated
+  to a code and anything else was dropped, so real parcels got no land use. NRLAIS's no-value words ("Undefined",
+  "None") are left out, and the text is cut at 100 characters (`nrlais/client.py`).
 - The NRLAIS code has its own folder, `external_integrations/nrlais/`, and the helpers the integrations share are
   in `common/helper.py`. `land_lookup.py`, `nrlais_client.py`, `land_validate.py`, `land_recheck.py`,
   `land_candidates.sql` and `ingestion_pipeline/nrlais_ingest.py` are now `nrlais/lookup.py`, `client.py`,
   `validate.py`, `recheck.py`, `candidates.sql` and `ingest.py`; `ingestion_pipeline/worker_token.py`,
-  `documents.py`, `form_values.py` and `farmer_id.py` are merged into `common/helper.py`. Behaviour is unchanged.
+  `documents.py`, `form_values.py` and `farmer_id.py` are merged into `common/helper.py`. The enrichment steps are
+  in `nrlais/land_data_enrichment.py` (`enrich_land`, `fetch_from_nrlais`, `queue_request_to_land_api_service`),
+  `save_change` is `update_land_information`, and the worker's AWE token is in `common/service_token.py`, so
+  `common/helper.py` holds only stateless functions. Behaviour is unchanged.
 - The rules for unfinished and refused dates also hold in the date box of widget package 1.2.0, which has a field each for day, month and year.
 - The read-only Ethiopian-calendar livestock date reads “Count date EC”, matching its Gregorian “Count date” field.
 - A date left unfinished brings back the date from before it was entered, never a mixture of both, and "Enter the full date" stays until the date is finished, cleared or saved.

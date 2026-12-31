@@ -55,7 +55,7 @@ def test_the_registered_path_still_needs_the_farmer_id():
 def test_registered_pula_update_uses_the_validated_farmer_id(monkeypatch):
     from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
 
-    from openg2p_registry_farmer_extension.common import helper
+    from openg2p_registry_farmer_extension.common import service_token as token_module
 
     farmer = SimpleNamespace(internal_record_id="farmer-1", pula_id="ET-1")
     section = SimpleNamespace(register_id=pula_ingest.FARMER_REGISTER_ID,
@@ -70,7 +70,7 @@ def test_registered_pula_update_uses_the_validated_farmer_id(monkeypatch):
     session.get.return_value = section
     monkeypatch.setattr(pula_ingest, "check_coded_values", AsyncMock())
     monkeypatch.setattr(pula_ingest, "_refuse_pending", AsyncMock())
-    monkeypatch.setattr(helper, "service_token", AsyncMock(return_value="test-token"))
+    monkeypatch.setattr(token_module, "service_token", AsyncMock(return_value="test-token"))
     create = AsyncMock(return_value=SimpleNamespace(change_request_id="change-1"))
     monkeypatch.setattr(G2PRegisterChangeRequestService, "get_component",
                         lambda: SimpleNamespace(create_change_request=create))
@@ -209,7 +209,7 @@ def test_a_land_without_a_land_id_is_refused_not_added_again_on_each_update():
 
 
 def test_a_new_land_is_a_form_row_of_the_farmer_looked_up_in_nrlais(monkeypatch):
-    from openg2p_registry_farmer_extension.external_integrations.nrlais import lookup as land_lookup
+    from openg2p_registry_farmer_extension.external_integrations.nrlais import land_data_enrichment as enrichment
     from openg2p_registry_farmer_extension.register_domain.models import G2PIntakeFormLand
 
     asked = []
@@ -219,7 +219,7 @@ def test_a_new_land_is_a_form_row_of_the_farmer_looked_up_in_nrlais(monkeypatch)
         sections["farmer_lands"][0].update(nrlais_status="valid", land_size=12500, unit="SQUARE_METER")
         return sections
 
-    monkeypatch.setattr(land_lookup, "enrich_lands", enrich)
+    monkeypatch.setattr(enrichment, "enrich_land", enrich)
     session = MagicMock()
     form = SimpleNamespace(submission_id="S-1", application_reference="APP-1")
     out = asyncio.run(pula_ingest.add_lands([{"land_id": "B", "land_size": 2}], form,
@@ -235,7 +235,7 @@ def test_a_new_land_is_a_form_row_of_the_farmer_looked_up_in_nrlais(monkeypatch)
 
 
 def test_a_land_update_on_a_draft_changes_one_land_and_adds_another(monkeypatch):
-    from openg2p_registry_farmer_extension.external_integrations.nrlais import lookup as land_lookup
+    from openg2p_registry_farmer_extension.external_integrations.nrlais import land_data_enrichment as enrichment
 
     farmer_row = SimpleNamespace(internal_record_id="F-1", pula_id="ET-1")
     form = SimpleNamespace(submission_id="S-1", application_reference="APP-1", approval_status="PENDING")
@@ -255,7 +255,7 @@ def test_a_land_update_on_a_draft_changes_one_land_and_adds_another(monkeypatch)
 
     monkeypatch.setattr(pula_ingest, "check_coded_values", check)
     monkeypatch.setattr(pula_ingest, "store_documents", lambda values, *args: values)
-    monkeypatch.setattr(land_lookup, "enrich_lands", lambda sections, *args: sections)
+    monkeypatch.setattr(enrichment, "enrich_land", lambda sections, *args: sections)
     update = record(section="farmer_lands", sections={"farmer_lands": [
         {"land_id": "A", "land_size": 3}, {"land_id": "B", "land_size": 2, "unit": "HECTARE"}]})
 

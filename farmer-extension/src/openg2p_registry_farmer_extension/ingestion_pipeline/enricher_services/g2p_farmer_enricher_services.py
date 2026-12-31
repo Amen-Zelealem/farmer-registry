@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from .. import IMPORTED_RECORDS_ACTOR, IMPORTED_RECORDS_DATA_MODEL, PULA_ACTOR, PULA_DATA_MODEL
 from ...common.helper import store_document, store_documents
 from ...common.helper import FARMER_ID_FORMAT, is_farmer_id
-from ...external_integrations.nrlais.lookup import LANDS, enrich_lands, message_id_of, without_nrlais_result
+from ...external_integrations.nrlais.land_data_enrichment import LANDS, enrich_land, message_id_of
+from ...external_integrations.nrlais.lookup import without_nrlais_result
 from ...nidp_lookup import enrich_fayda, fayda_id_holder, without_fayda_status
 
 _logger = logging.getLogger('g2p-payload-enricher-service')
@@ -42,7 +43,7 @@ LAND_CHILDREN = ("farmer_crops_intake", "farmer_farm_inputs_intake", "farmer_liv
 # Set here, never by a partner.
 FORBIDDEN_KEYS = ("internal_record_id", "link_internal_record_id", "oan_documents", "matched_household_id",
                   "odk_instance_id")
-# Rows one message may carry: in any section, and lands (nrlais.lookup.MAX_LANDS).
+# Rows one message may carry: in any section, and lands (nrlais.land_data_enrichment.MAX_LANDS).
 MAX_ROWS = 100
 MAX_LANDS = 20
 MAX_REF = 100
@@ -271,7 +272,7 @@ class G2PDciFarmerCreateEnricherService(G2PPayloadEnricherInterface):
         # Before any lookup or upload.
         if connector.farmer_id:
             refuse_known_farmer(session, connector, sections["farmer_identity"][0][connector.farmer_id])
-        enrich_lands(sections, source, message_id_of(data))
+        enrich_land(sections, source, message_id_of(data))
         enrich_fayda(sections, store=lambda photo: store_document(photo, session, connector.actor),
                      held_by=fayda_id_holder(session))
         return {"actor": connector.actor,
@@ -337,7 +338,7 @@ class G2PDciFarmerUpdateEnricherService(G2PPayloadEnricherInterface):
             rows = [{**rows[0], "internal_record_id": farmer, "edit_action": "UPDATE"}]
         sections = {name: rows}
         if name == "farmer_lands":
-            enrich_lands(sections, source, message_id_of(data))
+            enrich_land(sections, source, message_id_of(data))
         actor = SOURCE_ACTORS[source]
         return {"actor": actor, "oan_intake_sections": store_documents(sections, session, actor)}
 

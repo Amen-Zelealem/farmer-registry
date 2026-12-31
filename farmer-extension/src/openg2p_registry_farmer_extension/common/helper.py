@@ -1,20 +1,11 @@
-"""Helpers the external integrations (Pula, NRLAIS, NIDP) share.
-
-- Partner messages: INTAKE_FORM_PREFIX, the envelope checks (check_size, payload_of, _message), the
-  refusal they answer with (_invalid, _refuse_pending).
-- The worker's AWE token (service_token), inline partner files (store_document, store_documents),
-  coded values on a form (check_coded_values) and the Farmer ID format (is_farmer_id).
-"""
+"""Stateless helpers the Pula, NRLAIS and NIDP integrations share: each takes its inputs and returns a result."""
 import base64
 import io
 import json
-import os
 import re
-import time
 from typing import Any
 from uuid import uuid4
 
-import httpx
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from openg2p_registry_core.models import G2PRegisterChangeRequest
 from openg2p_registry_core.models.enum import ApprovalStatusEnum
@@ -23,14 +14,12 @@ from sqlalchemy.orm import Session
 
 # --- Partner messages ---------------------------------------------------------------------------
 
-# The correlation id of a message saved on a form, in place of a change request's id.
-INTAKE_FORM_PREFIX = "intake-form:"
-# A whole signed envelope, serialized. A parcel shape is the only large value.
-MAX_MESSAGE_BYTES = 1024 * 1024
+INTAKE_FORM_PREFIX = "intake-form:"  # a message saved on a form answers with this, not a change request id
+MAX_MESSAGE_BYTES = 1024 * 1024  # a whole signed envelope; a parcel shape is its only large value
 
 
 class InvalidNrlaisMessage(ValueError):
-    pass
+    """A partner envelope that is not valid JSON, too large, or not one DCI record."""
 
 
 def check_size(envelope: Any) -> None:
@@ -44,7 +33,7 @@ def check_size(envelope: Any) -> None:
 
 
 def payload_of(envelope: Any) -> Any:
-    """The change: the only record of the DCI message, search_response[0].data.reg_records[0]."""
+    """The envelope's only record, search_response[0].data.reg_records[0]."""
     try:
         (response,) = envelope["body"]["message"]["search_response"]
         (record,) = response["data"]["reg_records"]
@@ -55,17 +44,18 @@ def payload_of(envelope: Any) -> Any:
 
 
 def _message(envelope):
+    """The envelope's body.message, or None."""
     body = envelope.get("body") if isinstance(envelope, dict) else None
     return body.get("message") if isinstance(body, dict) else None
 
 
 def _invalid(message: str) -> G2PRegistryException:
+    """The registry's INVALID_REQUEST error with this message."""
     return G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
 
 
 async def _refuse_pending(record: str, section_ids: list[str], session, what: str = "NIDP message") -> None:
-    """A section with a pending change request takes no other; refuse before creating any.
-    Also used for Pula updates (pula_ingest.py); `what` begins the message."""
+    """Refuse when any of the record's sections already has a pending change request; `what` begins the message."""
     if not section_ids:
         return
     pending = (await session.execute(
@@ -78,53 +68,10 @@ async def _refuse_pending(record: str, section_ids: list[str], session, what: st
                        "send again once it is decided")
 
 
-# --- The worker's AWE token ---------------------------------------------------------------------
-# A client-credentials token for intakes the worker finalizes; no user is impersonated.
-#
-# Without a token the platform finalizes an ingested intake but never starts its
-# approval workflow, so it would wait unseen. Configured, as on the deployed
-# registry, by REGISTRY_CELERY_WORKERS_AWE_{ENABLED,TOKEN_URL,CLIENT_ID,CLIENT_SECRET}.
-
-PREFIX = "REGISTRY_CELERY_WORKERS_AWE_"
-_cache = {}
-
-
-async def service_token():
-    if os.environ.get(PREFIX + "ENABLED", "false").lower() not in ("true", "1", "yes"):
-        return None
-    url, client_id, secret = (os.environ.get(PREFIX + name, "").strip()
-                              for name in ("TOKEN_URL", "CLIENT_ID", "CLIENT_SECRET"))
-    if not all((url, client_id, secret)):
-        raise RuntimeError("AWE worker client credentials are incomplete: set " + PREFIX
-                           + "TOKEN_URL, CLIENT_ID and CLIENT_SECRET, or " + PREFIX + "ENABLED=false")
-    key = (url, client_id, secret)
-    cached = _cache.get(key)
-    if cached and cached[1] > time.monotonic() + 30:
-        return cached[0]
-    try:
-        async with httpx.AsyncClient(timeout=30) as client:
-            response = await client.post(url, data={"grant_type": "client_credentials",
-                                                   "client_id": client_id, "client_secret": secret})
-            response.raise_for_status()
-            body = response.json()
-        token = body["access_token"]
-        lifetime = float(body.get("expires_in", 60))
-        if not isinstance(token, str) or not token or lifetime <= 0:
-            raise ValueError("Invalid token response")
-    except (httpx.HTTPError, KeyError, TypeError, ValueError):
-        # Responses and exceptions can carry credentials; give only a fixed reason.
-        raise RuntimeError("AWE worker token acquisition failed: check the worker client and "
-                           + PREFIX + "TOKEN_URL") from None
-    _cache.clear()
-    _cache[key] = (token, time.monotonic() + lifetime)
-    return token
-
-
-# --- Inline partner files -----------------------------------------------------------------------
-# Inline partner files ({"__type": "File", ...}) stored as registry documents.
+# --- Inline partner files ({"__type": "File", ...}) ---------------------------------------------
 
 def store_document(value: dict, session: Session, created_by: str) -> str:
-    """Store one inline file; its registry document id."""
+    """Store one inline file as a registry document; returns its document id."""
     from openg2p_registry_core.config import Settings
     from openg2p_registry_core.helpers.document import get_document_handler
     from openg2p_registry_core.helpers.file_validation import validate_file_bytes
@@ -165,12 +112,7 @@ def store_documents(value: Any, session: Session, created_by: str) -> Any:
     return value
 
 
-# --- Coded values on a form ---------------------------------------------------------------------
-# Coded values a partner writes on a draft or pending form, checked against Master Data.
-#
-# The form's Submit checked its coded values (coded_values.py) and approval does not check them
-# again, so a value a partner writes on a form already submitted (pula_ingest.py, nrlais/ingest.py)
-# is checked here, as the form's own save would have. Only the values sent are checked.
+# --- Coded values a partner writes on a form (approval does not check them again) ----------------
 
 class InvalidFormValue(ValueError):
     """A coded value not on its Master Data list."""
@@ -205,4 +147,5 @@ FARMER_ID_FORMAT = "Farmer ID must be FR- followed by exactly 10 digits"
 
 
 def is_farmer_id(value: object) -> bool:
+    """True for a Farmer ID: FR- followed by exactly 10 digits."""
     return isinstance(value, str) and re.fullmatch(r"FR-[0-9]{10}", value) is not None

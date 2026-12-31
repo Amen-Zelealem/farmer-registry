@@ -355,7 +355,7 @@ farmer-extension/
     └── awe_proxy.py, nrlais/validate.py, household_roster_head.py,
         history_change_request_source.py, history_without_change_request.py,
         nidp_lookup.py, nrlais/client.py, fayda_recheck.py, nrlais/lookup.py,
-        nrlais/recheck.py, farmer_notice_publish.py, fr_id_republish.py,
+        nrlais/land_data_enrichment.py, nrlais/recheck.py, farmer_notice_publish.py, fr_id_republish.py,
         import_file_upload.py, runtime.py, worker.py, schema_compat.py
                                    # top-level modules; most expose an
                                    # install() hook wired up individually in

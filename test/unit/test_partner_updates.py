@@ -22,7 +22,7 @@ def test_update_mode_is_gone():
 
 def test_staff_land_validation_keeps_its_approval():
     land_validate = INTEGRATIONS / "nrlais/validate.py"
-    assert "direct" not in land_validate.read_text(encoding="utf-8").split("save_change(", 1)[1].split(")", 1)[0]
+    assert "direct" not in land_validate.read_text(encoding="utf-8").split("update_land_information(", 1)[1].split(")", 1)[0]
 
 
 def test_pula_form_updates_take_the_nidp_services_place_after_it():

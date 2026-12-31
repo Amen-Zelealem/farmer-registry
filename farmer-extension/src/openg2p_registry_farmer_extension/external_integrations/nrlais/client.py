@@ -1,8 +1,6 @@
-"""Direct NRLAIS parcel lookups (public API V1.2, GET {base}/parcel-data).
+"""NRLAIS's parcel API (V1.2, GET {base}/parcel-data), answering in the land service's /v1/lookups shape.
 
-look_up() answers in the shape of the land service's POST /v1/lookups, so
-nrlais/lookup.py applies both the same way. The values written must stay those of
-oan-land-api-integration (its mapping.yaml): both write the same columns.
+Its values must match oan-land-api-integration's mapping.yaml: both write the same land columns.
 """
 import logging
 import time
@@ -15,16 +13,13 @@ import httpx
 
 _logger = logging.getLogger("oan-land-lookup")
 
-# A land id is either one; the API takes exactly one per request.
-IDENTIFIERS = ("upid", "adjudication-id")
+IDENTIFIERS = ("upid", "adjudication-id")  # a Land ID is one of these; the API takes one per request
 DATA_DEPTH = "3"  # geometry and rights
-# NRLAIS answers 401 to requests closer together than this.
-MIN_INTERVAL_SECONDS = 2.0
-LAND_USE = {"annual crop": "AGRICULTURAL", "perennial crop": "AGRICULTURAL", "agriculture": "AGRICULTURAL",
-            "agricultural": "AGRICULTURAL", "grazing": "GRAZING", "forest": "FOREST",
-            "residential": "RESIDENTIAL"}
+MIN_INTERVAL_SECONDS = 2.0  # NRLAIS answers 401 to requests closer together than this
+MAX_LAND_USE = 100  # ingest.py's text limit, which every saved NRLAIS value passes
+NO_VALUE = frozenset({"", "none", "null", "undefined", "unknown", "n/a", "na", "-"})  # NRLAIS's words for no value
 
-_next_request_at = 0.0
+_next_request_at = 0.0  # this process's rate limit: when it may next call NRLAIS
 
 
 class NrlaisUnavailable(Exception):
@@ -32,7 +27,7 @@ class NrlaisUnavailable(Exception):
 
 
 def wait_turn(deadline: float | None = None) -> None:
-    """Sleep until this process may call NRLAIS again."""
+    """Sleep until this process may call NRLAIS again; NrlaisUnavailable if that passes the deadline."""
     wait = _next_request_at - time.monotonic()
     if deadline is not None and time.monotonic() + max(wait, 0) >= deadline:
         raise NrlaisUnavailable("time budget used")
@@ -41,7 +36,7 @@ def wait_turn(deadline: float | None = None) -> None:
 
 
 def _get_parcel(client: httpx.Client, url: str, identifier: str, land_id: str, deadline: float) -> dict | None:
-    """The parcel, or None when NRLAIS says there is none (or more than one)."""
+    """GET one parcel by one identifier; None when NRLAIS has none, or several (400/404)."""
     global _next_request_at
     wait_turn(deadline)
     try:
@@ -51,7 +46,6 @@ def _get_parcel(client: httpx.Client, url: str, identifier: str, land_id: str, d
         raise NrlaisUnavailable(f"{type(error).__name__}: {error}") from error
     finally:
         _next_request_at = time.monotonic() + MIN_INTERVAL_SECONDS
-    # 400: not a valid id of this kind, or an adjudication id of several parcels.
     if response.status_code in (400, 404):
         return None
     if response.status_code != 200:
@@ -66,6 +60,7 @@ def _get_parcel(client: httpx.Client, url: str, identifier: str, land_id: str, d
 
 
 def _find_parcel(client, url, land_id, deadline) -> dict | None:
+    """The parcel of a Land ID, tried as each identifier in turn, or None."""
     for identifier in IDENTIFIERS:
         parcel = _get_parcel(client, url, identifier, land_id, deadline)
         if parcel:
@@ -74,13 +69,14 @@ def _find_parcel(client, url, land_id, deadline) -> dict | None:
 
 
 def _geometry(geometry_wkt: str) -> tuple[str, dict]:
-    """(shape type, WGS84 GeoJSON) of a WKT polygon in degrees or Adindan UTM 37N metres."""
+    """(shape type, WGS84 GeoJSON) of a WKT polygon given in degrees or Adindan UTM 37N metres."""
     from pyproj import Transformer
     from shapely import wkt
     from shapely.geometry import mapping
     from shapely.ops import transform
 
     def usable(geom):
+        """True for a non-empty polygon or multipolygon."""
         return not geom.is_empty and geom.geom_type in ("Polygon", "MultiPolygon")
 
     try:
@@ -95,12 +91,14 @@ def _geometry(geometry_wkt: str) -> tuple[str, dict]:
         raise ValueError(f"unusable geometry: {geom.geom_type}")
 
     def rounded(value):
+        """Coordinates rounded to 7 decimals (about 1 cm)."""
         return [rounded(item) for item in value] if isinstance(value, (list, tuple)) else round(float(value), 7)
 
     return geom.geom_type.upper(), {"type": geom.geom_type, "coordinates": rounded(mapping(geom)["coordinates"])}
 
 
 def _area(value: Any) -> str | None:
+    """A positive area as a plain decimal string, or None."""
     try:
         area = Decimal(str(value).strip())
     except InvalidOperation:
@@ -116,6 +114,7 @@ def _get(value: Any, key: str) -> Any:
 
 
 def _is_orphan(parcel: Mapping) -> bool | None:
+    """Whether the first right holder is an orphan, or None when NRLAIS doesn't say."""
     rights = _get(parcel, "rights")
     first = rights[0] if isinstance(rights, list) and rights else None
     value = str(_get(_get(first, "party"), "isorphan")).strip().lower()
@@ -124,12 +123,13 @@ def _is_orphan(parcel: Mapping) -> bool | None:
 
 
 def _status(status: str) -> dict:
+    """The NRLAIS status fields, checked now."""
     now = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     return {"nrlais_status": status, "nrlais_checked_at": now}
 
 
 def land_fields(parcel: Mapping, land_id: str) -> dict:
-    """The land's values from a parcel. What NRLAIS does not give is left out, never blanked."""
+    """The land's values from a parcel; what NRLAIS doesn't give is left out, never blanked."""
     fields = _status("valid")
     geometry_wkt = _get(parcel, "geometryWkt")
     if geometry_wkt:
@@ -140,19 +140,15 @@ def land_fields(parcel: Mapping, land_id: str) -> dict:
     area = _area(_get(parcel, "parcelArea"))
     if area:
         fields.update(land_size=area, unit="SQUARE_METER")
-    land_use = LAND_USE.get(str(_get(parcel, "landUse") or "").strip().lower())
-    if land_use:
-        fields["current_land_use"] = land_use
+    land_use = " ".join(str(_get(parcel, "landUse") or "").split())  # NRLAIS's own wording, as Gen 1 holds it
+    if land_use.lower() not in NO_VALUE:
+        fields["current_land_use"] = land_use[:MAX_LAND_USE]
     return fields
 
 
 def look_up(lands: list[dict], base_url: str, api_key: str, budget_ms: int,
             transport: httpx.BaseTransport | None = None) -> tuple[dict, list[dict]]:
-    """(answer, lands NRLAIS gave no answer for).
-
-    The first failure ends the run: the lands after it would most likely fail
-    too, each using up the caller's time.
-    """
+    """(answer, lands not answered); the first failure stops the run, as the rest would likely fail too."""
     deadline = time.monotonic() + budget_ms / 1000
     url = base_url.rstrip("/") + "/parcel-data"
     parcels: dict[str, dict | None] = {}

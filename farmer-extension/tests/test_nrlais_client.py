@@ -1,11 +1,12 @@
-"""The direct NRLAIS call in land_lookup.enrich_lands, and its fallback to POST /v1/lookups."""
+"""The direct NRLAIS call in land_data_enrichment.enrich_land, and its fallback to POST /v1/lookups."""
 import json
 import logging
 import unittest
 from unittest import mock
 
 import httpx
-from openg2p_registry_farmer_extension.external_integrations.nrlais import lookup as land_lookup, client as nrlais_client
+from openg2p_registry_farmer_extension.external_integrations.nrlais import land_data_enrichment as enrichment, client as nrlais_client
+from openg2p_registry_farmer_extension.external_integrations.nrlais.ingest import parse_change
 
 try:
     import pyproj  # noqa: F401
@@ -62,14 +63,14 @@ class DirectTests(unittest.TestCase):
         nrlais_client._next_request_at = 0.0
 
     def run_lookup(self, stub, value, env=ENV):
-        return land_lookup.enrich_lands(value, 'ODK', 'm-1', env=env, transport=httpx.MockTransport(stub))
+        return enrichment.enrich_land(value, 'ODK', 'm-1', env=env, transport=httpx.MockTransport(stub))
 
     def test_found_land_is_updated_without_the_land_service(self):
         stub = Nrlais({('upid', 'A'): parcel()})
         out = self.run_lookup(stub, sections('A'))
         land = out['farmer_lands'][0]
         self.assertEqual((land['land_size'], land['unit'], land['current_land_use'], land['nrlais_status']),
-                         ('18250.5', 'SQUARE_METER', 'AGRICULTURAL', 'valid'))
+                         ('18250.5', 'SQUARE_METER', 'Annual Crop', 'valid'))
         self.assertTrue(land['nrlais_checked_at'].endswith('Z'))
         self.assertEqual(out['farmer_location'], [{'is_orphan': True}])
         self.assertEqual(stub.posted, [])
@@ -134,10 +135,21 @@ class DirectTests(unittest.TestCase):
             self.assertEqual((stub.asked, len(stub.posted)), ([], 1))
 
     def test_missing_values_never_blank_the_form(self):
-        stub = Nrlais({('upid', 'A'): {'parcelArea': 0, 'landUse': 'Wetland', 'geometryWkt': None}})
+        stub = Nrlais({('upid', 'A'): {'parcelArea': 0, 'landUse': '  ', 'geometryWkt': None}})
         land = self.run_lookup(stub, sections('A'))['farmer_lands'][0]
         self.assertEqual((land['land_size'], land['unit'], land['nrlais_status']), (0.5, 'HECTARE', 'valid'))
         self.assertNotIn('current_land_use', land)
+
+    def test_land_use_is_nrlais_own_wording(self):
+        long_name = 'Rain fed annual crops ' + 'x' * 200
+        for given, kept in (('Rain fed annual crops', 'Rain fed annual crops'), ('  Built   up area ', 'Built up area'),
+                            ('Wetland', 'Wetland'), (long_name, long_name[:nrlais_client.MAX_LAND_USE])):
+            fields = nrlais_client.land_fields({'landUse': given}, 'A')
+            self.assertEqual(fields['current_land_use'], kept)
+            parse_change({'farmer_internal_record_id': 'F', 'section_id': 'farmer_lands',
+                          'rows': [{'internal_record_id': 'L', **fields}]})  # every saved value passes ingest's check
+        for placeholder in ('Undefined', 'None', ' n/a ', '', None):  # NRLAIS's words for no value
+            self.assertNotIn('current_land_use', nrlais_client.land_fields({'landUse': placeholder}, 'A'))
 
     def test_requests_are_spaced_out_and_the_budget_ends_the_run(self):
         with mock.patch.object(nrlais_client, 'MIN_INTERVAL_SECONDS', 60), \

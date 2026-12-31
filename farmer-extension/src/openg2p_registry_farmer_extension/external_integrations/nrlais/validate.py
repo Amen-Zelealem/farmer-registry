@@ -1,16 +1,6 @@
-"""Validate one land against NRLAIS on a staff request: the Lands table's Validate button,
-served by the staff API as POST /oan/lands/validate.
+"""The Lands table's Validate button (POST /oan/lands/validate): look one land up in NRLAIS and save the answer.
 
-1. Look it up as a new intake's lands are: NRLAIS directly, then the land service
-   (nrlais.lookup.enrich_lands).
-2. Save a found or not-found answer as the land service's NRLAIS messages are saved
-   (NrlaisIngestService.save_change): on a form still draft or awaiting approval, whose own
-   approval covers it; for a land of the register, as a change request in the staff user's name.
-   No answer changes nothing.
-
-Staff choose the land, never the values. The change request is made through NRLAIS's own
-save_change, so AWE approves it at once, as it does NRLAIS's messages, and keeps it in its
-history (awe_change_source.py, 61_partner_auto_approve.sql). Its source is VALIDATE_SOURCE.
+Staff choose the land, never the values; the save is update_land_information's, so AWE approves it at once.
 """
 import asyncio
 import logging
@@ -25,12 +15,12 @@ from openg2p_registry_core.helpers.auth_token import bearer_from_request, reques
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
-# Land and look_up live in nrlais/lookup.py, so the worker's nrlais/recheck.py can use them too.
-from .lookup import Land, _enabled, look_up  # noqa: F401 - Land is part of this module's API
+from .land_data_enrichment import is_enabled
+from .lookup import Land, look_up  # noqa: F401 - Land is part of this module's API
 
 _logger = logging.getLogger("oan-land-validate")
 
-# The change request's source; the land service's LAND_SVC_VALIDATE_SOURCE_IDS names it.
+# The change request's source, as the land service's LAND_SVC_VALIDATE_SOURCE_IDS names it.
 VALIDATE_SOURCE = "oan-land-validate"
 
 # Outcomes, as the button shows them.
@@ -45,18 +35,20 @@ class ValidateError(Exception):
 
 @dataclass
 class Result:
+    """What Validate did, as the button shows it."""
+
     outcome: str
     nrlais_status: str | None = None
     message: str = ""
     change_request_id: str | None = None
 
     def as_dict(self) -> dict:
+        """The result as the response payload."""
         return asdict(self)
 
 
 async def find_land(session, land_record_id: str) -> Land:
-    """The land, as the land service lists it: active in the register, or complete on a form
-    awaiting approval (nrlais/candidates.sql)."""
+    """The land from oan_land_enrichment_candidates (nrlais/candidates.sql); ValidateError when not listed."""
     row = (await session.execute(text(
         "SELECT land_internal_record_id, farmer_internal_record_id, land_id, farmer_id, "
         "farmer_geo_code_hierarchy_json FROM oan_land_enrichment_candidates "
@@ -71,6 +63,7 @@ async def find_land(session, land_record_id: str) -> Land:
 
 async def validate(land_record_id: str, *, staff_name: str, bearer_token: str | None,
                    requester_sub: str | None, env=None) -> Result:
+    """Look the land up and save a found or not-found answer; no answer changes nothing."""
     from openg2p_fastapi_common.context import get_async_session_maker
     from openg2p_registry_core.errors import G2PRegistryException
 
@@ -84,7 +77,7 @@ async def validate(land_record_id: str, *, staff_name: str, bearer_token: str | 
     )
 
     env = os.environ if env is None else env
-    if not _enabled(env):
+    if not is_enabled(env):
         raise ValidateError("NRLAIS validation is turned off on this registry (OAN_LAND_LOOKUP_ENABLED).")
     session_maker = get_async_session_maker()
     async with session_maker() as session:
@@ -103,11 +96,12 @@ async def validate(land_record_id: str, *, staff_name: str, bearer_token: str | 
         raise ValidateError("NRLAIS answered with values this registry cannot store.") from None
 
     async def staff_token():
+        """The staff user's own token, so the change request is made in their name."""
         return bearer_token
 
     async with session_maker() as session:
         try:
-            saved = await NrlaisIngestService.save_change(
+            saved = await NrlaisIngestService.update_land_information(
                 change, session, source_partner_id=VALIDATE_SOURCE, created_by=staff_name,
                 token=staff_token, requester_sub=requester_sub)
         except G2PRegistryException as error:
@@ -123,19 +117,25 @@ async def validate(land_record_id: str, *, staff_name: str, bearer_token: str | 
 # --- POST /oan/lands/validate ------------------------------------------------
 
 class LandValidatePayload(BaseModel):
+    """The land to validate."""
+
     land_internal_record_id: str = Field(min_length=1, max_length=100)
 
 
 class LandValidateBody(BaseModel):
+    """The request body."""
+
     request_payload: LandValidatePayload
 
 
 class LandValidateRequest(BaseModel):
+    """The registry's request envelope."""
+
     request_body: LandValidateBody
 
 
 def _answer(payload: dict | None = None, error: str | None = None) -> dict:
-    """The registry's response envelope: the staff UI's proxy reads errors from its header."""
+    """The registry's response envelope; the staff UI's proxy reads errors from its header."""
     return {
         "response_header": {
             "response_status": "ERROR" if error else "SUCCESS",
@@ -148,15 +148,18 @@ def _answer(payload: dict | None = None, error: str | None = None) -> dict:
 
 
 class LandValidateController(BaseController):
+    """The staff API's /oan/lands routes."""
+
     def __init__(self, **kwargs):
+        """Add POST /oan/lands/validate."""
         super().__init__(**kwargs)
         self.router.prefix = "/oan/lands"
         self.router.tags += ["/oan/lands"]
         self.router.add_api_route("/validate", self.validate_land, methods=["POST"])
 
-    # Validating opens a change request on an approved farmer.
-    @require_permissions({"changeRequest:create"})
+    @require_permissions({"changeRequest:create"})  # it can open a change request on an approved farmer
     async def validate_land(self, request: Request, body: LandValidateRequest):
+        """Validate the requested land; errors come back in the response header."""
         land = body.request_body.request_payload.land_internal_record_id
         try:
             result = await validate(land, staff_name=getattr(request.state.auth, "name", None) or "Unknown",
@@ -171,8 +174,7 @@ class LandValidateController(BaseController):
 
 
 def install() -> None:
-    """Serve POST /oan/lands/validate. Only the staff API does; the extension also runs in the
-    Partner API and Celery, which have no staff to ask."""
+    """Serve POST /oan/lands/validate, in the staff API only."""
     import sys
 
     if "openg2p_registry_staff_api.app" in sys.modules:

@@ -329,12 +329,13 @@ logo) and the sample data are checked out from OAN `openg2p-data` at one pinned
 
 ## NRLAIS land lookup on intake
 
-The ODK and Pula enrichers fill a new farmer's lands from NRLAIS (`nrlais/lookup.py`):
+The ODK and Pula enrichers fill a new farmer's lands from NRLAIS (`nrlais/land_data_enrichment.enrich_land`):
 
-1. Ask NRLAIS directly (`nrlais/client.py`). A parcel, or "no such parcel", is used as it is.
+1. Ask NRLAIS directly (`fetch_from_nrlais`, through `nrlais/client.py`). A parcel, or "no such parcel", is used as it is.
 2. Any other result (timeout, 401, 429, 5xx, time used up) sends that land and those after it to the
-   land service, `POST /v1/lookups`.
-3. Lands still pending stay as entered; the land service updates them after approval.
+   land service, `POST /v1/lookups` (`queue_request_to_land_api_service`).
+3. Lands still pending stay as entered; the land service updates them after approval
+   (`nrlais/ingest.update_land_information`).
 
 It never fails an intake. Set on the Celery worker:
 
@@ -351,7 +352,7 @@ It never fails an intake. Set on the Celery worker:
 The Lands table has an Actions column with a Validate button (`nrlais/validate.py`,
 `POST /oan/lands/validate` on the staff API, permission `changeRequest:create`). It looks the land
 up as above, then saves the answer the way the land service's NRLAIS messages are saved
-(`NrlaisIngestService.save_change`):
+(`NrlaisIngestService.update_land_information`):
 
 - a land on a form still draft or awaiting approval: on the form, whose approval covers it;
 - a land of the register: a change request in the staff user's name from source

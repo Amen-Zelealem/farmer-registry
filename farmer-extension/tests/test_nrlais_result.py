@@ -11,10 +11,10 @@ from openg2p_registry_core.schemas import ChangePayload, ChangeRequestRequestPay
 from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
 from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
 
-from openg2p_registry_farmer_extension.external_integrations.nrlais import lookup as land_lookup
+from openg2p_registry_farmer_extension.external_integrations.nrlais import land_data_enrichment as enrichment, lookup as land_lookup
 from openg2p_registry_farmer_extension.ingestion_pipeline import actor, pula_ingest
 from openg2p_registry_farmer_extension.external_integrations.nrlais import ingest as nrlais_ingest
-from openg2p_registry_farmer_extension.common import helper
+from openg2p_registry_farmer_extension.common import service_token as token_module
 from openg2p_registry_farmer_extension.ingestion_pipeline.enricher_services import (
     g2p_farmer_enricher_services as sections,
 )
@@ -183,7 +183,7 @@ def test_a_pula_land_update_keeps_only_what_the_lookup_gave(monkeypatch):
     monkeypatch.setattr(pula_ingest, "check_coded_values", AsyncMock())
     monkeypatch.setattr(pula_ingest, "_refuse_pending", AsyncMock())
     monkeypatch.setattr(pula_ingest, "store_documents", lambda value, *args: value)
-    monkeypatch.setattr(helper, "service_token", AsyncMock(return_value="token"))
+    monkeypatch.setattr(token_module, "service_token", AsyncMock(return_value="token"))
     looked_up = []
 
     def enrich(found, *args):
@@ -191,7 +191,7 @@ def test_a_pula_land_update_keeps_only_what_the_lookup_gave(monkeypatch):
         found["farmer_lands"][0]["nrlais_status"] = "invalid"
         return found
 
-    monkeypatch.setattr(land_lookup, "enrich_lands", enrich)
+    monkeypatch.setattr(enrichment, "enrich_land", enrich)
     sent = []
 
     async def create(payload, **kwargs):

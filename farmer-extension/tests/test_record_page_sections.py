@@ -34,7 +34,7 @@ def test_pula_registered_updates_lookup_seeded_original_sections(section_id, mon
     pytest.importorskip("openg2p_registry_core")
     from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
     from openg2p_registry_farmer_extension.ingestion_pipeline import pula_ingest
-    from openg2p_registry_farmer_extension.common import helper
+    from openg2p_registry_farmer_extension.common import service_token as token_module
 
     attached = {row["section_id"]: row for row in rows("g2p_register_ui_tab_sections")}
     tab_row = attached.get(section_id)
@@ -49,7 +49,7 @@ def test_pula_registered_updates_lookup_seeded_original_sections(section_id, mon
     session.get.return_value = SimpleNamespace(**seeded_section)
     monkeypatch.setattr(pula_ingest, "check_coded_values", AsyncMock())
     monkeypatch.setattr(pula_ingest, "_refuse_pending", AsyncMock())
-    monkeypatch.setattr(helper, "service_token", AsyncMock(return_value="test-token"))
+    monkeypatch.setattr(token_module, "service_token", AsyncMock(return_value="test-token"))
     create = AsyncMock(return_value=SimpleNamespace(change_request_id="change-1"))
     monkeypatch.setattr(G2PRegisterChangeRequestService, "get_component",
                         lambda: SimpleNamespace(create_change_request=create))

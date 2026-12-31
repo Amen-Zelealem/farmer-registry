@@ -1,9 +1,5 @@
-"""Partner API ingest for NRLAIS_LAND_UPDATE, one signed DCI message at a time.
-
-Lands in the register: the message becomes one change request, which AWE approves at once and
-keeps in its history (awe_change_source.py, 61_partner_auto_approve.sql). Lands on a form still
-draft or awaiting approval: the values are saved on the form, whose own approval covers them.
-"""
+"""update_land_information: the land service's signed NRLAIS_LAND_UPDATE messages, saved on the land's form or
+as a change request that AWE approves at once (awe_change_source.py)."""
 import json
 import logging
 import math
@@ -42,7 +38,7 @@ from ...common.helper import (
     check_size,
     payload_of,
 )
-from ...common.helper import service_token
+from ...common.service_token import service_token
 
 NRLAIS_ACTOR = "NRLAIS Land Service"
 _logger = logging.getLogger("g2p-partner-service")
@@ -54,18 +50,21 @@ MAX_TEXT = 100
 
 
 def _text(name, value):
+    """Check a short text value."""
     if not isinstance(value, str) or len(value) > MAX_TEXT:
         raise InvalidNrlaisMessage(f"NRLAIS message: {name} must be text of at most {MAX_TEXT} characters")
     return value
 
 
 def _land_size(name, value):
+    """Check a land size: a finite number of at least 0."""
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
         raise InvalidNrlaisMessage(f"NRLAIS message: {name} must be a number of at least 0")
     return value
 
 
 def _timestamp(name, value):
+    """Check an ISO 8601 date-time."""
     try:
         datetime.fromisoformat(_text(name, value).replace("Z", "+00:00"))
     except ValueError:
@@ -74,6 +73,7 @@ def _timestamp(name, value):
 
 
 def _shape(name, value):
+    """Check a parcel shape: a GeoJSON object or its text, at most MAX_SHAPE_BYTES."""
     if isinstance(value, str):
         text = value
     elif isinstance(value, dict):
@@ -91,7 +91,7 @@ def _shape(name, value):
     return value
 
 
-# Each field NRLAIS may change, and its check. None clears a field.
+# Each field NRLAIS may change, and its check; None clears a field.
 LAND_FIELDS = {
     "land_size": _land_size,
     "unit": _text,
@@ -108,6 +108,8 @@ SECTIONS = {
 
 @dataclass(frozen=True)
 class NrlaisChange:
+    """One checked message: the farmer, the section and its UPDATE rows."""
+
     farmer_internal_record_id: str
     section_id: str
     tab_id: str
@@ -115,10 +117,12 @@ class NrlaisChange:
 
     @property
     def record_ids(self) -> list[str]:
+        """The land record ids the rows change."""
         return [row["internal_record_id"] for row in self.rows]
 
 
 def parse_change(payload: Any) -> NrlaisChange:
+    """Check a DCI record and return its change; InvalidNrlaisMessage on anything NRLAIS may not send."""
     if not isinstance(payload, dict):
         raise InvalidNrlaisMessage("NRLAIS message: the DCI record must be an object")
     farmer = payload.get("farmer_internal_record_id")
@@ -155,7 +159,7 @@ def parse_change(payload: Any) -> NrlaisChange:
 
 
 def set_land_values(land: Any, row: dict[str, Any], columns: Any) -> None:
-    """One message row onto a form's land, with the hectares that follow from it."""
+    """Write one message row onto a form's land, and recompute its hectares."""
     for key, value in row.items():
         if key in LAND_FIELDS:
             if key == "shape_coordinates_json" and isinstance(value, str):
@@ -165,7 +169,10 @@ def set_land_values(land: Any, row: dict[str, Any], columns: Any) -> None:
 
 
 class NrlaisIngestService(SignedIngestService):
+    """The Partner API ingest service, taking NRLAIS's messages; every other data model goes to the base class."""
+
     async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
+        """Check, then save one NRLAIS message once per message id; returns its correlation id."""
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
             if data_model.data_model_id != NRLAIS_DATA_MODEL:
@@ -192,8 +199,8 @@ class NrlaisIngestService(SignedIngestService):
                 if first is not None:
                     _logger.info("NRLAIS message %s from %s already ingested", message_id, partner.partner_id)
                     return first.ingest_correlation_id, None
-                change_request_id = await self.save_change(change, session, source_partner_id=partner.partner_id,
-                                                           created_by=NRLAIS_ACTOR)
+                change_request_id = await self.update_land_information(
+                    change, session, source_partner_id=partner.partner_id, created_by=NRLAIS_ACTOR)
                 ingest_id = str(uuid.uuid4())
                 session.add(IncomingRawData(
                     ingest_id=ingest_id, partner_id=partner.partner_id,
@@ -210,8 +217,7 @@ class NrlaisIngestService(SignedIngestService):
 
     @staticmethod
     async def _save_on_form(change: NrlaisChange, session) -> str | None:
-        """Save the change on the form its lands are waiting on, and return the form's submission id.
-        None when they are active lands of the register instead: those need a change request."""
+        """Save the change on the form its lands wait on; the form's submission id, or None for register lands."""
         found = (await session.execute(
             text("SELECT internal_record_id FROM g2p_register_lands WHERE internal_record_id = ANY(:ids) "
                  "AND link_internal_record_id = :farmer AND record_status = 'ACTIVE'"),
@@ -226,13 +232,13 @@ class NrlaisIngestService(SignedIngestService):
             .join(G2PIntakeFormSubmission, G2PIntakeFormSubmission.submission_id == G2PIntakeFormLand.submission_id)
             .where(G2PIntakeFormLand.internal_record_id.in_(change.record_ids),
                    G2PIntakeFormLand.link_internal_record_id == change.farmer_internal_record_id))
-        # Locked until the commit: an approval or an edit of the form meanwhile waits for these values.
+        # Locked until commit, so an approval or edit of the form waits for these values.
         rows = (await session.execute(on_forms.with_for_update())).all()
         pending = [land for land, form in rows if form.approval_status == ApprovalStatusEnum.PENDING.value]
         forms = {str(land.submission_id) for land in pending}
         if len(forms) == 1 and sorted(land.internal_record_id for land in pending) == sorted(change.record_ids):
             values = {row["internal_record_id"]: row for row in change.rows}
-            # Approval does not check coded values again: check them as the form's save would.
+            # Approval doesn't check coded values again, so check them as the form's save would.
             try:
                 await check_coded_values("Land", list(values.values()), "NRLAIS message")
             except InvalidFormValue as error:
@@ -248,12 +254,10 @@ class NrlaisIngestService(SignedIngestService):
                        f"{change.farmer_internal_record_id}, nor on a form awaiting approval: {missing}")
 
     @staticmethod
-    async def save_change(change: NrlaisChange, session, *, source_partner_id: str, created_by: str,
-                          token: Callable[[], Awaitable[str | None]] = service_token,
-                          requester_sub: str | None = None) -> str:
-        """Save NRLAIS values for lands: on the form they are waiting on, or else as a change request
-        in `created_by`'s name, its workflow started with `token`. Returns the change request's id,
-        or the form's as INTAKE_FORM_PREFIX + submission id. The caller commits."""
+    async def update_land_information(change: NrlaisChange, session, *, source_partner_id: str, created_by: str,
+                                      token: Callable[[], Awaitable[str | None]] = service_token,
+                                      requester_sub: str | None = None) -> str:
+        """Save NRLAIS values on the lands' form, else as a change request; returns its id. The caller commits."""
         form = await NrlaisIngestService._save_on_form(change, session)
         if form:
             return f"{INTAKE_FORM_PREFIX}{form}"
@@ -264,6 +268,7 @@ class NrlaisIngestService(SignedIngestService):
     @staticmethod
     async def _create_change_request(change: NrlaisChange, session, *, source_partner_id: str, created_by: str,
                                      bearer_token: str | None, requester_sub: str | None) -> str:
+        """Create the register lands' change request, marked as the registry's own; returns its id."""
         section = (await session.execute(
             select(G2PRegisterSection).where(G2PRegisterSection.section_id == change.section_id)
         )).scalar_one_or_none()
@@ -283,13 +288,13 @@ class NrlaisIngestService(SignedIngestService):
 
 
 def install() -> None:
+    """Install the NRLAIS ingest service and the Partner API's JSON responses."""
     install_ingest()
     install_partner_response()
 
 
 def install_ingest() -> NrlaisIngestService:
-    """Take the ODK service's place: NrlaisIngestService extends it, so keeping both would
-    leave two ODK ingest services in the registry."""
+    """Replace the signed ingest service with NrlaisIngestService, which extends it, so only one handles ODK."""
     current = G2PIngestService.get_component()
     if isinstance(current, NrlaisIngestService):
         return current
@@ -307,7 +312,7 @@ def install_ingest() -> NrlaisIngestService:
 
 
 def install_partner_response() -> None:
-    """Serialize Partner API responses with JSON mode so datetime fields do not 500."""
+    """Serialize Partner API responses in JSON mode, so datetime fields don't cause a 500."""
     try:
         from openg2p_registry_partner_api.ingestion.helpers import request_response_helper as module
     except ImportError:
@@ -318,6 +323,7 @@ def install_partner_response() -> None:
     original = helper._construct_data_model_response
 
     def _construct_data_model_response(self, response_template_store_id, response):
+        """The platform's response, dumped in JSON mode when there is no template."""
         if not response_template_store_id:
             return JSONResponse(content=response.model_dump(mode="json"))
         return original(self, response_template_store_id, response)

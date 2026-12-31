@@ -5,7 +5,7 @@ The Pula import service's update endpoint sends every update through the Partner
 
 - named by functional_record_id, a registered farmer: done here, at once, as nidp_ingest.py and
   nrlais/ingest.py make theirs: one change request of all the section's rows, created by
-  PULA_ACTOR with its AWE workflow started (common/helper.py), so the section's approval policy
+  PULA_ACTOR with its AWE workflow started (common/service_token.py), so the section's approval policy
   decides it. A phone or land the farmer has (matched by phone number, land id) is changed, any
   other is added; one without a phone number or land id is refused. The platform's own change request worker cannot do this: it keeps only the
   first row, as an update of the farmer, created by "system" with no workflow. The answer's
@@ -202,13 +202,13 @@ CODED_REGISTER = {"farmer_phones": None, "farmer_lands": "Land"}
 
 async def add_lands(rows: list[dict], form, farmer, message_id: str | None, session) -> list[tuple[Any, dict]]:
     """New land rows on the form for `rows`, linked to the farmer and looked up in NRLAIS as a new
-    farmer's lands are (nrlais.lookup.enrich_lands, which never raises): (form land, values) pairs,
+    farmer's lands are (nrlais.land_data_enrichment.enrich_land, which never raises): (form land, values) pairs,
     the values to set on it. The rows' own values have been checked (column_values)."""
-    from ..external_integrations.nrlais.lookup import enrich_lands
+    from ..external_integrations.nrlais.land_data_enrichment import enrich_land
     from ..register_domain.models import G2PIntakeFormLand
 
     lands = {"farmer_lands": [{**row, "internal_record_id": str(uuid.uuid4())} for row in rows]}
-    await asyncio.to_thread(enrich_lands, lands, "PULA", message_id)
+    await asyncio.to_thread(enrich_land, lands, "PULA", message_id)
     columns, now, out = G2PIntakeFormLand.__table__.columns, datetime.now(), []
     for row in lands["farmer_lands"]:
         record_id = row.pop("internal_record_id")
@@ -335,8 +335,8 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
     )
 
     from .enricher_services.g2p_farmer_enricher_services import prepare_update
-    from ..common.helper import service_token
-    from ..external_integrations.nrlais.lookup import enrich_lands
+    from ..common.service_token import service_token
+    from ..external_integrations.nrlais.land_data_enrichment import enrich_land
     from ..register_domain.models import G2PRegisterFarmer, G2PRegisterFarmerPhone, G2PRegisterLand
 
     name, rows, source = prepare_update(record)
@@ -379,15 +379,15 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
         raise InvalidPulaUpdate(f"Pula update {name}: the section is on no tab of the farmer")
 
     sections = {name: rows}
-    if name == "farmer_lands":  # as a new farmer's lands are (nrlais/lookup.py); never raises
-        await asyncio.to_thread(enrich_lands, sections, "PULA", message_id)
+    if name == "farmer_lands":  # as a new farmer's lands are (nrlais/land_data_enrichment.py); never raises
+        await asyncio.to_thread(enrich_land, sections, "PULA", message_id)
     rows = store_documents(sections, session, PULA_ACTOR)[name]
     payload = ChangeRequestRequestPayload(
         register_id=section.register_id, tab_id=tab_id, section_id=section.section_id,
         section_register_id=section.section_register_id, internal_record_id=farmer_id,
         change_payload=[ChangePayload(**row) for row in rows])
     # Not marked as NRLAIS's and NIDP's are (awe_change_source.py): the section's policy approves it.
-    # Pula's own rows have no NRLAIS result (_rows); the one enrich_lands added is kept at
+    # Pula's own rows have no NRLAIS result (_rows); the one enrich_land added is kept at
     # approval, as the registry made this change request (derivations.keep_registry_results).
     created = await G2PRegisterChangeRequestService.get_component().create_change_request(
         payload, source_partner_id=partner_id, created_by=PULA_ACTOR, change_request_source=REGISTRY_SOURCE,

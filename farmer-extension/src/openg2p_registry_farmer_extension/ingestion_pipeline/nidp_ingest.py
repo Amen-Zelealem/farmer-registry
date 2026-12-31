@@ -29,7 +29,7 @@ from sqlalchemy import func, select, text
 from ..awe_change_source import REGISTRY_SOURCE, marked
 from . import NIDP_DATA_MODEL
 from ..common.helper import store_document
-from ..common.helper import service_token
+from ..common.service_token import service_token
 from .nidp_message import (
     CLEARED_WITH_BIRTH_DATE,
     PHOTO_FIELD,

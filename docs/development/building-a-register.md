@@ -344,6 +344,15 @@ farmer-extension/
     │                          #   (ingest/outgest partner message mapping)
     ├── ingestion_pipeline/
     │   └── enricher_services/  # optional derived-field enrichers for inbound records
+    ├── external_integrations/  # one folder per partner system
+    │   ├── nrlais/             # land lookups: land_data_enrichment, client, lookup,
+    │   │                      #   ingest, validate, recheck, candidates.sql
+    │   ├── nidp/               # Fayda checks: fayda_data_enrichment, message,
+    │   │                      #   ingest, recheck
+    │   └── pula/               # Pula updates: ingest, updates
+    ├── common/                 # shared by the integrations: helper.py (stateless),
+    │                          #   records.py (registry reads and writes),
+    │                          #   service_token.py (the worker's AWE token)
     ├── score_compute/services/ # G2PScoreComputeService implementations
     ├── odk/                    # this repo's ODK Collect integration
     │                          #   (transform.py, form templates) — not part
@@ -352,10 +361,9 @@ farmer-extension/
     │                          #   migrations, run by run_data_migrations()
     │                          #   in app.py, each in its own transaction,
     │                          #   failures logged and skipped (not fatal)
-    └── awe_proxy.py, nrlais/validate.py, household_roster_head.py,
+    └── awe_proxy.py, household_roster_head.py,
         history_change_request_source.py, history_without_change_request.py,
-        nidp/fayda_data_enrichment.py, nrlais/client.py, nidp/recheck.py, nrlais/lookup.py,
-        nrlais/land_data_enrichment.py, nrlais/recheck.py, farmer_notice_publish.py, fr_id_republish.py,
+        farmer_notice_publish.py, fr_id_republish.py,
         import_file_upload.py, runtime.py, worker.py, schema_compat.py
                                    # top-level modules; most expose an
                                    # install() hook wired up individually in

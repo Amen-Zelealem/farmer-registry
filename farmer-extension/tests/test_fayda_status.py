@@ -16,6 +16,7 @@ from openg2p_registry_farmer_extension.external_integrations.nrlais import inges
 from openg2p_registry_farmer_extension.ingestion_pipeline.enricher_services import (
     g2p_farmer_enricher_services as sections,
 )
+from openg2p_registry_farmer_extension.external_integrations.pula import updates
 from openg2p_registry_farmer_extension.register_domain.services import derivations
 from openg2p_registry_farmer_extension.register_domain.services.g2p_intake_form_data_service_farmer import (
     G2PFarmerIntakeFormDataService,
@@ -33,7 +34,7 @@ def test_a_partners_rows_lose_the_fayda_status():
 def test_a_pula_update_cannot_claim_a_verified_fan():
     update = {"pula_id": "ET-1", "import_source": "PULA", "section": "farmer_identity",
               "sections": {"farmer_identity": [{**IDENTITY, **STATUS}]}}
-    assert sections.prepare_update(update) == ("farmer_identity", [IDENTITY], "PULA")
+    assert updates.prepare_update(update) == ("farmer_identity", [IDENTITY], "PULA")
 
 
 class _Farmer:

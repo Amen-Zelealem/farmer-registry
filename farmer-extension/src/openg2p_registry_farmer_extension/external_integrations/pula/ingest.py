@@ -53,15 +53,15 @@ from openg2p_registry_core.models.enum import ApprovalStatusEnum, ProcessStatusE
 from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
 from sqlalchemy import Date, func, select, text
 
-from ..awe_change_source import REGISTRY_SOURCE
-from . import PULA_ACTOR, PULA_DATA_MODEL
-from ..common.helper import FARMER_ID_FORMAT, is_farmer_id
-from ..common.records import check_coded_values, refuse_pending, store_documents
-from ..external_integrations.nidp.ingest import NidpIngestService
-from ..common.helper import INTAKE_FORM_PREFIX, InvalidNrlaisMessage, check_size, invalid_request, payload_of
-from ..common.helper import message_of
-from ..register_domain.derived import hectares
-from ..register_domain.services.intake_datetimes import datetime_value
+from ...awe_change_source import REGISTRY_SOURCE
+from ...ingestion_pipeline import PULA_ACTOR, PULA_DATA_MODEL
+from ...common.helper import FARMER_ID_FORMAT, is_farmer_id
+from ...common.records import check_coded_values, refuse_pending, store_documents
+from ..nidp.ingest import NidpIngestService
+from ...common.helper import INTAKE_FORM_PREFIX, InvalidNrlaisMessage, check_size, invalid_request, payload_of
+from ...common.helper import message_of
+from ...register_domain.derived import hectares
+from ...register_domain.services.intake_datetimes import datetime_value
 
 _logger = logging.getLogger("g2p-partner-service")
 
@@ -202,8 +202,8 @@ async def add_lands(rows: list[dict], form, farmer, message_id: str | None, sess
     """New land rows on the form for `rows`, linked to the farmer and looked up in NRLAIS as a new
     farmer's lands are (nrlais.land_data_enrichment.enrich_land, which never raises): (form land, values) pairs,
     the values to set on it. The rows' own values have been checked (column_values)."""
-    from ..external_integrations.nrlais.land_data_enrichment import enrich_land
-    from ..register_domain.models import G2PIntakeFormLand
+    from ..nrlais.land_data_enrichment import enrich_land
+    from ...register_domain.models import G2PIntakeFormLand
 
     lands = {"farmer_lands": [{**row, "internal_record_id": str(uuid.uuid4())} for row in rows]}
     await asyncio.to_thread(enrich_land, lands, "PULA", message_id)
@@ -223,9 +223,9 @@ async def add_lands(rows: list[dict], form, farmer, message_id: str | None, sess
 async def save_on_form(record: dict, session, message_id: str | None = None) -> str:
     """Write one Pula update on the farmer's draft or pending form; the form's submission id.
     The caller commits. InvalidPulaUpdate when it cannot be done now."""
-    from .enricher_services.g2p_farmer_enricher_services import prepare_update
-    from ..register_domain.services.domain_validation_utils import is_blank
-    from ..register_domain.models import (
+    from .updates import prepare_update
+    from ...register_domain.services.domain_validation_utils import is_blank
+    from ...register_domain.models import (
         G2PIntakeFormFarmer,
         G2PIntakeFormFarmerPhone,
         G2PIntakeFormLand,
@@ -311,7 +311,7 @@ def change_rows(name: str, rows: list[dict], farmer: str, current: dict[str, str
     and lands, the enricher's matching (match_child_rows): a match is an UPDATE, another phone
     number or land id an ADD linked to the farmer, a row without one refused. Refuses a field a
     partner may not set."""
-    from .enricher_services.g2p_farmer_enricher_services import match_child_rows
+    from .updates import match_child_rows
 
     for row in rows:
         protected = sorted(PROTECTED.intersection(row))
@@ -332,10 +332,10 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
         G2PRegisterChangeRequestService,
     )
 
-    from .enricher_services.g2p_farmer_enricher_services import prepare_update
-    from ..common.service_token import service_token
-    from ..external_integrations.nrlais.land_data_enrichment import enrich_land
-    from ..register_domain.models import G2PRegisterFarmer, G2PRegisterFarmerPhone, G2PRegisterLand
+    from .updates import prepare_update
+    from ...common.service_token import service_token
+    from ..nrlais.land_data_enrichment import enrich_land
+    from ...register_domain.models import G2PRegisterFarmer, G2PRegisterFarmerPhone, G2PRegisterLand
 
     name, rows, source = prepare_update(record)
     if source != "PULA":

@@ -12,12 +12,14 @@ from openg2p_registry_core.services.g2p_register_change_request_service import G
 from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
 
 from openg2p_registry_farmer_extension.external_integrations.nrlais import land_data_enrichment as enrichment, lookup as land_lookup
-from openg2p_registry_farmer_extension.ingestion_pipeline import actor, pula_ingest
+from openg2p_registry_farmer_extension.ingestion_pipeline import actor
 from openg2p_registry_farmer_extension.external_integrations.nrlais import ingest as nrlais_ingest
+from openg2p_registry_farmer_extension.external_integrations.pula import ingest as pula_ingest
 from openg2p_registry_farmer_extension.common import service_token as token_module
 from openg2p_registry_farmer_extension.ingestion_pipeline.enricher_services import (
     g2p_farmer_enricher_services as sections,
 )
+from openg2p_registry_farmer_extension.external_integrations.pula import updates
 from openg2p_registry_farmer_extension.register_domain.services import derivations
 from openg2p_registry_farmer_extension.register_domain.services.g2p_intake_form_data_service_farmer import (
     G2PFarmerIntakeFormDataService,
@@ -51,7 +53,7 @@ def test_other_sections_are_left_as_they_are():
 def test_a_pula_land_update_loses_the_nrlais_result():
     update = {"pula_id": "ET-1", "import_source": "PULA", "section": "farmer_lands",
               "sections": {"farmer_lands": [{**LAND, **RESULT}]}}
-    assert sections.prepare_update(update) == ("farmer_lands", [LAND], "PULA")
+    assert updates.prepare_update(update) == ("farmer_lands", [LAND], "PULA")
 
 
 # --- A form's land, saved by staff, a file import or the worker -------------------------------

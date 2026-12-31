@@ -30,6 +30,10 @@ the git log and the pull requests.
   as Gen 1 holds it and the free-text Current land use field takes it. Before, only six exact names were translated
   to a code and anything else was dropped, so real parcels got no land use. NRLAIS's no-value words ("Undefined",
   "None") are left out, and the text is cut at 100 characters (`nrlais/client.py`).
+- The Pula code has its own folder, `external_integrations/pula/`: `ingestion_pipeline/pula_ingest.py` is now
+  `pula/ingest.py`, and the update rules it shares with the generic update enricher (`prepare_update`,
+  `match_child_rows`) are in `pula/updates.py`. The enricher classes stay in `ingestion_pipeline/enricher_services`,
+  where the platform loads them by name. Behaviour is unchanged.
 - The NIDP code has its own folder, `external_integrations/nidp/`: `nidp_lookup.py`, `fayda_recheck.py`,
   `ingestion_pipeline/nidp_message.py` and `nidp_ingest.py` are now `nidp/fayda_data_enrichment.py`, `recheck.py`,
   `message.py` and `ingest.py`, named as NRLAIS's are: `enrich_fayda` asks NIDP in steps (`fetch_from_nidp`,

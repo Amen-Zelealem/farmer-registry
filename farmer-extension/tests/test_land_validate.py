@@ -13,7 +13,7 @@ pytest.importorskip("openg2p_registry_core")
 from openg2p_registry_core.errors import G2PRegistryException
 from openg2p_registry_farmer_extension.external_integrations.nrlais import (
     client as nrlais_client,
-    lookup as land_lookup,
+    land_data_enrichment as enrichment,
     validate as land_validate,
 )
 from openg2p_registry_farmer_extension.external_integrations.nrlais import ingest as nrlais_ingest
@@ -43,8 +43,8 @@ def answer_with(monkeypatch, nrlais=None, service=None):
         status, body = nrlais(request) if nrlais else (503, {})
         return httpx.Response(status, json=body)
 
-    real = land_lookup.enrich_lands
-    monkeypatch.setattr(land_lookup, "enrich_lands",
+    real = enrichment.enrich_land
+    monkeypatch.setattr(enrichment, "enrich_land",
                         lambda *a, **k: real(*a, **{**k, "transport": httpx.MockTransport(handler)}))
 
 

@@ -2,14 +2,14 @@
 served by the staff API as POST /oan/lands/validate.
 
 1. Look it up as a new intake's lands are: NRLAIS directly, then the land service
-   (nrlais.lookup.enrich_lands).
+   (land_data_enrichment.enrich_land).
 2. Save a found or not-found answer as the land service's NRLAIS messages are saved
-   (NrlaisIngestService.save_change): on a form still draft or awaiting approval, whose own
+   (NrlaisIngestService.update_land_information): on a form still draft or awaiting approval, whose own
    approval covers it; for a land of the register, as a change request in the staff user's name.
    No answer changes nothing.
 
 Staff choose the land, never the values. The change request is made through NRLAIS's own
-save_change, so AWE approves it at once, as it does NRLAIS's messages, and keeps it in its
+update_land_information, so AWE approves it at once, as it does NRLAIS's messages, and keeps it in its
 history (awe_change_source.py, 61_partner_auto_approve.sql). Its source is VALIDATE_SOURCE.
 """
 import asyncio
@@ -25,8 +25,8 @@ from openg2p_registry_core.helpers.auth_token import bearer_from_request, reques
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
-# Land and look_up live in nrlais/lookup.py, so the worker's nrlais/recheck.py can use them too.
-from .lookup import Land, _enabled, look_up  # noqa: F401 - Land is part of this module's API
+from .land_data_enrichment import is_enabled
+from .lookup import Land, look_up  # noqa: F401 - Land is part of this module's API
 
 _logger = logging.getLogger("oan-land-validate")
 
@@ -81,7 +81,7 @@ async def validate(land_record_id: str, *, staff_name: str, bearer_token: str | 
     )
 
     env = os.environ if env is None else env
-    if not _enabled(env):
+    if not is_enabled(env):
         raise ValidateError("NRLAIS validation is turned off on this registry (OAN_LAND_LOOKUP_ENABLED).")
     session_maker = get_async_session_maker()
     async with session_maker() as session:
@@ -104,7 +104,7 @@ async def validate(land_record_id: str, *, staff_name: str, bearer_token: str | 
 
     async with session_maker() as session:
         try:
-            saved = await NrlaisIngestService.save_change(
+            saved = await NrlaisIngestService.update_land_information(
                 change, session, source_partner_id=VALIDATE_SOURCE, created_by=staff_name,
                 token=staff_token, requester_sub=requester_sub)
         except G2PRegistryException as error:

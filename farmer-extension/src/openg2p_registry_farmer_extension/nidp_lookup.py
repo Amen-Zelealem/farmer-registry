@@ -1,6 +1,6 @@
 """Fayda (NIDP) check of an arriving farmer: the registry asks NIDP's getDataById itself.
 
-Called at the end of the ODK and Pula enrichers, like nrlais.lookup.enrich_lands:
+Called at the end of the ODK and Pula enrichers, like nrlais.land_data_enrichment.enrich_land:
 once the intake sections exist, the farmer's Fayda ID (the FAN, else the FIN,
 else the RID) is sent to NIDP and the answer is written into the sections
 before the intake is saved: the verified details when the answer is complete,

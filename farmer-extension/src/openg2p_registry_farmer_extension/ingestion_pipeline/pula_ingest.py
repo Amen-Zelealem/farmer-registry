@@ -293,7 +293,7 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
 
     from .enricher_services.g2p_farmer_enricher_services import prepare_update
     from ..common.service_token import service_token
-    from ..external_integrations.nrlais.lookup import enrich_lands
+    from ..external_integrations.nrlais.land_data_enrichment import enrich_land
     from ..register_domain.models import G2PRegisterFarmer, G2PRegisterFarmerPhone, G2PRegisterLand
 
     name, rows, source = prepare_update(record)
@@ -336,8 +336,8 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
         raise InvalidPulaUpdate(f"Pula update {name}: the section is on no tab of the farmer")
 
     sections = {name: rows}
-    if name == "farmer_lands":  # as a new farmer's lands are (nrlais/lookup.py); never raises
-        await asyncio.to_thread(enrich_lands, sections, "PULA", message_id)
+    if name == "farmer_lands":  # as a new farmer's lands are (nrlais/land_data_enrichment.py); never raises
+        await asyncio.to_thread(enrich_land, sections, "PULA", message_id)
     rows = store_documents(sections, session, PULA_ACTOR)[name]
     payload = ChangeRequestRequestPayload(
         register_id=section.register_id, tab_id=tab_id, section_id=section.section_id,

@@ -1,6 +1,6 @@
 """Look up in NRLAIS the lands of intakes submitted for approval that have no NRLAIS answer yet.
 
-A land arriving through the Partner API is looked up by its enricher (nrlais.lookup.enrich_lands).
+A land arriving through the Partner API is looked up by its enricher (land_data_enrichment.enrich_land).
 A land entered in the staff UI is not: the staff API runs no enricher. This task, scheduled by
 beat on the worker every SCHEDULE_SECONDS like fayda_recheck.py, takes those lands from the
 view the land service reads (oan_land_enrichment_candidates, nrlais/candidates.sql): lands of a
@@ -25,7 +25,8 @@ import sys
 import time
 from collections.abc import Callable, Mapping
 
-from .lookup import Land, _enabled, look_up
+from .land_data_enrichment import is_enabled
+from .lookup import Land, look_up
 
 _logger = logging.getLogger(__name__)
 
@@ -87,7 +88,7 @@ async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None,
                    ask: Callable[[Land], dict | None] | None = None,
                    clock: Callable[[], float] = time.monotonic) -> int:
     env = os.environ if env is None else env
-    if not _enabled(env):
+    if not is_enabled(env):
         return 0
     db = db or _Db()
     ask = ask or (lambda land: look_up(land, env, f"recheck:{land.internal_record_id}"))

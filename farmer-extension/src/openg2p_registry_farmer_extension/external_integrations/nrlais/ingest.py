@@ -191,8 +191,8 @@ class NrlaisIngestService(SignedIngestService):
                 if first is not None:
                     _logger.info("NRLAIS message %s from %s already ingested", message_id, partner.partner_id)
                     return first.ingest_correlation_id, None
-                change_request_id = await self.save_change(change, session, source_partner_id=partner.partner_id,
-                                                           created_by=NRLAIS_ACTOR)
+                change_request_id = await self.update_land_information(
+                    change, session, source_partner_id=partner.partner_id, created_by=NRLAIS_ACTOR)
                 ingest_id = str(uuid.uuid4())
                 session.add(IncomingRawData(
                     ingest_id=ingest_id, partner_id=partner.partner_id,
@@ -247,9 +247,9 @@ class NrlaisIngestService(SignedIngestService):
                               f"{change.farmer_internal_record_id}, nor on a form awaiting approval: {missing}")
 
     @staticmethod
-    async def save_change(change: NrlaisChange, session, *, source_partner_id: str, created_by: str,
-                          token: Callable[[], Awaitable[str | None]] = service_token,
-                          requester_sub: str | None = None) -> str:
+    async def update_land_information(change: NrlaisChange, session, *, source_partner_id: str, created_by: str,
+                                      token: Callable[[], Awaitable[str | None]] = service_token,
+                                      requester_sub: str | None = None) -> str:
         """Save NRLAIS values for lands: on the form they are waiting on, or else as a change request
         in `created_by`'s name, its workflow started with `token`. Returns the change request's id,
         or the form's as INTAKE_FORM_PREFIX + submission id. The caller commits."""

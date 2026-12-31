@@ -1,11 +1,11 @@
-"""The direct NRLAIS call in land_lookup.enrich_lands, and its fallback to POST /v1/lookups."""
+"""The direct NRLAIS call in land_data_enrichment.enrich_land, and its fallback to POST /v1/lookups."""
 import json
 import logging
 import unittest
 from unittest import mock
 
 import httpx
-from openg2p_registry_farmer_extension.external_integrations.nrlais import client as nrlais_client, lookup as land_lookup
+from openg2p_registry_farmer_extension.external_integrations.nrlais import client as nrlais_client, land_data_enrichment as enrichment
 
 try:
     import pyproj  # noqa: F401
@@ -62,7 +62,7 @@ class DirectTests(unittest.TestCase):
         nrlais_client._next_request_at = 0.0
 
     def run_lookup(self, stub, value, env=ENV):
-        return land_lookup.enrich_lands(value, 'ODK', 'm-1', env=env, transport=httpx.MockTransport(stub))
+        return enrichment.enrich_land(value, 'ODK', 'm-1', env=env, transport=httpx.MockTransport(stub))
 
     def test_found_land_is_updated_without_the_land_service(self):
         stub = Nrlais({('upid', 'A'): parcel()})

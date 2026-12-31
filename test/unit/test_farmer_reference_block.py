@@ -96,6 +96,19 @@ def test_block_carries_every_farmer_tab_field():
     assert block["region_name"] == "Oromia" and block["woreda_id"] == "w-1"
 
 
+def test_text_location_is_omitted_from_search_and_profile_messages():
+    normal = _both_messages()
+    legacy = _both_messages(geo_code_hierarchy_json=json.dumps(FARMER["geo_code_hierarchy_json"]))
+    for expected, actual in zip(normal, legacy):
+        assert actual["geo_code_hierarchy_json"] is None
+        for level in ("region", "zone", "woreda", "kebele"):
+            assert actual[f"{level}_id"] is None
+            assert actual[f"{level}_name"] is None
+        for key in expected.keys() - {"geo_code_hierarchy_json", "region_id", "region_name", "zone_id",
+                                      "zone_name", "woreda_id", "woreda_name", "kebele_id", "kebele_name"}:
+            assert actual[key] == expected[key], key
+
+
 def test_local_names_go_to_other_unless_the_language_is_amharic():
     block = _block(FARMER)
     assert (block["first_name_other"], block["last_name_other"]) == ("Abbee", "Baqqalaa")
@@ -295,6 +308,13 @@ def test_known_coordinates_are_sent_and_unknown_ones_are_left_out():
     places = [farm["place"] for farm in response["farm_details"]]
     assert places[0]["geo"] == {"@type": "spdci:GeoLocation", "latitude": 9.2, "longitude": 38.8}
     assert places[1] == {"name": "Plot 2"}
+
+
+def test_admin_area_names_win_over_the_address_note_in_the_farmer_place_name():
+    record = {**FARMER, "kebele_name": "Kebele 01", "woreda_name": "Ada'a", "zone_name": "East Shewa",
+              "region_name": "Oromia", "address_line_1": "near the church", "address_line_2": "blue gate"}
+    place = _response(record)["farmer_personal_details"]["demographic_info"]["place"]
+    assert place["name"] == "Kebele 01, Ada'a, East Shewa, Oromia"
 
 
 def test_profile_notice_carries_the_same_block_without_photo_and_lands():

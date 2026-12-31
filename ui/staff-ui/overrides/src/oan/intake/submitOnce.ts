@@ -41,7 +41,8 @@ export function installSubmitOnce(): void {
         'click',
         (event) => {
             const button = confirmButton(event.target as Element | null);
-            if (!button || !isRepeat(button)) return;
+            if (!button) return;
+            if (!isRepeat(button)) return;
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();

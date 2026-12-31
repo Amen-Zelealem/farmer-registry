@@ -9,9 +9,8 @@ staging cluster by itself.
    [Farmer Jenkins develop build](https://jenkins.oanstaging.com/job/Gen2-Package/job/farmer-registry/job/develop/).
    Develop builds publish the images and deploy them to the dev environment (namespace `farmer`); Helm rolls back on failure.
    Confirm the dev release, login and normal Registry use before promoting that commit.
-2. Open the [develop-to-staging comparison](https://github.com/Centre-for-Open-Societal-Systems/farmer-registry/compare/staging...develop).
-   Create the promotion PR with base `staging` and head `develop`; the PR check rejects any other source branch.
-   Wait for its checks, then merge it.
+2. Look at the [develop-to-staging comparison](https://github.com/Centre-for-Open-Societal-Systems/farmer-registry/compare/staging...develop),
+   then run the [promote button](../deployment.md#promote-button) with `develop to staging`.
 3. The [Farmer Jenkins staging build](https://jenkins.oanstaging.com/job/Gen2-Package/job/farmer-registry/job/staging/)
    validates with `DELIVERY_ACTION=validate-only`, `DEPLOY_STAGING=false` and `COORDINATE_SERVICES=false`
    by default; the build description says VALIDATION ONLY. A merge leaves the running staging release untouched.
@@ -34,7 +33,7 @@ staging cluster by itself.
 
 ## Before the first promotion
 
-`staging` is far behind `develop`; the promotion PR carries all of it. After it merges, the first staging build is
+`staging` is far behind `develop`; the first promotion carries all of it. After it, the first staging build is
 validation only. The prerequisites for the install (Commons state, namespace Secrets, pinned values commit, backup
 credentials, evidence) are listed in [the staging procedure](staging-upgrade.md).
 

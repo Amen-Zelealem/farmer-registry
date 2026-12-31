@@ -230,6 +230,13 @@ def reference_env(suffix):
     return {name: values["registry"][component]["envVars"][name]}
 
 
+def worker_connection_env(suffix):
+    """The one approved value of the Celery worker's connection setting; the chart's values.yaml says why it is 0.
+
+    The platform chart sets 1800, so the installed worker has that value and the upgrade changes it."""
+    return {"REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE": "0"} if suffix == "celery-worker" else {}
+
+
 def identity_overlay(environment="dev"):
     return load(Path(__file__).resolve().parents[2] / "helm/environments" / environment / "farmer-identity.yaml")
 
@@ -421,7 +428,7 @@ def prepare(values, before, registry, tag, migrate_identity=False, environment="
             config["partnerApi"].get("envVarsFrom", {}).pop(name, None)
     if environment == "staging":
         for component, (_, suffix, _) in COMPONENTS.items():
-            for name, value in reference_env(suffix).items():
+            for name, value in {**reference_env(suffix), **worker_connection_env(suffix)}.items():
                 config[component].setdefault("envVars", {})[name] = value
                 config[component].get("envVarsFrom", {}).pop(name, None)
     merge(values, registrant_auth_overlay(environment))
@@ -521,6 +528,7 @@ def validate(before, after, registry, tag, migrate_identity=False, environment="
                         approved.update(outgestion_env(suffix, environment))
                         approved.update(object_store_env(suffix, environment))
                         approved.update(reference_env(suffix))
+                        approved.update(worker_connection_env(suffix))
                         if name not in approved or new_env.get(container, {}).get(name) != env_entry(name, approved[name]):
                             raise ValueError(f"Existing environment/Secret reference changed: {key[1]}/{container}/{name}")
             if pod(previous).get("imagePullSecrets", []) != pod(current).get("imagePullSecrets", []):

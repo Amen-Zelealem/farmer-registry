@@ -40,10 +40,13 @@ def test_a_require_rule_on_a_yes_no_question_is_dropped_and_other_rules_kept():
     assert [a['action'] for a in w['widget-data-options']['actions']] == ['show']
 
 
-def test_the_data_consent_stays_a_required_radio():
-    schema = section(yes_no('consent_form'))
+def test_the_data_consent_stays_a_required_yes_only_select():
+    schema = section(yes_no('consent_form', widget='select', **{'widget-data-source': {
+        'type': 'static', 'options': [{'label': 'consent_agree', 'value': True}]}}))
     w = widgets(m.for_form(m.MIGRATION_FORM_ID, schema))['consent_form']
-    assert w['widget'] == 'radio' and w['widget-required'] is True
+    assert w['widget'] == 'select' and w['widget-required'] is True
+    assert w['widget-data-source']['options'] == [{'label': 'consent_agree', 'value': True}]
+    assert 'widget-data-options' not in w
 
 
 def test_every_other_field_table_and_column_is_optional():

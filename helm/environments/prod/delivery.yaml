@@ -1,7 +1,12 @@
 # CI environment contract, not a Helm values overlay. Contains no credentials.
 # Prod is ATI's oan-cluster (Rancher rancher.ati.gov.et), installed from oan-helm's environments/ati (branch
 # ati-release): values/domain.yaml, values/hosts/farmer.yaml and values/farmer.yaml, then the prod layers of this
-# directory. Hosts are <name>-oan.ati.gov.et. No connector runs on prod yet.
+# directory. Hosts are <name>-oan.ati.gov.et.
+# The ODK connector (release farmer-registry-connector) is oan-helm's environments/ati/install/farmer-connector.sh, run
+# by ci/deploy/connector-prod.sh after each main deploy; its definitions are farmer-connector-definitions.yaml here.
+# Not here, unlike dev and staging: farmer-pull-secret (its refresher needs an AWS node role; ATI's nodes pull with
+# the ecr-creds Secret), farmer-registrant-auth (no eSignet on prod yet) and farmer-connector-credentials (oan-helm's
+# environments/ati/values/farmer-connector-credentials.yaml).
 environment: prod
 namespace: farmer
 release: farmer-registry

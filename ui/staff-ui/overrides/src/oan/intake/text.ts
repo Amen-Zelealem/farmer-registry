@@ -9,6 +9,7 @@ const ENGLISH: Record<string, string> = {
     oan_intake_one_field: '1 field needs attention',
     oan_intake_fields: 'fields need attention',
     oan_download_sample_file: 'Download sample file',
+    validation_date_full: 'Enter the full date',
 };
 
 type Translations = ((key: string) => string) & { has?: (key: string) => boolean };

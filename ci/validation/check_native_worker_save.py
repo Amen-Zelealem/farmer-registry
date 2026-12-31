@@ -149,7 +149,7 @@ async def save_probe(Engine, task):
         # the other farmers question in the household information row (one Household record).
         # The photo is in National ID Information (the identity row), where ingestion puts it too.
         # Identity, Import Information and Enumerator only show, read-only, fields of the Farmer record.
-        # The reference ID travels in the identity row; the Identity section shows it.
+        # The reference ID travels in the identity row; Import Information shows it.
         # Documents and farm inputs are not on the form: the ODK template (odk_to_farmer_intake.j2) leaves them out.
         expect(sorted(bound), sorted([s for s in SECTIONS if s not in ("farmer_documents", "farmer_farm_inputs_intake")] + ["farmer_gps_location",
                                                        "household_other_farmers", "farmer_ids",
@@ -312,6 +312,17 @@ def run():
         log = command("docker", "start", "--attach", ident, timeout=240, log_path=output / (mode + ".txt"))
         assert command("docker", "inspect", ident, "--format", "{{.State.ExitCode}}") == "0", log[-6000:]
         print(log, flush=True)
+    def connections(database):
+        """The worker's tasks one after another in one process, on a database of their own in the same server."""
+        ident = create("--memory=768m", "--network", network_name, "--entrypoint", "python",
+            "-v", f"{ROOT.as_posix()}:/repo:ro",
+            "-e", f"FARMER_TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@{database}/postgres", image,
+            "/repo/farmer-extension/tests/test_worker_database_connections.py")
+        log = command("docker", "start", "--attach", ident, timeout=330, log_path=output / "connections.txt")
+        text = (output / "connections.txt").read_text(encoding="utf-8")
+        assert command("docker", "inspect", ident, "--format", "{{.State.ExitCode}}") == "0", text[-6000:]
+        assert "Ran 1 test" in text and "skipped" not in text, text[-6000:]
+        print(log, flush=True)
     try:
         report["source_head"] = command("git", "rev-parse", "HEAD")
         report["image_id"] = command("docker", "image", "inspect", image, "--format", "{{.Id}}")
@@ -336,6 +347,7 @@ def run():
             command("docker", "exec", "-i", db, "psql", "-X", "-U", "postgres", "-d", "native_worker_save", "-v", "ON_ERROR_STOP=1", data=path.read_bytes())
         report["seed_sql_files"] = len(files)
         native("save", database)
+        connections(database)
         report["verification_complete"] = True
     finally:
         failures = []

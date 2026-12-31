@@ -8,7 +8,7 @@ How a Farmer Registry version is numbered, built and promoted. Where each versio
 | What | Where it is set | Example |
 | --- | --- | --- |
 | Repository version | `version` in [`init.yaml`](../init.yaml) | `1.0.1` |
-| Build version: image tag and chart version | `<version>-<branch>.<BUILD_NUMBER>` ([`ci/deploy/image_names.py`](../ci/deploy/image_names.py)) | `1.0.1-develop.57` |
+| Build version: image tag and chart version | `<version>-<branch>.<BUILD_NUMBER>`; a build of `main` has `rc` in place of the branch ([`ci/deploy/image_names.py`](../ci/deploy/image_names.py)) | `1.0.1-develop.57` |
 | Staging version | the rc of a develop build, added by the staging promotion | |
 | OpenG2P platform (`rpVersion`) | `ARG BASE_IMAGE_VERSION` in `docker/*/Dockerfile`, `Chart.yaml`, `Chart.lock` and the native contract | `1.2.2-rc.625` |
 | Farmer extension package | `__version__` in `farmer-extension/src/openg2p_registry_farmer_extension/__init__.py` | `1.0.3+oan.1` |
@@ -22,17 +22,20 @@ it packages.
 
 ## Release flow
 
+The promotion does not change the version. Raise `version` in [`init.yaml`](../init.yaml) by a small pull request to
+`develop` after each release to `main`; builds in between differ by their build number.
+
 1. **Merge to `develop`.** The build validates, publishes the images and deploys them to dev. It then publishes the
    packaged chart to oan-helm `repository/develop/`, where oan-helm's workflow updates the index, changelog and
    rollback history. See [dev delivery](dev-farmer-first.md#chart-packaging-and-publication).
-2. **Merge `develop` into `staging`.** The staging build promotes the chart develop built from the same tree. It adds
+2. **Promote `develop` to `staging`** with the [promote button](deployment.md#promote-button). The staging build promotes the chart develop built from the same tree. It adds
    the rc tag to the same image digests, deploys to staging and publishes the rc chart. Nothing is rebuilt. See
    [merge through develop and staging](operations/merge-develop-staging.md).
-3. **Production.** Merge `staging` into `main` by pull request, with `ci/deploy/oan-chart-prod.json` set to the
-   staging rc that staging runs: its oan-helm commit and SHA-256, `sourceCommit` and `promotedFrom` from the
-   archive's `oan.org/source-commit` and `oan.org/promoted-from` annotations. Nothing is rebuilt. After release
-   approval, the operator job on `main` runs `prod-dry-run`, then `prod-deploy`. See
-   [deployment](deployment.md#production).
+3. **Promote `staging` to `main`** with the same button, after the release has been approved: this installs on ATI
+   production. The main build validates, builds and publishes the images from `main`'s tree,
+   packages `<version>-rc.<n>`, dry-runs and deploys it to prod, then publishes it to oan-helm `repository/main/`.
+   The images are built again from the tree staging ran, not re-tagged. The operator actions `prod-dry-run` and
+   `prod-deploy` stay for the chart pinned in `ci/deploy/oan-chart-prod.json`. See [deployment](deployment.md#production).
 
 Before step 2, add the changes to [CHANGELOG.md](../CHANGELOG.md) under a heading for the version being promoted.
 

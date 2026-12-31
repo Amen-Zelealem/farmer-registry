@@ -29,7 +29,7 @@ import { widgetConfig, type WidgetConfig } from './widgetConfigs';
 // skipped, as the library skips them on Submit.
 
 type Store = {
-    getState: () => { widget: { values: Record<string, unknown> } };
+    getState: () => { widget: { values: Record<string, unknown>; errors?: Record<string, string[]> } };
     dispatch: (action: unknown) => unknown;
 };
 type Translate = (key: string) => string;
@@ -128,8 +128,10 @@ export function showProblems(store: Store, problems: Problem[], t: Translate): v
 export function installNextGuard(root: Element, store: Store, t: Translate): () => void {
     const onClick = (event: Event) => {
         const target = event.target as Element | null;
-        const button = target?.closest?.(NEXT_BUTTON);
-        if (!button || !root.contains(button)) return;
+        const button = target?.closest?.('button');
+        if (!button) return;
+        const nextButton = button.closest(NEXT_BUTTON);
+        if (!nextButton || !root.contains(nextButton)) return;
         const content = button.closest(SECTION_CONTENT);
         if (!content) return;
         const values = store.getState().widget.values;

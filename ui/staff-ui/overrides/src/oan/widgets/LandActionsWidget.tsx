@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
-import { useWidgetContext } from '@openg2p/registry-widgets';
+import { useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { withCsrfHeaders } from '@/shared/utils/csrf';
 
 type Props = { config: Record<string, any>; value?: unknown };
@@ -22,10 +23,19 @@ const LABELS: Record<string, string> = {
     land_validate_invalid: 'Not found in NRLAIS.',
 };
 
+/** Whether the row with this id was added on the screen, in any table of the form's values. */
+export function isAddedRow(values: Record<string, any> | undefined, id: string): boolean {
+    return Object.values(values ?? {}).some((value) => {
+        const rows = Array.isArray(value) ? value : value?.records;
+        return Array.isArray(rows) && rows.some((row) => row?.internal_record_id === id && row.edit_action === 'ADD');
+    });
+}
+
 /**
  * The Lands table's Actions column: Validate looks the land up in NRLAIS again
  * (the staff API's /oan/lands/validate). The cell's value is the land's
- * internal_record_id, so a row not saved yet has none and cannot be validated.
+ * internal_record_id. A row added on the screen has one too (intake/ownRows.ts)
+ * but the server may not know it, so it cannot be validated until the form is reopened.
  *
  * Section metadata (a table column): widget "parent-lookup",
  * "widget-variant": "oan-land-actions", "column-key": "internal_record_id".
@@ -33,7 +43,9 @@ const LABELS: Record<string, string> = {
 export function LandActionsWidget({ value }: Props) {
     const { t } = useWidgetContext();
     const [state, setState] = useState<State>({ kind: 'idle' });
-    const land = typeof value === 'string' ? value.trim() : '';
+    const id = typeof value === 'string' ? value.trim() : '';
+    const added = useSelector((state: WidgetRootState) => !!id && isAddedRow(state.widget.values, id));
+    const land = added ? '' : id;
 
     const label = useCallback(
         (key: string) => {

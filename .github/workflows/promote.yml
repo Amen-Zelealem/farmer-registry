@@ -1,0 +1,113 @@
+name: Promote branch
+run-name: Promote ${{ inputs.direction }}
+on:
+  workflow_dispatch:
+    inputs:
+      direction:
+        description: Which branch to promote
+        required: true
+        type: choice
+        options: [develop to staging, staging to main]
+permissions:
+  contents: write
+  actions: read
+  checks: read
+  statuses: read
+concurrency:
+  group: promote-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  promote:
+    # ci/deploy/require-green-checks.sh ignores this name: a refused click must not block a deployment.
+    name: promote-branch (manual button)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      DIRECTION: ${{ inputs.direction }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check and move the branch
+        shell: python
+        run: |
+          """Move staging to the newest develop commit, or main to the newest staging commit; never a commit of its own."""
+          import json, os, subprocess, sys
+
+          DIRECTIONS = {"develop to staging": ("develop", "staging"), "staging to main": ("staging", "main")}
+          GREEN = {"success", "neutral", "skipped"}
+          GH = json.loads(os.environ.get("GH_COMMAND", '["gh"]'))
+          PREFIX = f"repos/{os.environ['GITHUB_REPOSITORY']}"
+
+
+          class Refusal(Exception):
+              pass
+
+
+          def gh(path, *args, payload=None):
+              command = [*GH, "api", f"{PREFIX}/{path}", *args, *(["--input", "-"] if payload else [])]
+              result = subprocess.run(command, input=json.dumps(payload) if payload else None, text=True,
+                                      encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+              if result.returncode:
+                  raise RuntimeError(result.stderr.strip() or "GitHub API request failed")
+              return json.loads(result.stdout)
+
+
+          def pages(path):
+              return gh(f"{path}{'&' if '?' in path else '?'}per_page=100", "--paginate", "--slurp")
+
+
+          def quoted(text):
+              """One line in quotes, so that a title or message can never be read as a workflow command."""
+              return json.dumps((str(text).splitlines() or [""])[0])
+
+
+          def not_green(sha):
+              """The latest result of every workflow, other check and commit status of `sha` that is not green."""
+              results = []
+              for page in pages(f"actions/runs?head_sha={sha}"):
+                  for run in page["workflow_runs"]:
+                      path = run["path"].split("@", 1)[0]
+                      if path != ".github/workflows/promote.yml":
+                          results.append((f"workflow {quoted(path)} ({run['event']})", run["id"], run["conclusion"] or run["status"]))
+              for page in pages(f"commits/{sha}/check-runs"):
+                  for run in page["check_runs"]:
+                      app = (run.get("app") or {}).get("slug") or "no app"
+                      if app != "github-actions":  # those are the jobs of the workflows above
+                          results.append((f"check {quoted(run['name'])} ({app})", run["id"], run["conclusion"] or run["status"]))
+              for page in pages(f"commits/{sha}/statuses"):
+                  results += [(f"status {quoted(status['context'])}", status["id"], status["state"]) for status in page]
+              if not results:
+                  raise Refusal(f"Commit {sha[:7]} has no checks yet.")
+              latest = {name: result for name, _, result in sorted(results, key=lambda entry: entry[1])}
+              return [f"{name} is {result}" for name, result in latest.items() if result not in GREEN]
+
+
+          def main():
+              source, target = DIRECTIONS[os.environ["DIRECTION"]]
+              sha = gh(f"git/ref/heads/{source}")["object"]["sha"]  # read once: this commit is checked and moved
+              comparison = pages(f"compare/{sha}...{target}")
+              if comparison[0]["ahead_by"]:
+                  missing = [f"{commit['sha'][:7]} {quoted(commit['commit']['message'])}"
+                             for page in comparison for commit in page["commits"]]
+                  raise Refusal(f"{target} has {comparison[0]['ahead_by']} commit(s) that {source} lacks: {'; '.join(missing)}. "
+                                f"Merge {target} into {source} first.")
+              if not comparison[0]["behind_by"]:
+                  return f"Nothing to promote: {target} already has everything from {source} ({sha[:7]})."
+              if bad := not_green(sha):
+                  raise Refusal(f"The checks of {source} ({sha[:7]}) are not green: {', '.join(bad)}.")
+              gh(f"git/refs/heads/{target}", "--method", "PATCH", payload={"sha": sha, "force": False})
+              return f"{target} now is at {sha[:7]}, the commit of {source}: {comparison[0]['behind_by']} commit(s) promoted."
+
+
+          def finish(message, code):
+              print(message)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                  summary.write(message + "\n")
+              sys.exit(code)
+
+
+          try:
+              finish(main(), 0)
+          except Refusal as refusal:
+              finish(f"Not promoted. {refusal}", 1)
+          except RuntimeError as error:
+              finish(f"Not promoted. GitHub said {quoted(error)}.", 1)

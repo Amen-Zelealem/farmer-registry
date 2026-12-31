@@ -17,7 +17,8 @@
 {%- endif -%}
 {%- endmacro -%}
 {%- set source = farmer -%}
-{%- set hierarchy = (source.get('geo_code_hierarchy_json') or {}).get('hierarchy') or [] -%}
+{%- set geo_code_hierarchy_json = source.get('geo_code_hierarchy_json') if source.get('geo_code_hierarchy_json') is mapping else none -%}
+{%- set hierarchy = (geo_code_hierarchy_json or {}).get('hierarchy') or [] -%}
 {%- set geo = namespace(region_id=none, zone_id=none, woreda_id=none, kebele_id=none,
                         region_name=none, zone_name=none, woreda_name=none, kebele_name=none) -%}
 {%- for item in hierarchy -%}
@@ -104,7 +105,7 @@
   "longitude": {{ measurement_json(source.get('longitude')) }},
   "altitude": {{ measurement_json(source.get('altitude')) }},
   "geo_lowest_level_value_id": {{ source.get('geo_lowest_level_value_id') | tojson }},
-  "geo_code_hierarchy_json": {{ source.get('geo_code_hierarchy_json') | tojson }},
+  "geo_code_hierarchy_json": {{ geo_code_hierarchy_json | tojson }},
   "region_id": {{ geo.region_id | tojson }}, "region_name": {{ geo.region_name | tojson }},
   "zone_id": {{ geo.zone_id | tojson }}, "zone_name": {{ geo.zone_name | tojson }},
   "woreda_id": {{ geo.woreda_id | tojson }}, "woreda_name": {{ geo.woreda_name | tojson }},

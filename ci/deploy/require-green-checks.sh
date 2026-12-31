@@ -30,6 +30,8 @@ while :; do
   verdict=$(python3 -c '
 import json, sys
 runs = json.load(open(sys.argv[1], encoding="utf-8")).get("check_runs", [])
+# A refused click on the promote button (.github/workflows/promote.yml) is no check of the commit.
+runs = [r for r in runs if r["name"] != "promote-branch (manual button)"]
 statuses = json.load(open(sys.argv[2], encoding="utf-8")).get("statuses", [])
 ok = {"success", "neutral", "skipped"}
 failed = [r["name"] + "=" + str(r.get("conclusion")) for r in runs

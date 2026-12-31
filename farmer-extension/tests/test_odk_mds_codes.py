@@ -99,7 +99,7 @@ def test_the_old_v4_forms_codes_are_read_as_the_new_codes():
 def test_pack_geography_codes_become_the_location_hierarchy():
     location = intake_sections(SUBMISSION)[SECTIONS[8]][0]
     assert location["geo_lowest_level_value_id"] == "ET04080101"
-    hierarchy = __import__("json").loads(location["geo_code_hierarchy_json"])["hierarchy"]
+    hierarchy = location["geo_code_hierarchy_json"]["hierarchy"]
     assert [(h["level_mnemonic"], h["level_value_id"]) for h in hierarchy] == [
         ("REGION", "ET04"), ("ZONE", "ET0408"), ("WOREDA", "ET040801"), ("KEBELE", "ET04080101")]
     assert location["latitude"] == 8.98 and location["longitude"] == 37.85

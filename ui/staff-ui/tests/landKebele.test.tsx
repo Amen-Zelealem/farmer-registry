@@ -10,9 +10,10 @@ import { createElement } from 'react';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { WidgetProvider, createWidgetStore, setValues, widgetRegistry } from '@openg2p/registry-widgets';
+import { SectionRenderer, WidgetProvider, createWidgetStore, setValues, widgetRegistry } from '@openg2p/registry-widgets';
 import '../overrides/src/oan/widgets/register';
 import { FARMER, LAND_KEBELE_VARIANT, woredaOf } from '../overrides/src/oan/widgets/LandKebeleWidget';
+import { allSections } from './definitions';
 
 const SQL = readFileSync(path.join(__dirname,
     '../../../farmer-extension/src/openg2p_registry_farmer_extension/meta_data/register-metadata/g2p_register_sections.sql'), 'utf8');
@@ -122,5 +123,56 @@ describe("the row's dialog", () => {
         cell('', null, masterData(), true, 'cell', { 'widget-label': 'land_kebele', 'widget-required': true });
         expect(screen.getByText('land_kebele')).toBeTruthy();
         expect(screen.getByText('*')).toBeTruthy();
+    });
+});
+
+describe('the seeded Lands table', () => {
+    /** Add New Record in the seeded section, with the farmer's location in the form. */
+    async function openNewLand(location: unknown) {
+        const LANDS = '493153d5-07ef-4743-8efd-07f4099772b9';
+        const lands = allSections().find((schema) => JSON.stringify(schema).includes(`"widget-variant":"${LAND_KEBELE_VARIANT}"`));
+        const store = createWidgetStore();
+        const data = { [LANDS]: { records: [] }, [FARMER]: { geo_code_hierarchy_json: location } };
+        store.dispatch(setValues(data as never));
+        const handler = masterData();
+        const view = render(createElement(Provider as never, { store },
+            createElement(WidgetProvider as never, { store, t: translate, schemaData: data, dataSourceRequestHandler: handler },
+                createElement(SectionRenderer as never, { section: lands, mode: 'RegistryView', isDraft: true, isAccessible: true,
+                    sectionRegisterId: LANDS, schemaData: data, dataSourceRequestHandler: handler }))));
+        fireEvent.click(view.getByRole('button', { name: /edit/i }));
+        await waitFor(() => expect([...document.querySelectorAll('button')].some((b) => /addRecord/.test(b.textContent ?? ''))).toBe(true));
+        fireEvent.click([...document.querySelectorAll('button')].find((b) => /addRecord/.test(b.textContent ?? ''))!);
+        const dialog = await waitFor(() => {
+            const found = document.querySelector<HTMLElement>('.dialog-table-modal');
+            expect(found).not.toBeNull();
+            return found!;
+        });
+        const field = (column: string) => dialog.querySelector<HTMLElement>(`[data-widget-id$="-${column}"]`)!;
+        const save = () => fireEvent.click(dialog.querySelector('.mt-6 button:last-child') as HTMLButtonElement);
+        return { field, save };
+    }
+    const message = (field: HTMLElement) => field.querySelector('.owt-field-error')?.textContent;
+
+    it('says that an empty kebele is required, as the other fields do, until one is chosen', async () => {
+        const { field, save } = await openNewLand(LOCATION);
+        const select = await waitFor(() => {
+            const found = field('land_kebele').querySelector('select');
+            expect(found).not.toBeNull();
+            return found!;
+        });
+        expect(message(field('land_kebele'))).toBeUndefined();
+        save();
+        await waitFor(() => expect(message(field('land_kebele'))).toBe('This field is required'));
+        expect(message(field('land_ownership_type'))).toBe('This field is required');
+        fireEvent.change(select, { target: { value: 'Shumbirima' } });
+        await waitFor(() => expect(message(field('land_kebele'))).toBeUndefined());
+    });
+
+    it('says so too while the name is typed', async () => {
+        const { field, save } = await openNewLand(null);
+        save();
+        await waitFor(() => expect(message(field('land_kebele'))).toBe('This field is required'));
+        fireEvent.change(field('land_kebele').querySelector('input')!, { target: { value: 'New Kebele' } });
+        await waitFor(() => expect(message(field('land_kebele'))).toBeUndefined());
     });
 });

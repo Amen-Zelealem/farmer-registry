@@ -501,3 +501,43 @@ def test_expected_optional_image_change_is_exact(release, monkeypatch, tmp_path,
         environment = "staging" if case == "another environment" else "dev"
         with pytest.raises(ValueError, match="Optional component image changed"):
             deployment.validate(before, after, ECR, TAG, images=images, environment=environment)
+
+
+CONNECTION = "REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE"
+
+
+def with_setting(documents, suffix, name, value):
+    for doc in documents:
+        if doc["kind"] == "Deployment" and doc["metadata"]["name"] == "farmer-registry-" + suffix:
+            deployment.pod(doc)["containers"][0]["env"].append({"name": name, "value": value})
+
+
+def test_the_workers_connection_setting_may_change_to_the_charts_value(release):
+    chart = deployment.load(ROOT / "helm/openg2p-farmer-registry/values.yaml")
+    assert chart["registry"]["celeryWorker"]["envVars"][CONNECTION] == "0"
+    before, after = release
+    with_setting(before, "celery-worker", CONNECTION, "1800")
+    with_setting(after, "celery-worker", CONNECTION, "0")
+    deployment.validate(before, after, ECR, TAG)
+
+
+@pytest.mark.parametrize("suffix,name,value", [
+    ("celery-worker", CONNECTION, "60"),
+    ("celery-worker", "REGISTRY_CELERY_WORKERS_DB_POOL_SIZE", "0"),
+    ("staff-portal-api", CONNECTION, "0"),
+])
+def test_no_other_value_setting_or_workload_is_let_through(release, suffix, name, value):
+    before, after = release
+    with_setting(before, suffix, name, "1800")
+    with_setting(after, suffix, name, value)
+    with pytest.raises(ValueError, match="Existing environment/Secret reference changed: .*" + name):
+        deployment.validate(before, after, ECR, TAG)
+
+
+def test_a_staging_upgrade_does_not_carry_the_old_connection_setting_forward(release):
+    before = release[0]
+    with_setting(before, "celery-worker", CONNECTION, "1800")
+    staged = deployment.prepare(
+        {"global": {"registryHostname": deployment.configuration("staging")["registryHostname"]}}, before, ECR, TAG,
+        environment="staging", images={c: {"tag": TAG, "digest": "sha256:" + "b" * 64} for _, _, c in deployment.COMPONENTS.values()})
+    assert staged["registry"]["celeryWorker"]["envVars"][CONNECTION] == "0"

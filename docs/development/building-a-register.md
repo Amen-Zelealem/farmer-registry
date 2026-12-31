@@ -140,10 +140,8 @@ has these 22 widgets:
 - `table`, `dialog-table`
 - `id-authentication`
 
-`npm run dev` uses `ui/staff-ui/deps.json`, which names the branch `1.2`. The
-branch has moved on and has more widgets (for example
-`financial-address-details`), so a widget that works locally can be missing in
-the image. The image build also patches the widget library once
+`npm run dev` uses the exact platform commit pinned in `ui/staff-ui/deps.json`,
+the same source revision as the staff UI image. The image build also patches the widget library once
 (`ui/staff-ui/scripts/patch-registry-widgets.mjs`).
 
 ### Config shape

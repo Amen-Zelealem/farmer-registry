@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "ci/services"))
 
 
 def publish_components():
-    text = (ROOT / "ci/pipelines/dev.groovy").read_text(encoding="utf-8")
+    text = (ROOT / "ci/build/publish-images.sh").read_text(encoding="utf-8")
     (line,) = re.findall(r"for component in ([a-z0-9 -]+); do", text)
     return line.split()
 
@@ -58,3 +58,10 @@ def test_the_connector_images_have_the_coordinator_as_their_builder():
 
 def test_publish_pushes_the_registry_images():
     assert set(publish_components()) == set(image_names.PLATFORM_IMAGES)
+
+
+def test_dev_publishes_through_the_shared_script():
+    # One copy of the push loop, so the main (prod) build pushes exactly what develop pushes.
+    text = (ROOT / "ci/pipelines/dev.groovy").read_text(encoding="utf-8")
+    assert "bash ci/build/publish-images.sh" in text
+    assert "for component in" not in text

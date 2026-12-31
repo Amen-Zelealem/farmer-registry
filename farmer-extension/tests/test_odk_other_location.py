@@ -21,7 +21,7 @@ def located(**answers):
     submission["basic_info"]["locale_info"].update(answers)
     row = json.loads(TEMPLATE.render(expanded={**submission, "oan_intake_sections": intake_sections(submission)}))
     location = row["farmer_location"][0]
-    path = [u["level_value_id"] for u in json.loads(location["geo_code_hierarchy_json"])["hierarchy"]]
+    path = [u["level_value_id"] for u in location["geo_code_hierarchy_json"]["hierarchy"]]
     return location, path
 
 

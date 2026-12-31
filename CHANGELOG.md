@@ -8,6 +8,12 @@ the git log and the pull requests.
 
 ### Added
 
+- Farmer file import: the template has a column for every answer the form needs before Submit, among them mother
+  tongue, the Amharic names, consent and the kebele of the land. Older files are still read.
+
+- Farmer record page: partner and Fayda changes use the original sections again. Typed language and income answers stay
+  in those sections. Location names typed before "Other" units existed appear in Additional fields; each location
+  name shows once.
 - Intakes entered in the staff UI get the NRLAIS and Fayda lookups the Partner API's enrichers give: the Celery
   worker looks up in NRLAIS every land on a form (draft or awaiting approval) with a Land ID and no NRLAIS answer,
   from any source, and saves the answer on the form (`land_recheck.py`); lands of the register stay with the land
@@ -20,6 +26,21 @@ the git log and the pull requests.
 
 ### Changed
 
+- The rules for unfinished and refused dates also hold in the date box of widget package 1.2.0, which has a field each for day, month and year.
+- The read-only Ethiopian-calendar livestock date reads “Count date EC”, matching its Gregorian “Count date” field.
+- A date left unfinished brings back the date from before it was entered, never a mixture of both, and "Enter the full date" stays until the date is finished, cleared or saved.
+- File imports no longer send the retired Farmer photo intake section.
+- Personal information displays “Has a personal phone” as a read-only value derived from the phone rows; staff answer it once on each phone row.
+- ODK and file import store the farmer's location hierarchy as an object, and search responses safely omit legacy text values.
+- Phone rows no longer default “Has personal phone” to Yes. Staff must choose Yes or No for each web-entered number, with visible guidance that the farmer's own number or another person's number is needed; ODK, imports, and earlier rows remain accepted without this web-only answer. Relationship choices no longer offer Head or SELF, while stored head rows continue to display “Head of household”.
+- The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `d5dc819`). The import workbook is rebuilt at the new pin; its code
+  lists are the same.
+- Farmer list API results include record status after the existing columns (`ACTIVE`, `INACTIVE`, or `ARCHIVED`);
+  the first six columns and which farmers are found are unchanged.
+- The eight Yes/No questions on record pages and intake forms use dropdowns, with their boolean values and required answers preserved.
+- The household relationship question reads “Relationship to the head (needed with a household)”.
+- Plain true and false values read Yes and No, including on administration screens.
+- Seed checks validate sections on record and intake tabs while allowing unattached legacy rows to remain after an upgrade.
 - Woreda (Other) and Kebele (Other) show, under the location, as soon as "Other" is picked at that level of the
   location, and are required on Farmer registration (optional on data migration). A text widget variant,
   `oan-location-other`, reads the level from the path the location widget saves at every step (the platform holds
@@ -64,7 +85,8 @@ the git log and the pull requests.
   Farmer's language; new `oan-heading` widget) and the labels First name, Father's name, Grandfather's name.
 - The Farmer record no longer shows the Fayda ID verification card (the platform's id-authentication: no
   authentication service is set up for it; its definition stays, 22_retired_rows.sql takes it off existing
-  databases). PSUT is shown in the Data migration related fields, not in Identity.
+  databases). PSUT is shown in Identity, where staff can edit it. Pula ID and the two ODK ACK IDs are shown in
+  Import Information, read-only and only when they have a value.
 - "Is there any other farmer in the household who has separate land?" is always shown and asked of every farmer
   (Yes or No, required on Farmer registration, optional on the data migration form); it was shown only once the
   farmer answered Yes to being the household head.
@@ -187,6 +209,10 @@ the git log and the pull requests.
 
 ### Fixed
 
+- The Celery worker opens a new database connection at every use. Its tasks run on separate event loops and shared
+  pooled connections, so an attempt could fail with "attached to a different loop".
+- The ARTI logo in the staff portal header shows 32 px tall and no longer overflows the header: openg2p-data is
+  pinned to `228300d` (its PR #120; was `7c216d4`).
 - An "Other" answer reads "Other", not "Other relative" (Gender, and any list or location whose value is
   "Other"). The translation of the code "Other" was the relationship's "Other relative"; the relationship to the
   head now shows Master Data's own name, "Other", as Gen1 and ODK do.
@@ -196,6 +222,12 @@ the git log and the pull requests.
 - Gen1 ODK: family size and male, female and children counts are kept as answered when they cover the members listed. A registered farmer the head names by ODK Farmer ID is listed as a member.
 - A refused answer in an ingested form is left blank; the other answers of its section are saved. Before, the whole section was dropped.
 - A saved draft no longer opens with every filled section marked "Modified", which blocked Submit until each was saved again.
+- Farmer intake form: no row is lost or mixed up when a section with a table (household members, phones, lands, crops,
+  livestock, farm inputs) is saved more than once. The portal gave rows an id by their place in the server's last
+  answer; a row now keeps its own id (`oan/intake/ownRows.ts`). The farmer's own row among the members keeps its id and
+  its other fields when the Household Head answer changes to No and back. When "diseased" or a "used" answer changes
+  from Yes to No, the disease or the amount is emptied too; values the form does not show stay. A new row still
+  sends every required field, so the server refuses an incomplete one as before.
 - The head's row in Household members is no longer marked for deletion on a saved or submitted farmer form. The household entered in the same form was read as an existing household picked in the lookup.
 - Next on Household members no longer checks the household in the browser. A form with no member listed can go on, and the head is not compared with the farmer. The server's own checks on the rows are unchanged.
 

@@ -5,7 +5,7 @@
 | Audience | Registry staff who upload farmers, operators who support them, and maintainers of this repository |
 | Feature | OpenG2P Registry *Data Upload* (staff portal **New intake → Import from file**), configured for the Farmer intake form |
 | Reference | OpenG2P documentation: registry design, *Data Upload* (`products/registry/registry/design/bulk-upload.md`, status Implemented), *Input mechanisms*, *RBAC roles and permissions* |
-| Template | [oan.closedroominc.qzz.io/import-templates/](https://oan.closedroominc.qzz.io/import-templates/) (the same files are in `import-templates/` in this repository) |
+| Template | Staff UI serves the workbook copied from this repository's `import-templates/` directory; the import-configuration description also links to [oan.closedroominc.qzz.io/import-templates/](https://oan.closedroominc.qzz.io/import-templates/) |
 
 ## Contents
 
@@ -80,14 +80,16 @@ the resulting intakes needs the usual approval roles; an upload approves nothing
 
 ## For staff: preparing and uploading a file
 
-1. Download the template workbook: **Download sample file** in the **Import from file** dialog, or from
-   [oan.closedroominc.qzz.io/import-templates/](https://oan.closedroominc.qzz.io/import-templates/). The link is
-   also in the **Farmer intake** import configuration's description (Configuration → Register → File Import).
-2. Fill one farmer per row on the **Farmer intake** sheet. Keep the header row as it is.
-   - Bold headers on yellow are required: `first_name`, `last_name`, `gender`, `is_household_head`.
+1. Download the template workbook: **Download sample file** in the **Import from file** dialog. The Farmer staff
+   UI image serves the committed workbook from `import-templates/`; the **Farmer intake** import configuration
+   description also links to [oan.closedroominc.qzz.io/import-templates/](https://oan.closedroominc.qzz.io/import-templates/).
+2. Fill one farmer per row on the **Farmer intake** sheet. Keep the header row as it is; row 2 is intentionally
+   blank. Use the **Columns** sheet to see each readable column name, its example value, and its requirement.
+   - Yellow headers are required. Green headers are required when the condition in the column reference applies.
    - Hover over a header to see what it maps to and the format it takes.
    - Coded columns have a dropdown. Pick from it; the codes and their labels are on the **Code lists** sheet.
-   - The **Columns** sheet lists every column with its format and code list.
+   - The **Columns** sheet lists every column with its readable name, example, format and code list. Examples are
+     references only; they are not rows to import.
 3. Save as `.xlsx` (recommended), keeping the data on the first sheet. A `.csv` saved as UTF-8 with the same header
    also works.
 4. In the staff portal open **New intake → Import from file**, choose **Farmer intake**, and upload the file.
@@ -115,7 +117,7 @@ Every value is checked at three points. The first only helps whoever fills the s
 | Layer | Where | What it checks | On failure |
 |---|---|---|---|
 | 1. Workbook | Excel, while typing | Dropdowns for coded and yes/no columns; date, number, whole-number and latitude/longitude checks; text format for IDs and phone numbers so leading zeros stay | Excel refuses the value. A CSV, or a value pasted over a cell, skips this layer |
-| 2. Import template | `farmer_file_import_intake.j2`, per row | Required columns; codes against the column's Master Data list (`M`/`F` read as `MALE`/`FEMALE`); yes/no values; dates, numbers, whole numbers; Fayda Alias Number length; latitude/longitude range and pairing; each place level has the level above it | That row fails with an error naming the column, for example `column land_ownership_type must be a LAND_OWNERSHIP_TYPE code, got OWNED`. Other rows continue |
+| 2. Import template | `farmer_file_import_intake.j2`, per row | Required columns; codes against the column's Master Data list (`M`/`F` read as `MALE`/`FEMALE`); yes/no values; dates, numbers, whole numbers; Fayda Alias Number length; latitude/longitude range and pairing; each place level has the level above it | That row fails with a sentence naming the column, for example `Land ownership type: choose a code from the list, not "owned"`. Other rows continue |
 | 3. Registry | Farmer intake rules when the intake is saved and finalized | Name rules, phone rules, Fayda Alias Number uniqueness, required fields of each section | The intake stays a draft with the reason in its remarks |
 
 The code lists in layers 1 and 2 are generated from the Master Data lists the staff-portal dropdowns read, at the
@@ -131,6 +133,19 @@ openg2p-data commit the registry seeds, so a code the workbook offers is a code 
   `_`, so `crop share` is read as `crop_share`.
 - Yes/no columns take `yes`, `no`, `true`, `false`, `1` or `0`.
 - A blank cell means "not given".
+- The new template has separate columns for `mother_tongue` and `language_spoken`. The former fills the required
+  mother-tongue answer; the latter continues to record the language used for the farmer's names. Older files without
+  the added columns retain their previous field mapping.
+- If `knows_exact_birth_date` is blank and `birth_date` is filled, the import answers Yes. A nonblank Yes/No answer
+  in that column always takes precedence. If the new `consent_form` column is `no`, empty or absent, consent remains
+  unanswered and the intake is reported as incomplete.
+- `has_national_id` is an explicit answer when supplied; when Yes, provide the FAN or FIN in `fayda_id`. If that
+  column is empty or absent, the previous behavior derives the answer from whether `fayda_id` is filled. A Yes
+  without an ID, or No with an ID, is rejected as inconsistent.
+- For a land, provide `land_kebele` (the Master Data code) or `other_land_kebele` (free text). Either is required
+  when a land is given; the form accepts both. When `land_kebele` is used, also provide the farmer's row-level
+  `region`, `zone` and `woreda`; the land is saved in that woreda. For a land in another woreda use
+  `other_land_kebele`.
 - Numbers use a decimal point and no thousands separator. Dates are `YYYY-MM-DD`; a time after the date, as Excel
   writes it, is dropped.
 - Never put a Farmer ID in the file. The platform generates it on approval as `FR-` followed by ten digits, and the template ignores any such column.
@@ -138,49 +153,60 @@ openg2p-data commit the registry seeds, so a code the workbook offers is a code 
 ## Farmer intake column reference
 
 Import configuration: shown as **Farmer intake** under Import from file (data model `file_import_to_farmer_intake`).
-Blank files: `import-templates/farmer_intake_import_template.xlsx` (with dropdowns) and
-`import-templates/farmer_intake_import_template.csv` (header only).
+Examples: `import-templates/farmer_intake_import_template.xlsx` (with dropdowns) and
+`import-templates/farmer_intake_import_template.csv`. The workbook's **Farmer intake** sheet has headers only and
+blank data rows; the CSV contains only the header. Example values are on the **Columns** sheet.
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `fayda_id` | Identity (`farmer_identity.foundational_id`, or `fin` for a FIN) | No | A 16-digit FAN, which is the Fayda Alias Number, or a 12-digit FIN, which is kept as the farmer's `fin`; digits only (spaces are dropped); sets `has_national_id` |
+| `fayda_id` | Identity (`farmer_identity.foundational_id`, or `fin` for a FIN) | Conditional | A 16-digit FAN, which is the Fayda Alias Number, or a 12-digit FIN, which is kept as the farmer's `fin`; required when `has_national_id` is yes |
+| `has_national_id` | Identity (`farmer_identity`) | Yes | Yes/no; if yes, provide `fayda_id` |
 | `first_name` | Personal details (`farmer_personal_details`) | Yes | Text |
 | `middle_name` | Personal details | No | Text |
 | `last_name` | Personal details | Yes | Text |
 | `first_name_local` | Personal details | No | Ge'ez script |
 | `middle_name_local` | Personal details | No | Ge'ez script |
 | `last_name_local` | Personal details | No | Ge'ez script |
+| `first_name_amharic` | Personal details | Conditional | Ge'ez script; required when `local_language` is Amharic |
+| `father_name_amharic` | Personal details | Conditional | Ge'ez script; required when `local_language` is Amharic |
+| `grandfather_name_amharic` | Personal details | Conditional | Ge'ez script; required when `local_language` is Amharic |
 | `gender` | Personal details | Yes | `GENDER` code (`M` and `F` are read as `MALE` and `FEMALE`) |
 | `birth_date` | Personal details | No | YYYY-MM-DD |
+| `knows_exact_birth_date` | Personal details | Yes | Yes/no; if yes, `birth_date` is required; if no, `estimated_age` is required |
 | `estimated_age` | Personal details | No | Whole number, when the birth date is not known |
-| `marital_status` | Personal details | No | `MARITAL_STATUS` code (required to submit) |
-| `language_spoken` | Personal details | No | `LANGUAGE` code |
+| `marital_status` | Personal details | Yes | `MARITAL_STATUS` code |
+| `language_spoken` | Personal details | No | `LANGUAGE` code; language used for the farmer's names, not mother tongue |
+| `mother_tongue` | Personal details | Yes | `LANGUAGE` code |
 | `local_language` | Personal details | No | `LANGUAGE` code |
-| `farming_type` | Personal details; also the land's farming type | No | `FARMING_TYPE` code |
+| `other_language` | Personal details | Conditional | Text; required when `mother_tongue` is `Other` |
+| `farming_type` | Personal details; also the land's farming type | Yes | `FARMING_TYPE` code |
 | `email` | Personal details | No | Email address |
 | `primary_phone_number` | Phones (`farmer_phones`) | No | Ethiopian number; `+251` or `251` is dropped |
 | `secondary_phone_number` | Phones | No | Ethiopian number |
-| `education_level` | Socio-economic (`farmer_socio_economic_health`) | No | `EDUCATION_LEVEL` code (required to submit) |
-| `source_of_income` | Socio-economic | No | `SOURCE_OF_INCOME` code |
-| `disabled` | Socio-economic | No | Yes/no (required to submit) |
+| `education_level` | Socio-economic (`farmer_socio_economic_health`) | Yes | `EDUCATION_LEVEL` code |
+| `source_of_income` | Socio-economic | Yes | `SOURCE_OF_INCOME` code; mapped to the required income-source answer |
+| `disabled` | Socio-economic | No | Yes/no |
 | `disability_type` | Socio-economic | No | `DISABILITY_DOMAIN` code |
 | `disability_severity` | Socio-economic | No | `DISABILITY_SEVERITY` code |
-| `is_psnp_user` | Socio-economic | No | Yes/no |
+| `is_psnp_user` | Household questions | Yes | Yes/no |
 | `is_household_head` | Household lookup (`farmer_household_lookup`) | Yes | Yes/no. A head starts a household with the farmer as its only member; a farmer who is not the head is linked to a household by staff |
-| `household_size` | Household (`household_information.size_of_group`) | No | Whole number; default 1. Read only for a head |
-| `number_of_male_members` | Household | No | Whole number; default from the farmer's gender. Read only for a head |
-| `number_of_female_members` | Household | No | Whole number; default from the farmer's gender. Read only for a head |
-| `other_land_owner` | Household | No | Yes/no; default no. Read only for a head |
-| `region` | Location (`farmer_location`) | No | Master Data geo unit id (P-code), for example ET04 |
-| `zone` | Location | No | P-code, for example ET0404; needs the region |
-| `woreda` | Location | No | P-code, for example ET040404; needs the zone |
-| `kebele` | Location | No | P-code, for example ET04040404; needs the woreda |
+| `other_farmer_in_household` | Household information | Conditional | Yes/no; answer for a household head |
+| `household_size` | Household (`household_information.size_of_group`) | Conditional | Whole number; required for a household head; defaults to 1 |
+| `number_of_male_members` | Household | Conditional | Whole number; required for a household head; defaults from the farmer's gender |
+| `number_of_female_members` | Household | Conditional | Whole number; required for a household head; defaults from the farmer's gender |
+| `other_land_owner` | Household | Conditional | Yes/no; required for a household head; defaults no |
+| `region` | Location (`farmer_location`) | No | Master Data geo unit id (P-code), for example ET02 |
+| `zone` | Location | No | P-code, for example ET0201; needs the region |
+| `woreda` | Location | No | P-code, for example ET020102; needs the zone |
+| `kebele` | Location | No | Master Data kebele code, for example `20102101001`; needs the woreda |
 | `latitude` | Location | No | Decimal degrees, -90 to 90; needs the longitude too |
 | `longitude` | Location | No | Decimal degrees, -180 to 180; needs the latitude too |
 | `land_id` | One land (`farmer_lands`) | No | Text, the land certificate or parcel id |
-| `land_size` | One land | No | Number (required to submit when a land is given) |
+| `land_size` | One land | Conditional | Number; required when a land is given with ownership type `owner` |
 | `land_unit` | One land | No | `LAND_SIZE_UNIT` code; default `HECTARE` |
-| `land_ownership_type` | One land | No | `LAND_OWNERSHIP_TYPE` code (required to submit when a land is given) |
+| `land_ownership_type` | One land | Conditional | `LAND_OWNERSHIP_TYPE` code; required when a land is given |
+| `land_kebele` | One land (`farmer_lands.land_kebele`) | Conditional | Master Data kebele code, for example `20102101001`; required for a land when `other_land_kebele` is empty |
+| `other_land_kebele` | One land (`farmer_lands.other_land_kebele`) | Conditional | Free text; required for a land when `land_kebele` is empty; both may be supplied |
 | `is_primary_cooperative_member` | Membership (`farmer_membership`) | No | Yes/no |
 | `primary_cooperative_name` | Membership | No | Text |
 | `is_cooperative_union_member` | Membership | No | Yes/no |
@@ -189,14 +215,17 @@ Blank files: `import-templates/farmer_intake_import_template.xlsx` (with dropdow
 | `farmer_cluster_role` | Membership | No | `FARMER_CLUSTER_ROLE` code |
 | `primary_commodity` | Membership | No | `CROP_COMMODITY` code, for example `CROP_TEFF` |
 | `identity_document_type` | Documents (`farmer_documents`) | No | `IDENTITY_DOCUMENT_TYPE` code; the file itself is attached by staff |
+| `consent_form` | Consent (`farmer_consent`) | Yes | `yes` only when the farmer agreed. `no`, blank or missing leaves consent unanswered and the intake incomplete |
 | `enumerator_name` | Identity | No | Who collected the data |
 | `enumerator_user_id` | Identity | No | Their user id |
 | `data_collection_date` | Identity | No | YYYY-MM-DD |
 
-A land is imported when any of `land_id`, `land_size` or `land_ownership_type` is given; it gets a new record id per
-row. The place is written the way the staff portal's geo-hierarchy widget writes it: the deepest level given is the
-farmer's place, the chain is kept in `geo_code_hierarchy_json`, and the registry fills the place names from Master
-Data on save.
+A land is imported when any land column is given; it gets a new record id per row. For a coded land kebele, the
+mapping uses the row's `region`, `zone`, `woreda` and `land_kebele` to write that land's own
+`geo_lowest_level_value_id` and `geo_code_hierarchy_json`. These three are also the farmer's own address, so
+`land_kebele` is only for a land in the farmer's woreda. For a land in another woreda, or a kebele that is not in
+Master Data, leave it empty and write the name in `other_land_kebele`. The farmer's address is checked against
+Master Data on submit; a land kebele code that does not exist there is not refused.
 
 ## Code lists
 
@@ -301,11 +330,15 @@ that every coded column's list is read by the section metadata; that the templat
 script generates; that the code lists on this page match the snapshot; and that a wrong code fails the row naming
 the column.
 
+The Jinja mapping accepts absent columns, so files made with the former header still follow their former mapping.
+Added answers are emitted only when their new column is present; this keeps the old input contract intact while
+letting the new template carry the extra required answers.
+
 ### Publishing the template
 
-The workbook is published on the hosted pages site (`sites/import-templates/` in the Cloudflare Pages repository),
-so the link in the import configuration's description works without repository access. After a rebuild, copy the
-new `import-templates/farmer_intake_import_template.xlsx` there when the change is deployed.
+The staff UI image serves the workbook selected by `ui/staff-ui/overrides/src/oan/intake/sampleFiles.ts`, copied
+from `import-templates/farmer_intake_import_template.xlsx` by `docker/staff-ui/Dockerfile`. The configuration's
+description also links to a hosted Pages copy; update that separately when publishing a release.
 
 ## Operations
 

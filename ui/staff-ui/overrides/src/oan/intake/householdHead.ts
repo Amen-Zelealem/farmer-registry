@@ -1,5 +1,6 @@
 import { getWidgetValue, setValueByPath, setValues } from '@openg2p/registry-widgets';
 import { FARMER, HOUSEHOLD, isTrue, MEMBERS_WIDGET, personKey, type Row } from './roster';
+import { wasSaved } from './ownRows';
 import { onWidgetMounted, widgetConfig } from './widgetConfigs';
 
 // The farmer who answered Yes to Household Head is the head among the members,
@@ -91,7 +92,8 @@ function same(a: Row, b: Row): boolean {
 function withoutRow(rows: Row[], index: number): Row[] {
     const row = rows[index];
     const saved = typeof row.internal_record_id === 'string' && row.internal_record_id.length > 0;
-    if (!saved || row.edit_action === 'ADD') return rows.filter((_, i) => i !== index);
+    // A row added on the screen and saved is sent as deleted: a table that is again as it was opened is not saved.
+    if (!saved || (row.edit_action === 'ADD' && !wasSaved(row))) return rows.filter((_, i) => i !== index);
     return rows.map((r, i) => (i === index ? { ...r, edit_action: 'DELETE' } : r));
 }
 
@@ -136,9 +138,11 @@ export function farmerOwnRow(values: Values, rows: Row[], previous: Row | null):
 /**
  * The members rows with the farmer's head row in place, or null when they are
  * already right. Nothing changes while the Household Head answer or the
- * farmer's names are missing. `own` is the farmer's row as remembered by farmerOwnRow.
+ * farmer's names are missing. `own` is the farmer's row as remembered by farmerOwnRow;
+ * `last` is that row as it was last seen, also after it was taken out: when the answer is
+ * Yes again it comes back with its id and its other fields, not as a new member.
  */
-export function rowsWithFarmerHead(values: Values, rows: Row[], own: Row | null = null): Row[] | null {
+export function rowsWithFarmerHead(values: Values, rows: Row[], own: Row | null = null, last: Row | null = null): Row[] | null {
     const answer = farmerValue(values, 'is_household_head');
     if (answer === null || answer === undefined || answer === '') return null;
     const farmer = farmerHeadRow(values);
@@ -150,7 +154,12 @@ export function rowsWithFarmerHead(values: Values, rows: Row[], own: Row | null 
     if (index < 0 && isTrue(answer)) index = ownRowIndex(rows, own);
     const picked = pickedAnotherHousehold(values, rows[index]);
     if (isTrue(answer) && !picked) {
-        if (index < 0) return [{ ...farmer, edit_action: 'ADD' }, ...rows];
+        if (index < 0) {
+            const id = blank(last?.internal_record_id) ? null : last!.internal_record_id;
+            const taken = id ? rows.findIndex((row) => row?.internal_record_id === id) : -1;
+            if (taken < 0) return [{ ...(id ? last : null), ...farmer, edit_action: 'ADD' }, ...rows];
+            return rows.map((row, i) => (i === taken ? { ...row, ...farmer, edit_action: 'UPDATE' } : row));
+        }
         if (same(rows[index], farmer)) return null;
         const edit = rows[index].edit_action === 'ADD' ? 'ADD' : 'UPDATE';
         return rows.map((row, i) => (i === index ? { ...row, ...farmer, edit_action: edit } : row));
@@ -187,6 +196,7 @@ export function installFarmerHead(root: ParentNode, store: Store): () => void {
     // The farmer's row, remembered while it matches the farmer, so that it is still
     // the farmer's row after the farmer's names or birth date are edited.
     let own: Row | null = null;
+    let last: Row | null = null;
     const sync = () => {
         if (writing) return;
         const path = widgetConfig(MEMBERS_WIDGET)?.['widget-data-path'];
@@ -195,8 +205,9 @@ export function installFarmerHead(root: ParentNode, store: Store): () => void {
         const raw = getWidgetValue(values, path as never, MEMBERS_WIDGET);
         const rows = Array.isArray(raw) ? (raw as Row[]) : [];
         own = farmerOwnRow(values, rows, own);
+        last = own ?? last;
         if (!onIntakeForm(root)) return;
-        const next = rowsWithFarmerHead(values, rows, own);
+        const next = rowsWithFarmerHead(values, rows, own, last);
         if (!next) return;
         writing = true;
         try {
@@ -204,7 +215,11 @@ export function installFarmerHead(root: ParentNode, store: Store): () => void {
         } finally {
             writing = false;
         }
-        own = farmerOwnRow(values, next, own);
+        // As it is in the store now: a new row has been given its id there (useOwnRows.ts).
+        const now = store.getState().widget.values;
+        const written = getWidgetValue(now, path as never, MEMBERS_WIDGET);
+        own = farmerOwnRow(now, Array.isArray(written) ? (written as Row[]) : next, own);
+        last = own ?? last;
     };
     const unsubscribe = store.subscribe(sync);
     // Mounting the table changes nothing in the store: sync when it appears.

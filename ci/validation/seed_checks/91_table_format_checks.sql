@@ -49,7 +49,7 @@ BEGIN
   JOIN (VALUES
     -- Lands and the intake farm inputs: the ODK form's order first.
     ('farmer_lands', ARRAY['land_ownership_type', 'land_kebele', 'other_land_kebele', 'land_id', 'land_size', 'unit', 'area_in_hectare',
-        'certificate_storage_id', 'soil_fertility', 'current_land_use', 'farming_type', 'year_of_acquisition',
+        'certificate_storage_id', 'soil_fertility', 'current_land_use', 'farming_type', 'year_of_acquisition', 'year_of_acquisition_ec',
         'means_of_acquisition', 'remark', 'nrlais_status', 'nrlais_checked_at', 'nrlais_response', 'is_orphan', 'certificate_provided', 'shape_type',
         'shape_coordinates_json', 'internal_record_id']),
     ('farmer_farm_inputs', ARRAY['fertilizer_use', 'amount_fertilizer_utilized',
@@ -111,14 +111,13 @@ BEGIN
     RAISE EXCEPTION 'The primary phone column is not a yes/no select';
   END IF;
 
-  -- The household head question is the yes/no radio the other questions use: a radio with the
-  -- static options true and false (the boolean widget saves "No" as empty, so No could not be kept).
+  -- The household head question is a dropdown with the static boolean options true and false.
   IF NOT EXISTS (
     SELECT 1 FROM "public"."g2p_register_sections" s,
       jsonb_path_query(s.section_ui_schema::jsonb, 'lax $.** ? (@."widget-id" == "is_household_head")') w
-    WHERE s.section_id = 'farmer_household_lookup' AND w ->> 'widget' = 'radio'
+    WHERE s.section_id = 'farmer_household_lookup' AND w ->> 'widget' = 'select'
       AND w -> 'widget-data-source' -> 'options' @> '[{"value": true}, {"value": false}]'::jsonb) THEN
-    RAISE EXCEPTION 'The household head question is not a yes/no radio';
+    RAISE EXCEPTION 'The household head question is not a yes/no dropdown';
   END IF;
 
   -- The two table dates print in the Gregorian calendar.

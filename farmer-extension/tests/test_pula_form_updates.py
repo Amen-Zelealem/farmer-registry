@@ -69,7 +69,7 @@ def test_registered_pula_update_uses_the_validated_farmer_id(monkeypatch):
     session.execute.side_effect = [found, tab]
     session.get.return_value = section
     monkeypatch.setattr(pula_ingest, "check_coded_values", AsyncMock())
-    monkeypatch.setattr(pula_ingest, "_refuse_pending", AsyncMock())
+    monkeypatch.setattr(pula_ingest, "refuse_pending", AsyncMock())
     monkeypatch.setattr(token_module, "service_token", AsyncMock(return_value="test-token"))
     create = AsyncMock(return_value=SimpleNamespace(change_request_id="change-1"))
     monkeypatch.setattr(G2PRegisterChangeRequestService, "get_component",

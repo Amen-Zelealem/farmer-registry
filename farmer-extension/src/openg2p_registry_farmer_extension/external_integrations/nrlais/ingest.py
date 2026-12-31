@@ -31,13 +31,12 @@ from ...ingestion_pipeline import NRLAIS_DATA_MODEL
 from ...ingestion_pipeline.signed_ingest import SignedIngestService
 from ...common.helper import (
     INTAKE_FORM_PREFIX,
-    InvalidFormValue,
     InvalidNrlaisMessage,
-    _invalid,
-    check_coded_values,
     check_size,
+    invalid_request,
     payload_of,
 )
+from ...common.records import InvalidFormValue, check_coded_values
 from ...common.service_token import service_token
 
 NRLAIS_ACTOR = "NRLAIS Land Service"
@@ -181,16 +180,16 @@ class NrlaisIngestService(SignedIngestService):
             try:
                 check_size(ingest_data)
             except InvalidNrlaisMessage as error:
-                raise _invalid(str(error)) from None
+                raise invalid_request(str(error)) from None
             partner, _, _, key_path = await self._match_model_signature_pattern(
                 data_model.data_model_id, ingest_data, session)
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:
-                raise _invalid("NRLAIS message: header.message_id is required")
+                raise invalid_request("NRLAIS message: header.message_id is required")
             try:
                 change = parse_change(payload_of(ingest_data))
             except InvalidNrlaisMessage as error:
-                raise _invalid(str(error)) from None
+                raise invalid_request(str(error)) from None
 
             lock = (func.hashtext("farmer-nrlais:" + partner.partner_id), func.hashtext(message_id))
             await session.execute(select(func.pg_advisory_lock(*lock)))
@@ -242,15 +241,15 @@ class NrlaisIngestService(SignedIngestService):
             try:
                 await check_coded_values("Land", list(values.values()), "NRLAIS message")
             except InvalidFormValue as error:
-                raise _invalid(str(error)) from None
+                raise invalid_request(str(error)) from None
             for land in pending:
                 set_land_values(land, values[land.internal_record_id], G2PIntakeFormLand.__table__.columns)
             return forms.pop()
         if any(form.approval_status == ApprovalStatusEnum.APPROVED.value
                and form.register_ingest_process_status != ProcessStatusEnum.PROCESSED.value for _, form in rows):
-            raise _invalid("NRLAIS message: these lands were just approved and are not in the register yet; "
+            raise invalid_request("NRLAIS message: these lands were just approved and are not in the register yet; "
                            "send it again later")
-        raise _invalid(f"NRLAIS message: not active lands of farmer "
+        raise invalid_request(f"NRLAIS message: not active lands of farmer "
                        f"{change.farmer_internal_record_id}, nor on a form awaiting approval: {missing}")
 
     @staticmethod
@@ -273,7 +272,7 @@ class NrlaisIngestService(SignedIngestService):
             select(G2PRegisterSection).where(G2PRegisterSection.section_id == change.section_id)
         )).scalar_one_or_none()
         if section is None:
-            raise _invalid(f"NRLAIS message: section {change.section_id} is not configured")
+            raise invalid_request(f"NRLAIS message: section {change.section_id} is not configured")
         payload = ChangeRequestRequestPayload(
             register_id=section.register_id, tab_id=change.tab_id, section_id=change.section_id,
             section_register_id=section.section_register_id,

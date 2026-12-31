@@ -9,7 +9,7 @@ pytest.importorskip("openg2p_registry_core")
 
 from openg2p_registry_core.errors import G2PRegistryException
 from openg2p_registry_farmer_extension.external_integrations.nrlais import ingest as nrlais_ingest
-from openg2p_registry_farmer_extension.common.helper import InvalidFormValue
+from openg2p_registry_farmer_extension.common.records import InvalidFormValue
 from openg2p_registry_farmer_extension.external_integrations.nrlais.ingest import (
     NrlaisIngestService,
     parse_change,

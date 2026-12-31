@@ -1,4 +1,4 @@
-"""A farmer's Fayda status is written by the registry's NIDP code alone (nidp/lookup.py)."""
+"""A farmer's Fayda status is written by the registry's NIDP code alone (nidp/fayda_data_enrichment.py)."""
 import asyncio
 from types import SimpleNamespace
 
@@ -9,7 +9,7 @@ pytest.importorskip("openg2p_registry_core")
 from openg2p_registry_core.models.enum import ChangeRequestSourceEnum
 from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
 
-from openg2p_registry_farmer_extension.external_integrations.nidp import lookup as nidp_lookup
+from openg2p_registry_farmer_extension.external_integrations.nidp import fayda_data_enrichment as nidp_lookup
 from openg2p_registry_farmer_extension.ingestion_pipeline import actor
 from openg2p_registry_farmer_extension.external_integrations.nidp import ingest as nidp_ingest
 from openg2p_registry_farmer_extension.external_integrations.nrlais import ingest as nrlais_ingest
@@ -125,7 +125,7 @@ def test_the_registrys_change_requests_are_created_with_the_registry_source():
     from openg2p_registry_farmer_extension import awe_change_source
 
     assert awe_change_source.REGISTRY_SOURCE == ChangeRequestSourceEnum.PARTNER.value
-    for function in (nidp_ingest.apply_result, nrlais_ingest.NrlaisIngestService._create_change_request):
+    for function in (nidp_ingest.update_fayda_information, nrlais_ingest.NrlaisIngestService._create_change_request):
         assert "change_request_source=REGISTRY_SOURCE" in inspect.getsource(function)
 
 

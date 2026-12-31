@@ -354,7 +354,7 @@ farmer-extension/
     │                          #   failures logged and skipped (not fatal)
     └── awe_proxy.py, nrlais/validate.py, household_roster_head.py,
         history_change_request_source.py, history_without_change_request.py,
-        nidp/lookup.py, nrlais/client.py, nidp/recheck.py, nrlais/lookup.py,
+        nidp/fayda_data_enrichment.py, nrlais/client.py, nidp/recheck.py, nrlais/lookup.py,
         nrlais/land_data_enrichment.py, nrlais/recheck.py, farmer_notice_publish.py, fr_id_republish.py,
         import_file_upload.py, runtime.py, worker.py, schema_compat.py
                                    # top-level modules; most expose an

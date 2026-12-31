@@ -48,7 +48,7 @@ def test_pula_registered_updates_lookup_seeded_original_sections(section_id, mon
     session.execute.side_effect = [found, lookup]
     session.get.return_value = SimpleNamespace(**seeded_section)
     monkeypatch.setattr(pula_ingest, "check_coded_values", AsyncMock())
-    monkeypatch.setattr(pula_ingest, "_refuse_pending", AsyncMock())
+    monkeypatch.setattr(pula_ingest, "refuse_pending", AsyncMock())
     monkeypatch.setattr(token_module, "service_token", AsyncMock(return_value="test-token"))
     create = AsyncMock(return_value=SimpleNamespace(change_request_id="change-1"))
     monkeypatch.setattr(G2PRegisterChangeRequestService, "get_component",

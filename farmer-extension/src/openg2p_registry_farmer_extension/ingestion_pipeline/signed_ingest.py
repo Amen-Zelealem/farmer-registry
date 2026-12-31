@@ -19,7 +19,7 @@ from openg2p_registry_core.models import IncomingRawData, IncomingRawDataPayload
 from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
 from sqlalchemy import func, select
 
-from ..common.helper import _message
+from ..common.helper import message_of
 from . import ODK_DATA_MODEL, SIGNED_DATA_MODELS
 from ..odk.members import additional_farmers, claims_to_be_additional
 from .signature import InvalidPartnerSignature, verify_partner_signature
@@ -52,7 +52,7 @@ class SignedIngestService(G2PIngestService):
                     message="Partner message: header.message_id is required; the sender sets one per message",
                 )
             odk = data_model.data_model_id == ODK_DATA_MODEL
-            if odk and claims_to_be_additional(_message(ingest_data)):
+            if odk and claims_to_be_additional(message_of(ingest_data)):
                 raise G2PRegistryException(
                     code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
                     message="ODK message: the instance id may not contain '#farmer-'",
@@ -80,7 +80,7 @@ class SignedIngestService(G2PIngestService):
             first = await self._first_ingest(session, partner_id, data_model.data_model_id, message_id)
             if first is not None:
                 stored = await session.get(IncomingRawDataPayload, first.ingest_id)
-                if _message(stored.raw_data_json) != _message(ingest_data):
+                if message_of(stored.raw_data_json) != message_of(ingest_data):
                     raise G2PRegistryException(
                         code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
                         message=(f"Message {message_id} was already received with different data. "
@@ -147,7 +147,7 @@ def _has_sections(value):
 
 def member_envelopes(envelope) -> list[dict]:
     """One message per additional farmer of the submission in `envelope`."""
-    message = _message(envelope)
+    message = message_of(envelope)
     payload = message.get("payload") if isinstance(message, dict) else None
     if not isinstance(payload, dict):
         return []

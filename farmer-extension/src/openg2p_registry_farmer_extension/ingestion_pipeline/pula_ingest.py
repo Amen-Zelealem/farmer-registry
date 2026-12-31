@@ -55,13 +55,11 @@ from sqlalchemy import Date, func, select, text
 
 from ..awe_change_source import REGISTRY_SOURCE
 from . import PULA_ACTOR, PULA_DATA_MODEL
-from ..common.helper import store_documents
 from ..common.helper import FARMER_ID_FORMAT, is_farmer_id
-from ..common.helper import check_coded_values
+from ..common.records import check_coded_values, refuse_pending, store_documents
 from ..external_integrations.nidp.ingest import NidpIngestService
-from ..common.helper import _refuse_pending
-from ..common.helper import INTAKE_FORM_PREFIX, InvalidNrlaisMessage, _invalid, check_size, payload_of
-from ..common.helper import _message
+from ..common.helper import INTAKE_FORM_PREFIX, InvalidNrlaisMessage, check_size, invalid_request, payload_of
+from ..common.helper import message_of
 from ..register_domain.derived import hectares
 from ..register_domain.services.intake_datetimes import datetime_value
 
@@ -373,7 +371,7 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
     except ValueError as error:
         raise InvalidPulaUpdate(str(error).replace("Update ", "Pula update ", 1)) from None
     await check_coded_values(CODED_REGISTER.get(name, "Farmer"), rows, f"Pula update {name}")
-    await _refuse_pending(farmer_id, [section.section_id], session, "Pula update")
+    await refuse_pending(farmer_id, [section.section_id], session, "Pula update")
     tab_id = (await session.execute(text(TAB_SQL), {"section": section.section_id})).scalar()
     if not tab_id:
         raise InvalidPulaUpdate(f"Pula update {name}: the section is on no tab of the farmer")
@@ -410,12 +408,12 @@ class PulaIngestService(NidpIngestService):
             try:
                 check_size(ingest_data)
             except InvalidNrlaisMessage as error:
-                raise _invalid(str(error).replace("NRLAIS", "Pula")) from None
+                raise invalid_request(str(error).replace("NRLAIS", "Pula")) from None
             partner, _, _, key_path = await self._match_model_signature_pattern(
                 data_model.data_model_id, ingest_data, session)
             message_id = self._match_message_id_pattern(ingest_data, key_path)
             if not isinstance(message_id, str) or not message_id:
-                raise _invalid("Pula update: header.message_id is required")
+                raise invalid_request("Pula update: header.message_id is required")
 
             lock = (func.hashtext("farmer-pula-update:" + partner.partner_id), func.hashtext(message_id))
             await session.execute(select(func.pg_advisory_lock(*lock)))
@@ -423,8 +421,8 @@ class PulaIngestService(NidpIngestService):
                 first = await self._first_ingest(session, partner.partner_id, data_model.data_model_id, message_id)
                 if first is not None:
                     stored = await session.get(IncomingRawDataPayload, first.ingest_id)
-                    if _message(stored.raw_data_json) != _message(ingest_data):
-                        raise _invalid(f"Message {message_id} was already received with different data. "
+                    if message_of(stored.raw_data_json) != message_of(ingest_data):
+                        raise invalid_request(f"Message {message_id} was already received with different data. "
                                        "Send a changed message with a new message id")
                     _logger.info("Pula update %s from %s already ingested", message_id, partner.partner_id)
                     return first.ingest_correlation_id, await self._response_store_id(session, data_model)
@@ -435,7 +433,7 @@ class PulaIngestService(NidpIngestService):
                         correlation = f"{INTAKE_FORM_PREFIX}{await save_on_form(record, session, message_id)}"
                 except (InvalidPulaUpdate, ValueError) as error:
                     await session.rollback()
-                    raise _invalid(str(error)) from None
+                    raise invalid_request(str(error)) from None
                 ingest_id = str(uuid.uuid4())
                 session.add(IncomingRawData(
                     ingest_id=ingest_id, partner_id=partner.partner_id,

@@ -15,13 +15,13 @@ def load(name, path):
     return module
 
 
-lookup = load('nidp_lookup', PKG / 'external_integrations/nidp/lookup.py')
+lookup = load('nidp_lookup', PKG / 'external_integrations/nidp/fayda_data_enrichment.py')
 message = load('nidp_message', PKG / 'external_integrations/nidp/message.py')
 r = load('fayda_recheck', PKG / 'external_integrations/nidp/recheck.py')
-r._lookup = lambda: lookup
+r._enrichment = lambda: lookup
 r._message = lambda: message
 
-REG = r.FARMER_REGISTER_ID
+REG = message.FARMER_REGISTER_ID
 FIN, FAN, RID = '123456789012', '1234567890123456', '1' * 29
 TODAY = date(2026, 12, 12)
 ENV = {'OAN_NIDP_LOOKUP_ENABLED': 'true'}
@@ -179,7 +179,7 @@ def test_run_writes_each_farmer():
 
 def test_run_survives_nidp_down():
     def down(value):
-        raise lookup._Unavailable('connection refused')
+        raise lookup.NidpUnavailable('connection refused')
     db = FakeDb([('pending', {'internal_record_id': 'P1', 'fin': FIN, 'oan_submission_id': 'S1'})])
     assert run(db, down) == 1
     assert db.written[0][2]['fayda_response'] == lookup.NIDP_ERROR

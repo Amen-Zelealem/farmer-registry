@@ -1,28 +1,7 @@
-"""Fayda (NIDP) check of an arriving farmer: the registry asks NIDP's getDataById itself.
-
-Called at the end of the ODK and Pula enrichers, like nrlais.land_data_enrichment.enrich_land:
-once the intake sections exist, the farmer's Fayda ID (the FAN, else the FIN,
-else the RID) is sent to NIDP and the answer is written into the sections
-before the intake is saved: the verified details when the answer is complete,
-and in every case fayda_validated and fayda_response.
-
-A farmer not verified here (rejected, failed, incomplete, still processing,
-duplicate, NIDP down) is saved as entered with fayda_validated false. The
-national ID dedup service picks such farmers up from the registry later and
-retries them. Only BAD_FORMAT is final: no Fayda ID has that shape.
-
-Off unless OAN_NIDP_LOOKUP_ENABLED is true. Never raises. The call is
-blocking; the Celery worker runs the enrichers synchronously, outside any
-event loop.
-
-A farmer's Fayda status (STATUS_FIELDS) is written by the registry's NIDP code alone: this
-check, nidp/recheck.py and the dedup service's messages (nidp/ingest.py). Anything else that
-saves a farmer has it taken out (without_fayda_status): a partner's rows
-(g2p_farmer_enricher_services._rows), a staff or file-import save of a form
-(G2PFarmerIntakeFormDataService) and, at approval, a change request the registry did not make
-(derivations.keep_registry_results). So a changed FAN, FIN or RID always resets the status
-(67_fayda_id_changed.sql), and nidp/recheck.py asks NIDP again.
-"""
+"""Fayda (NIDP) enrichment of an arriving farmer: ask NIDP's getDataById for the farmer's Fayda ID and
+write the answer into the intake sections. A farmer not verified is saved as entered, for the dedup
+service and recheck.py to retry. Only NIDP code writes the Fayda status (without_fayda_status).
+Off unless OAN_NIDP_LOOKUP_ENABLED is true; never raises."""
 import asyncio
 import logging
 import os
@@ -62,35 +41,41 @@ def without_fayda_status(record: dict) -> dict:
     if not any(key in record for key in STATUS_FIELDS):
         return record
     return {key: value for key, value in record.items() if key not in STATUS_FIELDS}
+
+
 # Fayda IDs by length (fields.py): foundational_id holds the FAN only, a FIN is the farmer's fin.
 ID_KINDS = {16: "foundational_id", 12: "fin", 29: "rid"}
 GENDER_CODES = {"male": "Male", "female": "Female"}  # Master Data GENDER list
 # fayda_response when NIDP gave no status of its own.
 NIDP_ERROR, BAD_FORMAT = "NIDP_ERROR", "BAD_FORMAT"
-# A farmer, registered or pending, already holding a Fayda ID (as form_integrity.check_fayda_id_unique).
+# Another farmer, registered or pending, holding a FAN (as form_integrity.check_fayda_id_unique), other
+# than :record and :submission; also used by ingest.py and recheck.py.
 HOLDER_SQL = """
-    SELECT 'registered' AS kind, f.internal_record_id AS reference
+    SELECT 'registered:' || f.internal_record_id::text
       FROM g2p_register_farmers f
-     WHERE REPLACE(f.foundational_id, ' ', '') = :value AND f.record_status <> 'ARCHIVED'
+     WHERE REPLACE(f.foundational_id, ' ', '') = :value AND f.internal_record_id::text <> :record
+       AND COALESCE(f.record_status, '') <> 'ARCHIVED'
     UNION ALL
-    SELECT 'pending', s.submission_id::text
+    SELECT 'pending:' || s.submission_id::text
       FROM g2p_intake_form_farmers f
       JOIN g2p_intake_form_submissions s ON s.submission_id::text = f.submission_id::text
-     WHERE REPLACE(f.foundational_id, ' ', '') = :value
+     WHERE REPLACE(f.foundational_id, ' ', '') = :value AND s.submission_id::text <> :submission
        AND s.draft_status = 'FINAL' AND s.approval_status = 'PENDING'
      LIMIT 1
 """
 
 
-class _Unavailable(Exception):
+class NidpUnavailable(Exception):
     """NIDP gave no usable answer: down, slow, refused the caller or skipped the ID."""
 
 
-def _enabled(env: Mapping[str, str]) -> bool:
+def is_enabled(env: Mapping[str, str]) -> bool:
+    """True when OAN_NIDP_LOOKUP_ENABLED is 1, true or yes."""
     return str(env.get("OAN_NIDP_LOOKUP_ENABLED", "")).strip().lower() in ("1", "true", "yes")
 
 
 def _number(env: Mapping[str, str], name: str, default: float, low: float, high: float) -> float:
+    """env[name] as a number within low..high; the default when unset or not a number."""
     try:
         value = float(env.get(name) or default)
     except ValueError:
@@ -109,19 +94,21 @@ def _row(sections: dict, name: str) -> dict:
 
 
 def _first(sections: Mapping[str, Any], name: str) -> dict:
+    """The section's first row, or {} when it has none."""
     rows = sections.get(name)
     return rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
 
 
 def _compact(value: Any) -> str:
+    """The value as text without whitespace."""
     return "".join(str(value or "").split())
 
 
-def _ask(fayda_id: str, env: Mapping[str, str], transport, sleep) -> dict:
-    """NIDP's entry for the ID. _Unavailable when there is none after the retries."""
+def fetch_from_nidp(fayda_id: str, env: Mapping[str, str], transport, sleep) -> dict:
+    """Step 1: ask getDataById for the ID, with retries; NIDP's entry for it, or NidpUnavailable."""
     url = str(env.get("OAN_NIDP_GET_DATA_BY_ID_URL") or "").strip()
     if not url:
-        raise _Unavailable("OAN_NIDP_GET_DATA_BY_ID_URL is unset")
+        raise NidpUnavailable("OAN_NIDP_GET_DATA_BY_ID_URL is unset")
     timeout = _number(env, "OAN_NIDP_LOOKUP_TIMEOUT_SECONDS", 8, 1, 30)
     retries = int(_number(env, "OAN_NIDP_LOOKUP_MAX_RETRIES", 3, 0, 5))
     delay = _number(env, "OAN_NIDP_LOOKUP_RETRY_DELAY_SECONDS", 2, 0, 10)
@@ -142,24 +129,26 @@ def _ask(fayda_id: str, env: Mapping[str, str], transport, sleep) -> dict:
                 if response.status_code == 200:
                     return _entry(response.json(), fayda_id)
                 if response.status_code != 429 and response.status_code < 500:
-                    raise _Unavailable(f"NIDP refused the request ({problem})")
+                    raise NidpUnavailable(f"NIDP refused the request ({problem})")
             _logger.warning("NIDP lookup attempt %d of %d failed: %s", attempt + 1, retries + 1, problem)
-    raise _Unavailable(f"no answer after {retries + 1} attempts ({problem})")
+    raise NidpUnavailable(f"no answer after {retries + 1} attempts ({problem})")
 
 
 def _entry(answer: Any, fayda_id: str) -> dict:
+    """The answer's entry for fayda_id; NidpUnavailable for an error or no entry."""
     if not isinstance(answer, dict):
-        raise _Unavailable("unexpected answer")
+        raise NidpUnavailable("unexpected answer")
     if answer.get("error"):
         # A refused caller or version: the reason is NIDP's, not the farmer's.
-        raise _Unavailable(f"NIDP error: {str(answer['error'])[:200]}")
+        raise NidpUnavailable(f"NIDP error: {str(answer['error'])[:200]}")
     for entry in answer.get("response") or []:
         if isinstance(entry, dict) and _compact(entry.get("id")) == fayda_id:
             return entry
-    raise _Unavailable("no entry for the ID in the answer")
+    raise NidpUnavailable("no entry for the ID in the answer")
 
 
 def _localized(values: Any, language: str) -> str:
+    """The value in `language` from NIDP's [{language, value}] list, or ""."""
     for value in values if isinstance(values, list) else []:
         if isinstance(value, dict) and value.get("language") == language:
             return str(value.get("value") or "").strip()
@@ -167,14 +156,15 @@ def _localized(values: Any, language: str) -> str:
 
 
 def _birth_date(value: Any) -> str:
+    """NIDP's YYYY/MM/DD date as YYYY-MM-DD, or "" when it does not parse."""
     try:
         return datetime.strptime(str(value or ""), "%Y/%m/%d").date().isoformat()
     except ValueError:
         return ""
 
 
-def _read(entry: Mapping[str, Any], checked: str, language: str, today: date) -> tuple[str, dict, Any, str]:
-    """(verdict, values, photo, detail) from NIDP's entry, read as the dedup service reads it."""
+def read_answer(entry: Mapping[str, Any], checked: str, language: str, today: date) -> tuple[str, dict, Any, str]:
+    """Step 2: (verdict, values, photo, detail) from NIDP's entry, read as the dedup service reads it."""
     status, data = entry.get("status"), entry.get("data")
     detail = str(entry.get("message") or "")[:500]
     kind = ID_KINDS[len(checked)]
@@ -230,14 +220,15 @@ def fayda_id_holder(session) -> Callable[[str], str | None]:
     from sqlalchemy import text
 
     def held_by(value: str) -> str | None:
+        """The farmer holding the FAN, or None."""
         with session.begin_nested():  # a failed query must not end the intake's transaction
-            row = session.execute(text(HOLDER_SQL), {"value": value}).first()
-        return f"{row.kind}:{row.reference}" if row else None
+            return session.execute(text(HOLDER_SQL), {"value": value, "record": "", "submission": ""}).scalar()
     return held_by
 
 
 def _apply(sections: dict, values: Mapping[str, Any], photo: dict | None,
            store: Callable[[dict], str] | None) -> None:
+    """Step 3: write the values and the photo into the sections."""
     from openg2p_registry_farmer_extension.register_domain.name_rules import name_issue
 
     # A name the form would refuse must not stop the farmer: the typed one stays.
@@ -261,7 +252,7 @@ def _apply(sections: dict, values: Mapping[str, Any], photo: dict | None,
 
 
 def _drop_old_age(row: dict, values: Mapping[str, Any]) -> None:
-    # Both were worked out from the typed birth date; the server refuses an age that disagrees.
+    """Drop the age worked out from the typed birth date when Fayda gives one; the server refuses a mismatch."""
     if "birth_date" in values:
         row.pop("birth_date_ec", None)
         row.pop("estimated_age", None)
@@ -288,6 +279,7 @@ def _update_head(sections: dict, personal: Mapping[str, Any]) -> None:
 
 
 def _sex(value: Any) -> str:
+    """A gender in any case or as M / F, as Male or Female; "" otherwise."""
     return {"MALE": "Male", "M": "Male", "FEMALE": "Female", "F": "Female"}.get(str(value or "").strip().upper(), "")
 
 
@@ -305,14 +297,14 @@ def _check(sections: dict, fayda_id: str, store, held_by, env, transport, sleep,
         _apply(sections, {**unverified, "fayda_response": BAD_FORMAT}, None, None)
         return "FAILED", "Fayda: not a 12, 16 or 29 digit ID"
     try:
-        entry = _ask(fayda_id, env, transport, sleep)
-    except _Unavailable as error:
+        entry = fetch_from_nidp(fayda_id, env, transport, sleep)
+    except NidpUnavailable as error:
         _logger.error("NIDP lookup gave up: %s", error)
         _apply(sections, _with_own_result({**unverified, "fayda_response": NIDP_ERROR}, fayda_id), None, None)
         return "FAILED", f"Fayda: no answer, to be retried ({error})"
 
     language = str(_first(sections, PERSONAL).get("language_spoken") or "")
-    verdict, values, photo, detail = _read(entry, fayda_id, language, today)
+    verdict, values, photo, detail = read_answer(entry, fayda_id, language, today)
     fan = values.get("foundational_id", "")
     if verdict == "verified" and fan != fayda_id and held_by:
         # The FAN a FIN or RID resolves to may already be another farmer's.
@@ -332,7 +324,7 @@ def enrich_fayda(sections: dict, *, store: Callable[[dict], str] | None = None,
                  transport: httpx.BaseTransport | None = None,
                  sleep: Callable[[float], None] = time.sleep,
                  today: date | None = None) -> dict:
-    """Write NIDP's answer for the farmer into the intake sections. Never raises."""
+    """Write NIDP's answer for the farmer into the intake sections (steps 1-3, _check). Never raises."""
     env = os.environ if env is None else env
     # A sender's own status goes, the check on or off: only NIDP's answer is kept.
     for name in (IDENTITY, PERSONAL):
@@ -340,7 +332,7 @@ def enrich_fayda(sections: dict, *, store: Callable[[dict], str] | None = None,
             if isinstance(row, dict):
                 for field in STATUS_FIELDS:
                     row.pop(field, None)
-    if not _enabled(env):
+    if not is_enabled(env):
         return sections
     try:
         identity = _first(sections, IDENTITY)
@@ -365,6 +357,7 @@ def enrich_fayda(sections: dict, *, store: Callable[[dict], str] | None = None,
 
 
 def _on_event_loop() -> bool:
+    """True on a running event loop, where this blocking call must not run."""
     try:
         asyncio.get_running_loop()
     except RuntimeError:

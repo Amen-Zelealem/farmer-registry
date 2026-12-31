@@ -7,7 +7,7 @@ Household submissions get the cross-section roster check the per-section hooks
 cannot provide. ISO text in DateTime columns is parsed (intake_datetimes.py). A land's NRLAIS
 result is NRLAIS's alone (nrlais/lookup.py): a staff or file-import save never sets it, a land keeps
 the one stored, and loses it when its land id changes: then it was another parcel's. Likewise a
-farmer's Fayda status is NIDP's alone (nidp/lookup.py): a staff or file-import save never sets it,
+farmer's Fayda status is NIDP's alone (nidp/fayda_data_enrichment.py): a staff or file-import save never sets it,
 so a changed Fayda ID always resets it (67_fayda_id_changed.sql) and nidp/recheck.py asks again.
 """
 import logging
@@ -16,7 +16,7 @@ from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFor
 from sqlalchemy import inspect
 
 from ...external_integrations.nrlais.lookup import cleared_nrlais_result, land_id_changed, without_nrlais_result
-from ...external_integrations.nidp.lookup import without_fayda_status
+from ...external_integrations.nidp.fayda_data_enrichment import without_fayda_status
 from .household_submission_validation import (
     HOUSEHOLD_REGISTER_MNEMONIC,
     validate_household_submission,
@@ -42,7 +42,7 @@ def without_stale_nrlais(existing, record_data: dict) -> dict:
 def from_person(record_data: dict, land: bool) -> dict:
     """A row saved by staff or a file import: without a Fayda status, and a land without an NRLAIS
     result. The worker saving an intake it built from an enriched message keeps what the checks
-    gave (nidp/lookup.py, nrlais/lookup.py)."""
+    gave (nidp/fayda_data_enrichment.py, nrlais/lookup.py)."""
     from ...ingestion_pipeline.actor import ingest_active
 
     if ingest_active():

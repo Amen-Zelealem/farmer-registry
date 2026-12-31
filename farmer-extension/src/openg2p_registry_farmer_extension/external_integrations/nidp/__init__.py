@@ -1,2 +1,2 @@
-"""NIDP Fayda ID checks: on arrival (lookup.py), the dedup service's signed results (message.py,
-ingest.py) and the worker's recheck (recheck.py)."""
+"""NIDP integration: fayda_data_enrichment.enrich_fayda (a farmer on arrival), ingest.update_fayda_information
+(the dedup service's results, parsed and routed by message.py) and recheck (worker)."""

@@ -181,7 +181,7 @@ def test_a_pula_land_update_keeps_only_what_the_lookup_gave(monkeypatch):
     session.get.return_value = SimpleNamespace(register_id="farmer", section_register_id="land",
                                                section_id="farmer_lands")
     monkeypatch.setattr(pula_ingest, "check_coded_values", AsyncMock())
-    monkeypatch.setattr(pula_ingest, "_refuse_pending", AsyncMock())
+    monkeypatch.setattr(pula_ingest, "refuse_pending", AsyncMock())
     monkeypatch.setattr(pula_ingest, "store_documents", lambda value, *args: value)
     monkeypatch.setattr(token_module, "service_token", AsyncMock(return_value="token"))
     looked_up = []

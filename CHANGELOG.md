@@ -31,8 +31,14 @@ the git log and the pull requests.
   to a code and anything else was dropped, so real parcels got no land use. NRLAIS's no-value words ("Undefined",
   "None") are left out, and the text is cut at 100 characters (`nrlais/client.py`).
 - The NIDP code has its own folder, `external_integrations/nidp/`: `nidp_lookup.py`, `fayda_recheck.py`,
-  `ingestion_pipeline/nidp_message.py` and `nidp_ingest.py` are now `nidp/lookup.py`, `recheck.py`,
-  `message.py` and `ingest.py`. Behaviour is unchanged.
+  `ingestion_pipeline/nidp_message.py` and `nidp_ingest.py` are now `nidp/fayda_data_enrichment.py`, `recheck.py`,
+  `message.py` and `ingest.py`, named as NRLAIS's are: `enrich_fayda` asks NIDP in steps (`fetch_from_nidp`,
+  `read_answer`), and `ingest.update_fayda_information` (was `apply_result`) takes the dedup service's results.
+  The SQL and constants the NIDP files each had their own copy of are kept once, and every class and
+  function has a one-line comment. `common/helper.py` keeps only stateless functions (`_invalid` and
+  `_message` are now `invalid_request` and `message_of`); the steps that read or write the registry
+  (`refuse_pending`, `store_document(s)`, `check_coded_values`) are in the new `common/records.py`.
+  Behaviour is unchanged.
 - The NRLAIS code has its own folder, `external_integrations/nrlais/`, and the helpers the integrations share are
   in `common/helper.py`. `land_lookup.py`, `nrlais_client.py`, `land_validate.py`, `land_recheck.py`,
   `land_candidates.sql` and `ingestion_pipeline/nrlais_ingest.py` are now `nrlais/lookup.py`, `client.py`,

@@ -1,33 +1,7 @@
-"""Ask NIDP for farmers whose Fayda ID changed (fayda_response ID_CHANGED), and for intakes,
-draft or submitted, whose Fayda ID was never checked.
-
-67_fayda_id_changed.sql resets the Fayda status whenever a FAN, FIN or RID changes, by any
-path. This task, scheduled by beat on the worker every 30 seconds like fr_id_republish.py,
-takes those farmers and asks NIDP directly, as the arrival check does (nidp/lookup.py).
-
-It also takes intakes, draft or submitted for approval, that have a FAN, FIN or RID but no
-Fayda status (fayda_response empty). The arrival check runs in the Partner API enrichers only,
-so an intake entered in the staff UI is unchecked; the trigger does not fire when a row is
-first saved with its ID. Only NIDP's code writes the status (nidp/lookup.py), so an ID typed or
-changed on any form, by staff or a partner, comes here. These intakes are checked as an
-ID_CHANGED intake is:
-
-* draft intake: the status only (DRAFT_STATUS_ONLY): staff may be editing the farmer, and a page
-  opened before the check would save its older details back under a verified status. A verified
-  draft gets DRAFT_REMARK, and once it is submitted it is asked again and its details written;
-* submitted intake: the answer is written on the intake row, details and photo included;
-* approved farmer: the status fields are written. When the verified details differ from the
-  farmer's, or the farmer has no photo, they need a change request: the farmer is left
-  unverified and the national ID dedup service, which signs its messages, sends it through
-  the Partner API (nidp/ingest.py) on its next run.
-
-Anything not verified (rejected, no answer, duplicate FAN, ...) is left for the dedup service,
-as on arrival. Every outcome replaces ID_CHANGED or the empty status, so a farmer is taken once
-per change.
-Off unless OAN_NIDP_LOOKUP_ENABLED is true; then the dedup service takes these farmers too.
-
-The deciding (plan) has no platform imports, so it can be tested on its own.
-"""
+"""Worker task: ask NIDP again for farmers whose Fayda ID changed (ID_CHANGED, 67_fayda_id_changed.sql) and
+for intakes whose ID was never checked. A draft takes the status only (draft_status_only), a submitted
+intake the details too, an approved farmer the status; new approved details are left to the dedup
+service (ingest.py). Off unless OAN_NIDP_LOOKUP_ENABLED is true."""
 import asyncio
 import logging
 import os
@@ -52,8 +26,6 @@ PENDING_DUE = """(f.fayda_response = 'ID_CHANGED' OR (f.fayda_response IS NULL A
         NULLIF(REPLACE(f.rid, ' ', ''), '')) IS NOT NULL))"""
 # ... or, once submitted, when it was verified as a draft and its details wait (DRAFT_REMARK).
 SUBMITTED_DUE = "(s.draft_status = 'FINAL' AND f.enrichment_remark = :draft_remark)"
-FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
-PHOTO_FIELD = "record_image_document_id"
 ACTOR = "Fayda recheck"
 
 PENDING_SQL = """
@@ -69,50 +41,26 @@ REGISTERED_SQL = """
      WHERE f.fayda_response = 'ID_CHANGED' AND COALESCE(f.record_status, '') <> 'ARCHIVED'
      LIMIT :limit
 """
-# Another farmer, registered or pending, holding the FAN (as form_integrity.check_fayda_id_unique).
-HOLDER_SQL = """
-    SELECT 'registered:' || f.internal_record_id::text
-      FROM g2p_register_farmers f
-     WHERE REPLACE(f.foundational_id, ' ', '') = :value AND f.internal_record_id::text <> :record
-       AND COALESCE(f.record_status, '') <> 'ARCHIVED'
-    UNION ALL
-    SELECT 'pending:' || s.submission_id::text
-      FROM g2p_intake_form_farmers f
-      JOIN g2p_intake_form_submissions s ON s.submission_id::text = f.submission_id::text
-     WHERE REPLACE(f.foundational_id, ' ', '') = :value AND s.submission_id::text <> :submission
-       AND s.draft_status = 'FINAL' AND s.approval_status = 'PENDING'
-     LIMIT 1
-"""
-COLUMNS_SQL = """
-    SELECT column_name FROM information_schema.columns
-     WHERE table_schema = current_schema() AND table_name = :table
-"""
-SECTIONS_SQL = """
-    SELECT s.section_id, ts.tab_id, s.section_ui_schema
-      FROM g2p_register_sections s
-      LEFT JOIN LATERAL (SELECT tab_id FROM g2p_register_ui_tab_sections t
-                          WHERE t.section_id = s.section_id ORDER BY tab_id LIMIT 1) ts ON TRUE
-     WHERE s.register_id = :register AND s.section_register_id = :register
-"""
 TABLES = {"pending": "g2p_intake_form_farmers", "registered": "g2p_register_farmers"}
 DATE_FIELDS = ("birth_date", "foundational_id_expiry_date")
-CLEARED_WITH_BIRTH_DATE = ("birth_date_ec", "estimated_age")
 
 
-def _lookup():
-    from openg2p_registry_farmer_extension.external_integrations.nidp import lookup as nidp_lookup
-    return nidp_lookup
+def _enrichment():
+    """fayda_data_enrichment.py, imported when first needed (tests set their own)."""
+    from openg2p_registry_farmer_extension.external_integrations.nidp import fayda_data_enrichment
+    return fayda_data_enrichment
 
 
 def _message():
-    from openg2p_registry_farmer_extension.external_integrations.nidp import message as nidp_message
-    return nidp_message
+    """message.py, imported when first needed (tests set their own)."""
+    from openg2p_registry_farmer_extension.external_integrations.nidp import message
+    return message
 
 
 def checked_id(row: Mapping[str, Any]) -> tuple[str, str]:
     """(column, value) to ask with: the FAN, else the FIN, else the RID, spaces removed."""
     for column in ("foundational_id", "fin", "rid"):
-        value = "".join(str(row.get(column) or "").split())
+        value = _message().compact(row.get(column))
         if value:
             return column, value
     return "", ""
@@ -120,11 +68,8 @@ def checked_id(row: Mapping[str, Any]) -> tuple[str, str]:
 
 def plan(kind: str, row: Mapping[str, Any], entry: Mapping[str, Any] | None, problem: str, today: date,
          holder: Callable[[str], str | None], sections: list) -> tuple[dict[str, Any], dict | None]:
-    """The columns to write on the farmer's row, and the photo to store (pending farmers only).
-
-    entry is NIDP's answer for the farmer's ID; problem says why there is none.
-    """
-    lookup, message = _lookup(), _message()
+    """(columns to write, photo to store) for the farmer's row from NIDP's entry, or `problem` when none."""
+    lookup, message = _enrichment(), _message()
     column, value = checked_id(row)
     if not value:
         return {"fayda_validated": None, "fayda_response": None, "enrichment_status": None,
@@ -136,7 +81,7 @@ def plan(kind: str, row: Mapping[str, Any], entry: Mapping[str, Any] | None, pro
         return {"fayda_validated": False, "fayda_response": lookup.NIDP_ERROR, "enrichment_status": "FAILED",
                 "enrichment_remark": f"Fayda: no answer, to be retried ({problem[:200]})"}, None
 
-    verdict, values, photo, detail = lookup._read(entry, value, str(row.get("language_spoken") or ""), today)
+    verdict, values, photo, detail = lookup.read_answer(entry, value, str(row.get("language_spoken") or ""), today)
     fan = values.get("foundational_id", "")
     if verdict == "verified" and fan != value:
         other = holder(fan)
@@ -148,7 +93,7 @@ def plan(kind: str, row: Mapping[str, Any], entry: Mapping[str, Any] | None, pro
     else:
         values.update(enrichment_status="FAILED", enrichment_remark=f"Fayda: {verdict}, to be retried"
                       + (f" ({detail[:200]})" if detail else ""))
-    if photo and row.get(PHOTO_FIELD):
+    if photo and row.get(message.PHOTO_FIELD):
         photo = None  # a photo already taken is kept
 
     if kind == "pending":
@@ -160,7 +105,7 @@ def plan(kind: str, row: Mapping[str, Any], entry: Mapping[str, Any] | None, pro
     if verdict != "verified":
         return status, None
     profile = {key: v for key, v in values.items() if key in message.PROFILE_FIELDS}
-    changes, _ = message.route(profile, sections, FARMER_REGISTER_ID, dict(row))
+    changes, _ = message.route(profile, sections, message.FARMER_REGISTER_ID, dict(row))
     if changes or photo:
         # Approved details change through approval: the dedup service sends the change request.
         return {"fayda_validated": False, "fayda_response": values["fayda_response"], "enrichment_status": "FAILED",
@@ -169,19 +114,19 @@ def plan(kind: str, row: Mapping[str, Any], entry: Mapping[str, Any] | None, pro
 
 
 def draft_status_only(values: Mapping[str, Any], verdict: str) -> dict[str, Any]:
-    """What a draft takes from an answer: the status, no details or photo. A verified draft is
-    marked DRAFT_REMARK, so its details are written once it is submitted."""
-    status = {key: v for key, v in values.items() if key in _lookup().STATUS_FIELDS}
+    """A draft takes the status only; a verified one is marked DRAFT_REMARK for its details on submission."""
+    status = {key: v for key, v in values.items() if key in _enrichment().STATUS_FIELDS}
     if verdict == "verified":
         status["enrichment_remark"] = DRAFT_REMARK
     return status
 
 
 def as_columns(values: Mapping[str, Any], columns: set[str]) -> dict[str, Any]:
+    """The values the table has columns for, dates as dates, and the old age cleared with a new birth date."""
     out = {key: (date.fromisoformat(v) if key in DATE_FIELDS and isinstance(v, str) else v)
            for key, v in values.items() if key in columns}
     if "birth_date" in out:
-        out.update({key: None for key in CLEARED_WITH_BIRTH_DATE if key in columns})
+        out.update({key: None for key in _message().CLEARED_WITH_BIRTH_DATE if key in columns})
     return out
 
 
@@ -189,11 +134,13 @@ class _Db:
     """The task's reads and writes."""
 
     def __init__(self):
+        """Keep sqlalchemy's text() and a cache of each table's columns."""
         from sqlalchemy import text
         self.text = text
         self._columns: dict[str, set[str]] = {}
 
     async def due(self, session, limit: int) -> list[tuple[str, dict]]:
+        """Up to `limit` (kind, row) pairs: intakes first, then registered farmers."""
         rows = [("pending", dict(r)) for r in (await session.execute(
             self.text(PENDING_SQL), {"limit": limit, "draft_remark": DRAFT_REMARK})).mappings()]
         if len(rows) < limit:
@@ -202,17 +149,21 @@ class _Db:
         return rows
 
     async def sections(self, session) -> list:
+        """The Farmer register's sections, as message.route() takes them."""
+        message = _message()
         return [(r.section_id, r.tab_id, r.section_ui_schema) for r in await session.execute(
-            self.text(SECTIONS_SQL), {"register": FARMER_REGISTER_ID})]
+            self.text(message.SECTIONS_SQL), {"register": message.FARMER_REGISTER_ID})]
 
     async def holder(self, session, value: str, record: str, submission: str) -> str | None:
-        return (await session.execute(self.text(HOLDER_SQL), {
+        """Another farmer holding the FAN, or None."""
+        return (await session.execute(self.text(_enrichment().HOLDER_SQL), {
             "value": value, "record": record, "submission": submission})).scalar()
 
     async def columns(self, session, table: str) -> set[str]:
+        """The table's columns, read once."""
         if table not in self._columns:
             self._columns[table] = set((await session.execute(
-                self.text(COLUMNS_SQL), {"table": table})).scalars().all())
+                self.text(_message().COLUMNS_SQL), {"table": table})).scalars().all())
         return self._columns[table]
 
     async def write(self, session, kind: str, row: Mapping[str, Any], values: dict[str, Any]) -> bool:
@@ -242,12 +193,13 @@ class _Db:
 
 async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None, ask=None,
                    store=None, today: date | None = None) -> int:
+    """One run: ask NIDP for a batch of due farmers and write each answer; returns the rows written."""
     env = os.environ if env is None else env
-    lookup = _lookup()
-    if not lookup._enabled(env):
+    lookup = _enrichment()
+    if not lookup.is_enabled(env):
         return 0
     db = db or _Db()
-    ask = ask or (lambda value: lookup._ask(value, env, None, time.sleep))
+    ask = ask or (lambda value: lookup.fetch_from_nidp(value, env, None, time.sleep))
     store = store or _store_document
     today = today or datetime.now(UTC).date()
     done = 0
@@ -261,7 +213,7 @@ async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None,
         if value.isdigit() and len(value) in lookup.ID_KINDS:
             try:
                 entry = await asyncio.to_thread(ask, value)
-            except lookup._Unavailable as error:
+            except lookup.NidpUnavailable as error:
                 problem = str(error)
             except Exception as error:  # noqa: BLE001 - one farmer must not stop the batch
                 problem = type(error).__name__
@@ -274,7 +226,7 @@ async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None,
                 values, photo = plan(kind, row, entry, problem, today, holders.get, sections)
                 if photo:
                     try:
-                        values[PHOTO_FIELD] = store(photo, session)
+                        values[_message().PHOTO_FIELD] = store(photo, session)
                     except Exception:  # noqa: BLE001 - the details are still worth saving
                         _logger.warning("Fayda recheck: the photo could not be stored", exc_info=True)
                 if await db.write(session, kind, row, values):
@@ -289,16 +241,18 @@ async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None,
 def _fans(entry, value: str) -> list[str]:
     """The FAN the answer gives, when it differs from the ID asked (to check who holds it)."""
     data = entry.get("data") if isinstance(entry, dict) else None
-    fan = "".join(str((data or {}).get("fan") or "").split()) if isinstance(data, dict) else ""
+    fan = _message().compact(data.get("fan")) if isinstance(data, dict) else ""
     return [fan] if fan and fan != value else []
 
 
 def _store_document(photo: dict, session) -> str:
-    from openg2p_registry_farmer_extension.common.helper import store_document
+    """Store the Fayda photo as a registry document; its id."""
+    from openg2p_registry_farmer_extension.common.records import store_document
     return store_document(photo, session, ACTOR)
 
 
 def add_schedule(beat_app, worker_queue: str) -> None:
+    """Schedule the task in beat every SCHEDULE_SECONDS."""
     schedule = dict(beat_app.conf.beat_schedule or {})
     schedule[SCHEDULE_KEY] = {"task": TASK_NAME, "schedule": SCHEDULE_SECONDS,
                               "options": {"queue": worker_queue}}
@@ -306,10 +260,11 @@ def add_schedule(beat_app, worker_queue: str) -> None:
 
 
 def _register_worker_task(worker_app) -> None:
+    """Register the Celery task, with its own database engine."""
     state = {}
 
     def session_maker():
-        # A connection per run (NullPool), as fr_id_republish.py: each task runs its own loop.
+        """A new session; NullPool, as each run has its own event loop."""
         if "maker" not in state:
             from openg2p_registry_celery_worker.engine import Engine
             from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -321,6 +276,7 @@ def _register_worker_task(worker_app) -> None:
 
     @worker_app.task(name=TASK_NAME)
     def farmer_fayda_recheck_worker():
+        """The Celery task: one recheck on a new event loop; returns the rows written."""
         loop = asyncio.new_event_loop()
         try:
             done = loop.run_until_complete(_recheck(session_maker))

@@ -13,7 +13,7 @@ sections, lands, households, files, answers and processing holds here.
 | One message | One farmer, sent when the farmer draft is published in Imported Records (or submitted, as configured) |
 | Result | A new **Farmer registration** intake (`farmer_ingestion_intake`), created by "ATI Imported Records" |
 | Seed | the `imported_records_to_farmer_intake*` rows in `farmer-extension/.../meta_data/`: `data-models/data_models.sql`, `registry-inbound-message-rules/incoming_model_key_paths.sql`, `incoming_model_semantic_patterns.sql`, `incoming_templates.sql`, `register-metadata/g2p_registry_documents.sql` |
-| Registry code | `CONNECTORS["IMPORTED RECORDS"]` in `ingestion_pipeline/enricher_services/g2p_farmer_enricher_services.py` |
+| Registry code | `CONNECTORS["IMPORTED RECORDS"]` in `external_integrations/pula/sections.py` |
 
 ## Differences from Pula
 

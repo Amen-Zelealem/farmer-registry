@@ -1,2 +1,2 @@
-"""Pula's signed updates to a farmer (ingest.py) and the update rules it shares with the
-generic update enricher (updates.py)."""
+"""Pula integration: sections (an intake's sections, checked), known_farmer (the database checks on a new
+farmer), updates (an update's rows) and ingest.update_pula_information (Pula's signed updates)."""

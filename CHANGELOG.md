@@ -33,7 +33,13 @@ the git log and the pull requests.
 - The Pula code has its own folder, `external_integrations/pula/`: `ingestion_pipeline/pula_ingest.py` is now
   `pula/ingest.py`, and the update rules it shares with the generic update enricher (`prepare_update`,
   `match_child_rows`) are in `pula/updates.py`. The enricher classes stay in `ingestion_pipeline/enricher_services`,
-  where the platform loads them by name. Behaviour is unchanged.
+  where the platform loads them by name, and now only call the integrations: an intake's sections and their checks
+  are in `pula/sections.py` (`prepare_sections`, `partner_rows`), the database checks on a new farmer in
+  `pula/known_farmer.py`, and a registered farmer's update rows in `pula/updates.py` (`prepare_registered_update`).
+  `pula/ingest.update_pula_information` takes Pula's updates, as NRLAIS's and NIDP's ingest do. The form and
+  change request paths share one check of a phone or land row's key (`row_keys`), and every class and function
+  has a one-line comment. Behaviour is unchanged, except that a phone without its number on a form update now
+  reads "each phone needs its phone_number", as on a registered farmer's.
 - The NIDP code has its own folder, `external_integrations/nidp/`: `nidp_lookup.py`, `fayda_recheck.py`,
   `ingestion_pipeline/nidp_message.py` and `nidp_ingest.py` are now `nidp/fayda_data_enrichment.py`, `recheck.py`,
   `message.py` and `ingest.py`, named as NRLAIS's are: `enrich_fayda` asks NIDP in steps (`fetch_from_nidp`,

@@ -16,9 +16,7 @@ from openg2p_registry_farmer_extension.ingestion_pipeline import actor
 from openg2p_registry_farmer_extension.external_integrations.nrlais import ingest as nrlais_ingest
 from openg2p_registry_farmer_extension.external_integrations.pula import ingest as pula_ingest
 from openg2p_registry_farmer_extension.common import service_token as token_module
-from openg2p_registry_farmer_extension.ingestion_pipeline.enricher_services import (
-    g2p_farmer_enricher_services as sections,
-)
+from openg2p_registry_farmer_extension.external_integrations.pula import sections as pula_sections
 from openg2p_registry_farmer_extension.external_integrations.pula import updates
 from openg2p_registry_farmer_extension.register_domain.services import derivations
 from openg2p_registry_farmer_extension.register_domain.services.g2p_intake_form_data_service_farmer import (
@@ -42,12 +40,12 @@ def ingesting():
 
 
 def test_a_partners_land_rows_lose_the_nrlais_result():
-    assert sections._rows("farmer_lands", [{**LAND, **RESULT}]) == [LAND]
+    assert pula_sections.partner_rows("farmer_lands", [{**LAND, **RESULT}]) == [LAND]
 
 
 def test_other_sections_are_left_as_they_are():
     row = {"first_name": "Abebe", "nrlais_status": "valid"}
-    assert sections._rows("farmer_personal_details", [row]) == [row]
+    assert pula_sections.partner_rows("farmer_personal_details", [row]) == [row]
 
 
 def test_a_pula_land_update_loses_the_nrlais_result():

@@ -1,41 +1,7 @@
-"""Partner API ingest for a Pula update to a farmer still on a draft or pending form.
-
-The Pula import service's update endpoint sends every update through the Partner API
-(PULA_TO_FARMER_INTAKE, one section per signed message; docs/pula-intake.md):
-
-- named by functional_record_id, a registered farmer: done here, at once, as nidp/ingest.py and
-  nrlais/ingest.py make theirs: one change request of all the section's rows, created by
-  PULA_ACTOR with its AWE workflow started (common/service_token.py), so the section's approval policy
-  decides it. A phone or land the farmer has (matched by phone number, land id) is changed, any
-  other is added; one without a phone number or land id is refused. The platform's own change request worker cannot do this: it keeps only the
-  first row, as an update of the farmer, created by "system" with no workflow. The answer's
-  correlation id is the change request's id;
-- named by its Mavuno id (pula_id) or a national ID (foundational_id, the FAN; fin; rid),
-  a farmer whose form is a draft or awaiting approval: done here, at once,
-  as nrlais/ingest.py saves NRLAIS values on a form. The values are written on the form's
-  rows; there is no change request, as the form's own approval covers them. The answer's
-  correlation id is INTAKE_FORM_PREFIX + the form's submission id.
-
-The farmer is the one form or registered farmer that any of these ids names, each id against
-its own field; spaces in any id, and dashes in a national ID, are ignored. Ids naming two farmers are refused, as is a farmer whose
-pula_id differs from the one sent; a farmer with no pula_id gets the one sent, as the Pula
-import service's own update did.
-
-The farmer's own row and the phones the form already has (matched by phone number) are
-changed; a phone the form does not have is refused, to be added on the form or, once approved,
-sent as an update. A land the form has (matched by land id) is changed; a land with another land
-id is added to the form, linked to the farmer and looked up in NRLAIS as a new farmer's lands are
-(add_lands). A land without a land id is refused: Pula names a land by it alone, so the same land
-sent again could not be found, and would be added once more. A FAN, FIN or RID changed here resets the
-Fayda status (67_fayda_id_changed.sql), and nidp/recheck.py asks NIDP again once the form
-is submitted. Coded values are checked against Master Data here, as Submit checked them: a
-form already submitted is not checked again before approval. When Master Data cannot be read
-the update fails as a temporary error, for the sender to retry.
-
-A field the form has no column for is dropped with a warning, as the platform's own save
-drops it; a field a partner may not set (PROTECTED) is refused. A land's NRLAIS result is
-dropped before either (prepare_update; nrlais/lookup.py): only NRLAIS writes it.
-"""
+"""update_pula_information: Pula's signed update to one section of a farmer, once per message id. A registered
+farmer (named by functional_record_id) gets a change request its section's policy approves (save_change_request);
+a farmer on a draft or pending form, named by pula_id or a national ID, has it written on the form (save_on_form).
+The rules are in docs/pula-intake.md."""
 import asyncio
 import logging
 import uuid
@@ -62,12 +28,11 @@ from ...common.helper import INTAKE_FORM_PREFIX, InvalidNrlaisMessage, check_siz
 from ...common.helper import message_of
 from ...register_domain.derived import hectares
 from ...register_domain.services.intake_datetimes import datetime_value
+from .sections import FARMER_REGISTER_ID
+from .updates import CHILD_SECTIONS, match_child_rows, prepare_update, row_keys
 
 _logger = logging.getLogger("g2p-partner-service")
 
-FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
-# Sections in another register, and the field matching a message row to the form's row.
-CHILD_KEYS = {"farmer_phones": "phone_number", "farmer_lands": "land_id"}
 # Never set by a partner: ids, the form's own fields, and the farmer's Pula id itself.
 PROTECTED = frozenset({
     "internal_record_id", "link_internal_record_id", "functional_record_id", "submission_id",
@@ -81,7 +46,7 @@ LOOKUP_IDS = ("pula_id", "foundational_id", "fin", "rid")
 
 
 class InvalidPulaUpdate(ValueError):
-    pass
+    """A Pula update refused, with the reason for the sender."""
 
 
 def lookup_ids(record: dict) -> dict[str, str]:
@@ -100,8 +65,7 @@ def lookup_ids(record: dict) -> dict[str, str]:
 
 
 def form_update(record: Any) -> bool:
-    """A Pula update named by its Mavuno id or a national ID, not by functional_record_id:
-    one this module does, not the pipeline."""
+    """True for a Pula update named by pula_id or a national ID, not functional_record_id: saved on a form."""
     if not (isinstance(record, dict) and "section" in record and "sections" in record
             and not record.get("functional_record_id")):
         return False
@@ -146,8 +110,7 @@ def one_farmer(found: list[tuple[str, Any]], ids: dict[str, str]) -> tuple[str, 
 
 
 def column_values(row: dict, columns: Any) -> dict:
-    """A message row as values for a form row's columns. Refuses a field a partner may not set;
-    drops, with a warning, one the row has no column for, as the platform's own save does."""
+    """A message row as column values: refuses a PROTECTED field, drops one with no column, as the form's save does."""
     out = {}
     for key, value in row.items():
         if key in PROTECTED:
@@ -168,19 +131,14 @@ def column_values(row: dict, columns: Any) -> dict:
 
 def match_rows(name: str, rows: list[dict], current: dict[str, Any], *,
                added: list[dict] | None = None) -> list[tuple[Any, dict]]:
-    """(form row, message row) pairs, each message row matched by CHILD_KEYS[name]. With `added`,
-    a row the form has no match for goes there instead of being refused; a row without the key is
-    always refused, as nothing would find it again."""
-    key = CHILD_KEYS[name]
-    pairs, seen, missing = [], set(), []
-    for row in rows:
-        value = row.get(key)
-        if value in (None, ""):
-            raise InvalidPulaUpdate(f"Pula update {name}: each row needs its {key}")
-        value = str(value)
-        if value in seen:
-            raise InvalidPulaUpdate(f"Pula update {name}: {key} {value} is given twice")
-        seen.add(value)
+    """(form row, message row) pairs by key (row_keys); an unmatched row goes to `added`, or is refused without it."""
+    key = CHILD_SECTIONS[name]
+    try:
+        keys = row_keys(name, rows)
+    except ValueError as error:
+        raise InvalidPulaUpdate(str(error).replace("Update ", "Pula update ", 1)) from None
+    pairs, missing = [], []
+    for row, value in zip(rows, keys):
         if value in current:
             pairs.append((current[value], row))
         elif added is not None:
@@ -199,9 +157,7 @@ CODED_REGISTER = {"farmer_phones": None, "farmer_lands": "Land"}
 
 
 async def add_lands(rows: list[dict], form, farmer, message_id: str | None, session) -> list[tuple[Any, dict]]:
-    """New land rows on the form for `rows`, linked to the farmer and looked up in NRLAIS as a new
-    farmer's lands are (nrlais.land_data_enrichment.enrich_land, which never raises): (form land, values) pairs,
-    the values to set on it. The rows' own values have been checked (column_values)."""
+    """(form land, values) pairs for new lands on the form, linked to the farmer and looked up in NRLAIS (enrich_land)."""
     from ..nrlais.land_data_enrichment import enrich_land
     from ...register_domain.models import G2PIntakeFormLand
 
@@ -221,9 +177,7 @@ async def add_lands(rows: list[dict], form, farmer, message_id: str | None, sess
 
 
 async def save_on_form(record: dict, session, message_id: str | None = None) -> str:
-    """Write one Pula update on the farmer's draft or pending form; the form's submission id.
-    The caller commits. InvalidPulaUpdate when it cannot be done now."""
-    from .updates import prepare_update
+    """Write one Pula update on the farmer's draft or pending form; its submission id. The caller commits."""
     from ...register_domain.services.domain_validation_utils import is_blank
     from ...register_domain.models import (
         G2PIntakeFormFarmer,
@@ -266,13 +220,13 @@ async def save_on_form(record: dict, session, message_id: str | None = None) -> 
 
     section = await session.get(G2PRegisterSection, name)
     added: list[dict] = []
-    if name in CHILD_KEYS:
+    if name in CHILD_SECTIONS:
         model = {"farmer_phones": G2PIntakeFormFarmerPhone, "farmer_lands": G2PIntakeFormLand}[name]
         current = (await session.execute(
             select(model).where(model.submission_id == form.submission_id,
                                 model.link_internal_record_id == farmer.internal_record_id)
             .with_for_update())).scalars().all()
-        key = CHILD_KEYS[name]
+        key = CHILD_SECTIONS[name]
         pairs = match_rows(name, rows, {str(getattr(row, key)): row for row in current
                                         if getattr(row, key) not in (None, "")},
                            added=added if name == "farmer_lands" else None)
@@ -307,17 +261,12 @@ TAB_SQL = """
 
 
 def change_rows(name: str, rows: list[dict], farmer: str, current: dict[str, str]) -> list[dict]:
-    """The change request's rows: one UPDATE of the farmer for the farmer's own section; for phones
-    and lands, the enricher's matching (match_child_rows): a match is an UPDATE, another phone
-    number or land id an ADD linked to the farmer, a row without one refused. Refuses a field a
-    partner may not set."""
-    from .updates import match_child_rows
-
+    """The change request's rows: one UPDATE of the farmer, or phones and lands by match_child_rows; refuses PROTECTED."""
     for row in rows:
         protected = sorted(PROTECTED.intersection(row))
         if protected:
             raise InvalidPulaUpdate(f"Pula update: {', '.join(protected)} is not set by an update")
-    if name in CHILD_KEYS:
+    if name in CHILD_SECTIONS:
         return match_child_rows(name, rows, farmer, current)
     if len(rows) != 1:
         raise InvalidPulaUpdate(f"Pula update {name}: one row changes the farmer")
@@ -325,14 +274,12 @@ def change_rows(name: str, rows: list[dict], farmer: str, current: dict[str, str
 
 
 async def save_change_request(record: dict, session, partner_id: str, message_id: str) -> str:
-    """Make one Pula update to a registered farmer a change request; its id. The caller commits.
-    InvalidPulaUpdate when it cannot be done now."""
+    """Make one Pula update to a registered farmer a change request; its id. The caller commits."""
     from openg2p_registry_core.schemas import ChangePayload, ChangeRequestRequestPayload
     from openg2p_registry_core.services.g2p_register_change_request_service import (
         G2PRegisterChangeRequestService,
     )
 
-    from .updates import prepare_update
     from ...common.service_token import service_token
     from ..nrlais.land_data_enrichment import enrich_land
     from ...register_domain.models import G2PRegisterFarmer, G2PRegisterFarmerPhone, G2PRegisterLand
@@ -357,11 +304,11 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
     farmer_id = str(farmer.internal_record_id)
 
     section = await session.get(G2PRegisterSection, name)
-    if section is None or (name not in CHILD_KEYS and section.section_register_id != FARMER_REGISTER_ID):
+    if section is None or (name not in CHILD_SECTIONS and section.section_register_id != FARMER_REGISTER_ID):
         raise InvalidPulaUpdate(f"Pula update {name}: not a section a partner may change")
     current = {}
-    if name in CHILD_KEYS:
-        model, key = {"farmer_phones": G2PRegisterFarmerPhone, "farmer_lands": G2PRegisterLand}[name], CHILD_KEYS[name]
+    if name in CHILD_SECTIONS:
+        model, key = {"farmer_phones": G2PRegisterFarmerPhone, "farmer_lands": G2PRegisterLand}[name], CHILD_SECTIONS[name]
         for record_id, value in (await session.execute(select(model.internal_record_id, getattr(model, key)).where(
                 model.link_internal_record_id == farmer.internal_record_id, model.record_status != "ARCHIVED"))):
             if value not in (None, ""):
@@ -385,7 +332,7 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
         section_register_id=section.section_register_id, internal_record_id=farmer_id,
         change_payload=[ChangePayload(**row) for row in rows])
     # Not marked as NRLAIS's and NIDP's are (awe_change_source.py): the section's policy approves it.
-    # Pula's own rows have no NRLAIS result (_rows); the one enrich_land added is kept at
+    # Pula's own rows have no NRLAIS result (partner_rows); the one enrich_land added is kept at
     # approval, as the registry made this change request (derivations.keep_registry_results).
     created = await G2PRegisterChangeRequestService.get_component().create_change_request(
         payload, source_partner_id=partner_id, created_by=PULA_ACTOR, change_request_source=REGISTRY_SOURCE,
@@ -393,8 +340,18 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
     return str(created.change_request_id)
 
 
+async def update_pula_information(record: dict, session, partner_id: str, message_id: str) -> str:
+    """Apply one Pula update; the correlation id: the change request's id, or INTAKE_FORM_PREFIX + the form's."""
+    if registered_update(record):
+        return await save_change_request(record, session, partner_id, message_id)
+    return f"{INTAKE_FORM_PREFIX}{await save_on_form(record, session, message_id)}"
+
+
 class PulaIngestService(NidpIngestService):
+    """The Partner API ingest service: Pula updates here, any other message to NIDP's (and so NRLAIS's and ODK's)."""
+
     async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
+        """Check, apply and record one Pula update, once per partner and message id; its correlation id."""
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
             try:
@@ -427,10 +384,7 @@ class PulaIngestService(NidpIngestService):
                     _logger.info("Pula update %s from %s already ingested", message_id, partner.partner_id)
                     return first.ingest_correlation_id, await self._response_store_id(session, data_model)
                 try:
-                    if registered:
-                        correlation = await save_change_request(record, session, partner.partner_id, message_id)
-                    else:
-                        correlation = f"{INTAKE_FORM_PREFIX}{await save_on_form(record, session, message_id)}"
+                    correlation = await update_pula_information(record, session, partner.partner_id, message_id)
                 except (InvalidPulaUpdate, ValueError) as error:
                     await session.rollback()
                     raise invalid_request(str(error)) from None

@@ -13,9 +13,7 @@ from openg2p_registry_farmer_extension.external_integrations.nidp import fayda_d
 from openg2p_registry_farmer_extension.ingestion_pipeline import actor
 from openg2p_registry_farmer_extension.external_integrations.nidp import ingest as nidp_ingest
 from openg2p_registry_farmer_extension.external_integrations.nrlais import ingest as nrlais_ingest
-from openg2p_registry_farmer_extension.ingestion_pipeline.enricher_services import (
-    g2p_farmer_enricher_services as sections,
-)
+from openg2p_registry_farmer_extension.external_integrations.pula import sections as pula_sections
 from openg2p_registry_farmer_extension.external_integrations.pula import updates
 from openg2p_registry_farmer_extension.register_domain.services import derivations
 from openg2p_registry_farmer_extension.register_domain.services.g2p_intake_form_data_service_farmer import (
@@ -28,7 +26,7 @@ IDENTITY = {"foundational_id": "1234567890123456", "fin": "123456789012"}
 
 
 def test_a_partners_rows_lose_the_fayda_status():
-    assert sections._rows("farmer_identity", [{**IDENTITY, **STATUS}]) == [IDENTITY]
+    assert pula_sections.partner_rows("farmer_identity", [{**IDENTITY, **STATUS}]) == [IDENTITY]
 
 
 def test_a_pula_update_cannot_claim_a_verified_fan():

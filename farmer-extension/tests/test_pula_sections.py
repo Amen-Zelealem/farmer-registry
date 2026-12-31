@@ -5,6 +5,7 @@ import unittest
 from openg2p_registry_farmer_extension.ingestion_pipeline.enricher_services import (
     g2p_farmer_enricher_services as sections,
 )
+from openg2p_registry_farmer_extension.external_integrations.pula import sections as pula_sections
 from openg2p_registry_farmer_extension.external_integrations.pula import updates
 
 TRANSFORM = Path(__file__).resolve().parents[1]/'src/openg2p_registry_farmer_extension/odk/transform.py'
@@ -37,7 +38,7 @@ def new_farmer_session():
 
 
 def prepare(raw, household_of):
-    return sections.prepare_sections(raw, household_of)[0]
+    return pula_sections.prepare_sections(raw, household_of)[0]
 
 
 class PulaDciMessageTests(unittest.TestCase):
@@ -79,7 +80,7 @@ class PulaDciMessageTests(unittest.TestCase):
 class PulaSectionsTests(unittest.TestCase):
     def test_allowed_sections_are_the_intake_forms(self):
         text = TRANSFORM.read_text(encoding='utf-8')
-        for name in sections.INTAKE_SECTIONS - {'farmer_email'}:
+        for name in pula_sections.INTAKE_SECTIONS - {'farmer_email'}:
             self.assertIn(f'"{name}"', text)
 
     def test_an_email_in_the_email_section_is_kept_on_the_identity_row(self):
@@ -134,7 +135,7 @@ class PulaSectionsTests(unittest.TestCase):
             prepare(value, lambda household, source: 'h')
 
     def test_source_is_the_identity_rows_and_must_be_a_connector(self):
-        self.assertEqual(sections.prepare_sections(message(), no_household)[1], 'PULA')
+        self.assertEqual(pula_sections.prepare_sections(message(), no_household)[1], 'PULA')
         for source in (None, '', 'ODK', 'NRLAIS', ['PULA']):
             value = message()
             value['sections']['farmer_identity'] = [{'import_source': source}]
@@ -177,17 +178,17 @@ class PulaSectionsTests(unittest.TestCase):
 
     def test_rows_per_section_are_bounded(self):
         value = message()
-        value['sections']['farmer_phones'] = [{}] * (sections.MAX_ROWS + 1)
+        value['sections']['farmer_phones'] = [{}] * (pula_sections.MAX_ROWS + 1)
         with self.assertRaisesRegex(ValueError, 'at most'):
             prepare(value, no_household)
         value = message()
-        value['sections']['farmer_lands'] = [{'land_ref': f'l{n}'} for n in range(sections.MAX_LANDS + 1)]
+        value['sections']['farmer_lands'] = [{'land_ref': f'l{n}'} for n in range(pula_sections.MAX_LANDS + 1)]
         value['sections']['farmer_crops_intake'] = []
         value['sections']['farmer_farm_inputs_intake'] = []
         with self.assertRaisesRegex(ValueError, 'at most'):
             prepare(value, no_household)
         value['sections']['farmer_lands'].pop()
-        self.assertEqual(len(prepare(value, no_household)['farmer_lands']), sections.MAX_LANDS)
+        self.assertEqual(len(prepare(value, no_household)['farmer_lands']), pula_sections.MAX_LANDS)
 
     def test_missing_sections_are_refused(self):
         with self.assertRaisesRegex(ValueError, 'sections are missing'):

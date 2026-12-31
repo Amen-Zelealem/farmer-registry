@@ -133,8 +133,7 @@ section-level document attachments are not part of this contract.
 
 ## 3. One farmer, sent once
 
-A new farmer is refused when the registry already has its `pula_id` (`ingestion_pipeline/enricher_services/
-g2p_farmer_enricher_services.py`, `known_farmer`):
+A new farmer is refused when the registry already has its `pula_id` (`external_integrations/pula/known_farmer.py`):
 
 | The `pula_id` is on | Refused as |
 |---|---|

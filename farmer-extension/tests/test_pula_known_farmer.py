@@ -9,8 +9,10 @@ from sqlalchemy.dialects import postgresql
 from openg2p_registry_farmer_extension.ingestion_pipeline.enricher_services import (
     g2p_farmer_enricher_services as enricher,
 )
+from openg2p_registry_farmer_extension.external_integrations.pula import sections as pula_sections
+from openg2p_registry_farmer_extension.external_integrations.pula import known_farmer
 
-PULA = enricher.CONNECTORS['PULA']
+PULA = pula_sections.CONNECTORS['PULA']
 
 
 def message(pula_id='ET-1', **sections):
@@ -37,19 +39,19 @@ class Session:
 def lookups():
     """The three lookups for ET-1, none finding it."""
     session = Session()
-    enricher.known_farmer(session, PULA, 'ET-1')
+    known_farmer.known_farmer(session, PULA, 'ET-1')
     return session
 
 
 class PulaIdIsRequiredTests(unittest.TestCase):
     def test_the_identity_row_carries_the_pula_id(self):
-        for pula_id in (None, '', '  ', 7, ['ET-1'], 'x' * (enricher.MAX_FARMER_ID + 1)):
+        for pula_id in (None, '', '  ', 7, ['ET-1'], 'x' * (pula_sections.MAX_FARMER_ID + 1)):
             with self.subTest(pula_id=pula_id), self.assertRaisesRegex(ValueError, 'pula_id is required'):
-                enricher.prepare_sections(message(pula_id), None)
+                pula_sections.prepare_sections(message(pula_id), None)
 
     def test_a_pula_id_is_enough(self):
-        for pula_id in ('ET-1', 'x' * enricher.MAX_FARMER_ID):
-            sections, source = enricher.prepare_sections(message(pula_id), None)
+        for pula_id in ('ET-1', 'x' * pula_sections.MAX_FARMER_ID):
+            sections, source = pula_sections.prepare_sections(message(pula_id), None)
             self.assertEqual((source, sections['farmer_identity'][0]['pula_id']), ('PULA', pula_id))
 
 

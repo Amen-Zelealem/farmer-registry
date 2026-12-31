@@ -11,9 +11,7 @@ from openg2p_registry_farmer_extension.ingestion_pipeline import (
     SIGNED_DATA_MODELS,
 )
 from openg2p_registry_farmer_extension.ingestion_pipeline.actor import collector
-from openg2p_registry_farmer_extension.ingestion_pipeline.enricher_services import (
-    g2p_farmer_enricher_services as sections,
-)
+from openg2p_registry_farmer_extension.external_integrations.pula import sections as pula_sections
 from openg2p_registry_farmer_extension.register_domain.fields import OAN_FIELDS
 
 PACKAGE = Path(__file__).resolve().parents[1] / 'src/openg2p_registry_farmer_extension'
@@ -35,7 +33,7 @@ def no_household(household, source):
 
 def test_imported_records_is_a_signed_connector_without_an_id_of_its_own():
     assert IMPORTED_RECORDS_DATA_MODEL in SIGNED_DATA_MODELS
-    connector = sections.CONNECTORS['IMPORTED RECORDS']
+    connector = pula_sections.CONNECTORS['IMPORTED RECORDS']
     assert (connector.actor, connector.farmer_id, connector.data_model) == (
         IMPORTED_RECORDS_ACTOR, None, IMPORTED_RECORDS_DATA_MODEL)
     # No field of its own on the intake or the register.
@@ -43,7 +41,7 @@ def test_imported_records_is_a_signed_connector_without_an_id_of_its_own():
 
 
 def test_an_imported_records_message_becomes_intake_sections():
-    prepared, source = sections.prepare_sections(message(), no_household)
+    prepared, source = pula_sections.prepare_sections(message(), no_household)
     assert source == 'IMPORTED RECORDS'
     identity = prepared['farmer_identity'][0]
     assert identity['import_source'] == 'Imported Records'
@@ -55,7 +53,7 @@ def test_an_imported_records_message_becomes_intake_sections():
 def test_pula_still_needs_its_farmer_id():
     pula = message(import_source='PULA')
     with pytest.raises(ValueError, match='pula_id is required'):
-        sections.prepare_sections(pula, no_household)
+        pula_sections.prepare_sections(pula, no_household)
 
 
 def test_imported_records_creator_ignores_the_payload_actor():

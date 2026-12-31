@@ -349,7 +349,7 @@ farmer-extension/
     │   │                      #   ingest, validate, recheck, candidates.sql
     │   ├── nidp/               # Fayda checks: fayda_data_enrichment, message,
     │   │                      #   ingest, recheck
-    │   └── pula/               # Pula updates: ingest, updates
+    │   └── pula/               # Pula: sections, known_farmer, updates, ingest
     ├── common/                 # shared by the integrations: helper.py (stateless),
     │                          #   records.py (registry reads and writes),
     │                          #   service_token.py (the worker's AWE token)

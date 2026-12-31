@@ -20,9 +20,9 @@ IDENTIFIERS = ("upid", "adjudication-id")
 DATA_DEPTH = "3"  # geometry and rights
 # NRLAIS answers 401 to requests closer together than this.
 MIN_INTERVAL_SECONDS = 2.0
-MAX_LAND_USE = 100  # ingest.py's limit for a text value
-# NRLAIS's words for no value.
-NO_VALUE = frozenset({"", "none", "null", "undefined", "unknown", "n/a", "na", "-"})
+LAND_USE = {"annual crop": "AGRICULTURAL", "perennial crop": "AGRICULTURAL", "agriculture": "AGRICULTURAL",
+            "agricultural": "AGRICULTURAL", "grazing": "GRAZING", "forest": "FOREST",
+            "residential": "RESIDENTIAL"}
 
 _next_request_at = 0.0
 
@@ -140,9 +140,9 @@ def land_fields(parcel: Mapping, land_id: str) -> dict:
     area = _area(_get(parcel, "parcelArea"))
     if area:
         fields.update(land_size=area, unit="SQUARE_METER")
-    land_use = " ".join(str(_get(parcel, "landUse") or "").split())  # in NRLAIS's own wording, as Gen 1 holds it
-    if land_use.lower() not in NO_VALUE:
-        fields["current_land_use"] = land_use[:MAX_LAND_USE]
+    land_use = LAND_USE.get(str(_get(parcel, "landUse") or "").strip().lower())
+    if land_use:
+        fields["current_land_use"] = land_use
     return fields
 
 

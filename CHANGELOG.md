@@ -25,10 +25,6 @@ the git log and the pull requests.
 
 ### Changed
 
-- A direct NRLAIS lookup saves a parcel's land use in NRLAIS's own wording (for example "Rain fed annual crops"), as Gen 1
-  records hold it. Before, six exact names became a Master Data code and any other land use was dropped. NRLAIS's words
-  for no value ("Undefined", "None") are left out, and the text is cut at 100 characters. The land service must send
-  land use as text too (its `mapping.yaml`), or its lookups still save codes.
 - The NRLAIS code has its own folder, `external_integrations/nrlais/`: `land_lookup.py`, `nrlais_client.py`,
   `land_validate.py`, `land_recheck.py`, `land_candidates.sql` and `ingestion_pipeline/nrlais_ingest.py` are now its
   `lookup.py`, `client.py`, `validate.py`, `recheck.py`, `candidates.sql` and `ingest.py`. The lookup of a new intake's

@@ -2,13 +2,18 @@
 # Apply the declared Farmer connector definitions (helm/environments/<env>/farmer-connector-definitions.yaml)
 # with the farmer-connector-definitions release. Runs after the services deploy, on the deploy agent, with the
 # environment's kubeconfig in KUBECONFIG. The hook Job runs the image of the running connector API, so a paused
-# connector (no API replicas) is skipped: there is nothing to apply the rows to.
+# connector (no API replicas) is skipped: there is nothing to apply the rows to. On prod (ATI's oan-cluster, after
+# ci/deploy/connector-prod.sh) helm and kubectl come from the pinned images of ci/deploy/prod-common.sh.
 #
-#   bash ci/deploy/connector-definitions.sh dev|staging
+#   bash ci/deploy/connector-definitions.sh dev|staging|prod
 set -euo pipefail
-environment=${1:?Expected dev or staging}
-case "$environment" in dev|staging) ;; *) echo "Unknown environment: $environment" >&2; exit 2 ;; esac
+environment=${1:?Expected dev, staging or prod}
+case "$environment" in dev|staging|prod) ;; *) echo "Unknown environment: $environment" >&2; exit 2 ;; esac
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+if [[ "$environment" == prod ]]; then
+  source ci/deploy/prod-common.sh
+  check_cluster
+fi
 namespace=farmer
 values="helm/environments/$environment/farmer-connector-definitions.yaml"
 test -f "$values"

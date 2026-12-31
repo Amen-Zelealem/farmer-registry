@@ -65,6 +65,20 @@ def test_environment_definitions_name_secrets_only(environment):
     assert odk["source_config"]["form_id"] == "farmer_profile"
 
 
+def test_prod_definition_polls_atis_odk_central_farmer_profile_form():
+    values = yaml.safe_load((ROOT / "helm/environments/prod/farmer-connector-definitions.yaml").read_text())
+    assert values["adminAuth"]["tokenUrl"] == "https://keycloak-oan.ati.gov.et/realms/staff/protocol/openid-connect/token"
+    (odk,) = values["definitions"]
+    assert odk["name"] == "Farmer Registry - ODK Central Ingestion"
+    assert odk["data_model_mnemonic"] == "ODK_TO_FARMER_INTAKE" and odk["g2p_sender_id"] == "farmer-partner"
+    source = odk["source_config"]
+    assert (source["base_url"], source["project_id"], source["form_id"]) == ("https://odk-dashboard-fp.ati.gov.et", 1, "farmer_profile")
+    assert source["target_url"] == "http://farmer-registry-partner-api:8000/partner/ingest_data"
+    assert set(odk) & {"webhook_secret", "auth_secret_json"} == set()
+    assert odk["auth_secret_from"] == {"email": {"secret": "farmer-odk-central-credentials", "key": "email"},
+                                       "password": {"secret": "farmer-odk-central-credentials", "key": "password"}}
+
+
 def test_staging_definitions_include_both_odk_forms_by_exact_identity():
     values = yaml.safe_load((ROOT / "helm/environments/staging/farmer-connector-definitions.yaml").read_text())
     rows = {definition["name"]: definition for definition in values["definitions"]}
@@ -92,7 +106,7 @@ def test_gen1_definition_polls_the_form_published_in_project_7():
 
 def test_odk_definition_polls_on_both_environments():
     # Staging was paused until its Master Data served the ETH-OAN pack geography; the cutover is done.
-    for environment in ("dev", "staging"):
+    for environment in ("dev", "staging", "prod"):
         values = yaml.safe_load((ROOT / f"helm/environments/{environment}/farmer-connector-definitions.yaml").read_text())
         assert all(d.get("paused", False) is False for d in values["definitions"])
 
@@ -104,7 +118,7 @@ def render(environment, *extra):
 
 
 @needs_helm
-@pytest.mark.parametrize("environment", ["dev", "staging"])
+@pytest.mark.parametrize("environment", ["dev", "staging", "prod"])
 def test_chart_renders_the_hook_with_the_running_connector_image(environment):
     result = render(environment, "--set-string", "image=" + IMAGE)
     assert result.returncode == 0, result.stderr
@@ -143,6 +157,23 @@ def test_both_pipelines_apply_the_definitions_after_the_services_deploy():
         services = pipeline.index("run-container.sh deploy")
         definitions = pipeline.rindex(f"bash ci/deploy/connector-definitions.sh {environment}")
         assert services < definitions
+
+
+def test_a_main_build_installs_the_prod_connector_then_applies_the_definitions():
+    """Prod has no services deploy: after the registry deploy, the main build brings up oan-helm's ATI connector release
+    and then applies the declared definitions, on the controller with the prod kubeconfig."""
+    pipeline = (ROOT / "ci/pipelines/main.groovy").read_text()
+    stage = pipeline.split("stage('Connector prod')", 1)[1].split("stage('Publish chart')", 1)[0]
+    assert pipeline.index("stage('Deploy prod')") < pipeline.index("stage('Connector prod')")
+    assert "agent { label 'ati-prod-deploy' }" in stage and "credentialsId: 'prod-farmer-kubeconfig'" in stage
+    assert stage.index("bash ci/deploy/connector-prod.sh") < stage.index("bash ci/deploy/connector-definitions.sh prod")
+    assert "catchError(buildResult: 'UNSTABLE'" in stage
+    script = (ROOT / "ci/deploy/connector-prod.sh").read_text()
+    assert "source ci/deploy/prod-common.sh" in script and "check_cluster" in script
+    assert "environments/ati/install/farmer-connector.sh" in script
+    definitions = (ROOT / "ci/deploy/connector-definitions.sh").read_text()
+    prod = definitions.split('if [[ "$environment" == prod ]]; then', 1)[1].split("fi", 1)[0]
+    assert "source ci/deploy/prod-common.sh" in prod and "check_cluster" in prod
 
 
 def test_a_staging_promotion_applies_the_definitions():

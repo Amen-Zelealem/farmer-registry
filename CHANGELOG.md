@@ -26,6 +26,11 @@ the git log and the pull requests.
 
 ### Changed
 
+- The NRLAIS code has its own folder, `external_integrations/nrlais/`, and the helpers the integrations share are
+  in `common/helper.py`. `land_lookup.py`, `nrlais_client.py`, `land_validate.py`, `land_recheck.py`,
+  `land_candidates.sql` and `ingestion_pipeline/nrlais_ingest.py` are now `nrlais/lookup.py`, `client.py`,
+  `validate.py`, `recheck.py`, `candidates.sql` and `ingest.py`; `ingestion_pipeline/worker_token.py`,
+  `documents.py`, `form_values.py` and `farmer_id.py` are merged into `common/helper.py`. Behaviour is unchanged.
 - The rules for unfinished and refused dates also hold in the date box of widget package 1.2.0, which has a field each for day, month and year.
 - The read-only Ethiopian-calendar livestock date reads “Count date EC”, matching its Gregorian “Count date” field.
 - A date left unfinished brings back the date from before it was entered, never a mixture of both, and "Enter the full date" stays until the date is finished, cleared or saved.

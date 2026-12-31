@@ -5,7 +5,7 @@ A land is due when it is on a form still draft or awaiting approval, has a Land 
 nrlais_status. That covers every way a land comes onto a form or changes there:
 
 - a land added by ODK, Pula, Imported Records, a file import or the staff UI has no NRLAIS result
-  of its own: only NRLAIS writes one (land_lookup.py), so a land the enrichers' inline lookup could
+  of its own: only NRLAIS writes one (nrlais/lookup.py), so a land the enrichers' inline lookup could
   not answer is due too;
 - a land given another Land ID on a form loses its result when the form is saved
   (g2p_intake_form_data_service_farmer.without_stale_nrlais).
@@ -15,7 +15,7 @@ land service's sweep and Validate look those up and open the change request (a r
 given another Land ID loses its result on approval, derivations.clear_stale_nrlais). A land on a
 form approved meanwhile is left to them too.
 
-Each land is looked up as Validate does (land_lookup.look_up: NRLAIS directly, then the land
+Each land is looked up as Validate does (nrlais.lookup.look_up: NRLAIS directly, then the land
 service) and a found or not-found answer is saved on the form as NRLAIS's messages are
 (NrlaisIngestService._save_on_form, with its Master Data check): the form's own approval covers
 the values.
@@ -31,7 +31,7 @@ import sys
 import time
 from collections.abc import Callable, Mapping
 
-from .land_lookup import Land, _enabled, look_up
+from .lookup import Land, _enabled, look_up
 
 _logger = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ RETRY_SECONDS = 300
 RETRY_MAX_SECONDS = 6 * 3600
 
 # Lands with a Land ID and no NRLAIS answer on forms still draft or awaiting approval. Unlike the
-# land service's view (land_candidates.sql) a land needs no size or unit: NRLAIS is asked by Land
+# land service's view (nrlais/candidates.sql) a land needs no size or unit: NRLAIS is asked by Land
 # ID alone.
 DUE_SQL = """
     SELECT l.internal_record_id::text AS land_internal_record_id,
@@ -95,7 +95,7 @@ class _Db:
     async def save(self, session, land: Land, fields: dict) -> str | None:
         """Save the values on the land's form; the form's submission id, or None when the land
         is in the register now (left to the land service and Validate)."""
-        from .ingestion_pipeline.nrlais_ingest import NrlaisIngestService, parse_change
+        from .ingest import NrlaisIngestService, parse_change
 
         change = parse_change({"farmer_internal_record_id": land.farmer_internal_record_id,
                                "section_id": "farmer_lands",

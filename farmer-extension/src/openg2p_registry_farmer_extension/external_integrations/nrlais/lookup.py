@@ -1,6 +1,6 @@
 """Optional NRLAIS land enrichment for ODK/Pula intakes.
 
-1. Ask NRLAIS directly (nrlais_client.py), when OAN_NRLAIS_BASE_URL and
+1. Ask NRLAIS directly (nrlais/client.py), when OAN_NRLAIS_BASE_URL and
    OAN_NRLAIS_API_KEY are set.
 2. Send the lands it gave no answer for to the land service, POST /v1/lookups.
 
@@ -14,7 +14,7 @@ outside any event loop. If this is ever called on a running event loop it does
 not call out, so it cannot stall one.
 
 A land's NRLAIS result (NRLAIS_RESULT) is written by the registry's NRLAIS code alone: this
-lookup, NRLAIS's signed messages, the Lands table's Validate and land_recheck.py
+lookup, NRLAIS's signed messages, the Lands table's Validate and nrlais/recheck.py
 (NrlaisIngestService.save_change). Anything else that saves a land has it taken out
 (without_nrlais_result): a partner's rows (g2p_farmer_enricher_services._rows), a staff or
 file-import save of a form's land (G2PFarmerIntakeFormDataService) and, at approval, a change
@@ -33,7 +33,7 @@ from typing import Any
 
 import httpx
 
-from . import nrlais_client
+from . import client as nrlais_client
 
 _logger = logging.getLogger("oan-land-lookup")
 
@@ -205,7 +205,7 @@ def message_id_of(data: Any) -> str | None:
 
 @dataclass(frozen=True)
 class Land:
-    """A land to look up, as oan_land_enrichment_candidates lists it (land_candidates.sql)."""
+    """A land to look up, as oan_land_enrichment_candidates lists it (nrlais/candidates.sql)."""
 
     internal_record_id: str
     farmer_internal_record_id: str
@@ -216,7 +216,7 @@ class Land:
 
 def look_up(land: Land, env=None, message_id: str | None = None) -> dict | None:
     """The land's NRLAIS values, or None when neither NRLAIS nor the land service answered.
-    Used by the Lands table's Validate (land_validate.py) and the worker's land_recheck.py.
+    Used by the Lands table's Validate (nrlais/validate.py) and the worker's nrlais/recheck.py.
     Blocks: run it off the event loop."""
     sections = {
         "farmer_identity": [{"odk_farmer_id": land.farmer_id}],
@@ -258,7 +258,7 @@ def land_id_changed(before, after) -> bool:
 async def stale_in_register(rows: list[dict], session) -> bool:
     """Empty, in place, the NRLAIS result of each UPDATE row giving a land of the register
     another Land ID. True when a row changed. NRLAIS's own changes never carry land_id."""
-    from .register_domain.models import G2PRegisterLand
+    from ...register_domain.models import G2PRegisterLand
 
     changed = False
     for row in rows:

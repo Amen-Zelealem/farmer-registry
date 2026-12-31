@@ -16,7 +16,7 @@ async def migrate_existing_schema(engine):
 
 
 async def create_land_candidates_view(engine):
-    """Best-effort create of land_candidates.sql; never fails registry migration."""
+    """Best-effort create of nrlais/candidates.sql; never fails registry migration."""
     try:
         async with engine.begin() as connection:
             for statement in land_candidates_statements():
@@ -26,8 +26,8 @@ async def create_land_candidates_view(engine):
 
 
 def land_candidates_statements():
-    """land_candidates.sql as single statements: asyncpg runs one per call."""
-    sql = Path(__file__).with_name("land_candidates.sql").read_text(encoding="utf-8")
+    """nrlais/candidates.sql as single statements: asyncpg runs one per call."""
+    sql = (Path(__file__).parent / "external_integrations/nrlais/candidates.sql").read_text(encoding="utf-8")
     statements = []
     for chunk in re.split(r";[ \t]*\n", sql):
         body = "\n".join(line for line in chunk.splitlines() if not line.lstrip().startswith("--")).strip()

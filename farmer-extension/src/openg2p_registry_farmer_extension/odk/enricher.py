@@ -8,7 +8,7 @@ from uuid import uuid4
 from openg2p_registry_core.interfaces import G2PPayloadEnricherInterface
 from sqlalchemy import select
 
-from ..land_lookup import enrich_lands, message_id_of
+from ..external_integrations.nrlais.lookup import enrich_lands, message_id_of
 from ..nidp_lookup import enrich_fayda, fayda_id_holder
 from .transform import intake_sections
 

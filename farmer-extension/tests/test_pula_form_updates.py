@@ -55,7 +55,7 @@ def test_the_registered_path_still_needs_the_farmer_id():
 def test_registered_pula_update_uses_the_validated_farmer_id(monkeypatch):
     from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
 
-    from openg2p_registry_farmer_extension.ingestion_pipeline import worker_token
+    from openg2p_registry_farmer_extension.common import helper
 
     farmer = SimpleNamespace(internal_record_id="farmer-1", pula_id="ET-1")
     section = SimpleNamespace(register_id=pula_ingest.FARMER_REGISTER_ID,
@@ -70,7 +70,7 @@ def test_registered_pula_update_uses_the_validated_farmer_id(monkeypatch):
     session.get.return_value = section
     monkeypatch.setattr(pula_ingest, "check_coded_values", AsyncMock())
     monkeypatch.setattr(pula_ingest, "_refuse_pending", AsyncMock())
-    monkeypatch.setattr(worker_token, "service_token", AsyncMock(return_value="test-token"))
+    monkeypatch.setattr(helper, "service_token", AsyncMock(return_value="test-token"))
     create = AsyncMock(return_value=SimpleNamespace(change_request_id="change-1"))
     monkeypatch.setattr(G2PRegisterChangeRequestService, "get_component",
                         lambda: SimpleNamespace(create_change_request=create))
@@ -209,7 +209,7 @@ def test_a_land_without_a_land_id_is_refused_not_added_again_on_each_update():
 
 
 def test_a_new_land_is_a_form_row_of_the_farmer_looked_up_in_nrlais(monkeypatch):
-    from openg2p_registry_farmer_extension import land_lookup
+    from openg2p_registry_farmer_extension.external_integrations.nrlais import lookup as land_lookup
     from openg2p_registry_farmer_extension.register_domain.models import G2PIntakeFormLand
 
     asked = []
@@ -235,7 +235,7 @@ def test_a_new_land_is_a_form_row_of_the_farmer_looked_up_in_nrlais(monkeypatch)
 
 
 def test_a_land_update_on_a_draft_changes_one_land_and_adds_another(monkeypatch):
-    from openg2p_registry_farmer_extension import land_lookup
+    from openg2p_registry_farmer_extension.external_integrations.nrlais import lookup as land_lookup
 
     farmer_row = SimpleNamespace(internal_record_id="F-1", pula_id="ET-1")
     form = SimpleNamespace(submission_id="S-1", application_reference="APP-1", approval_status="PENDING")

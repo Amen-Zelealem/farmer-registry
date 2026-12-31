@@ -295,8 +295,8 @@ class HouseholdCheckedIntakeFormDataService(DirectApprovalClosed, RequiredFields
             await self.refuse_unsubmittable(submission, register_definition, problems, session)
         if worker:
             # The ingestion worker finalizes without a user; its own client
-            # token starts the approval workflow (ingestion_pipeline/worker_token.py).
-            from ...ingestion_pipeline.worker_token import service_token
+            # token starts the approval workflow (common/helper.py).
+            from ...common.helper import service_token
 
             token = await service_token()
             if token:

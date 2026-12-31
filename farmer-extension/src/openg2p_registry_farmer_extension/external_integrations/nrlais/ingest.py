@@ -14,7 +14,6 @@ from typing import Any, Awaitable, Callable
 
 from fastapi.responses import JSONResponse
 from openg2p_fastapi_common.context import component_registry, get_async_session_maker
-from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from openg2p_registry_core.models import (
     G2PIntakeFormSubmission,
     G2PRegisterSection,
@@ -29,29 +28,29 @@ from openg2p_registry_core.services.g2p_register_change_request_service import (
 )
 from sqlalchemy import func, select, text
 
-from ..awe_change_source import REGISTRY_SOURCE, marked
-from ..register_domain.derived import hectares
-from ..register_domain.services.intake_datetimes import datetime_value
-from . import NRLAIS_DATA_MODEL
-from .signed_ingest import SignedIngestService
-from .form_values import InvalidFormValue, check_coded_values
-from .worker_token import service_token
+from ...awe_change_source import REGISTRY_SOURCE, marked
+from ...register_domain.derived import hectares
+from ...register_domain.services.intake_datetimes import datetime_value
+from ...ingestion_pipeline import NRLAIS_DATA_MODEL
+from ...ingestion_pipeline.signed_ingest import SignedIngestService
+from ...common.helper import (
+    INTAKE_FORM_PREFIX,
+    InvalidFormValue,
+    InvalidNrlaisMessage,
+    _invalid,
+    check_coded_values,
+    check_size,
+    payload_of,
+)
+from ...common.helper import service_token
 
 NRLAIS_ACTOR = "NRLAIS Land Service"
 _logger = logging.getLogger("g2p-partner-service")
 
 LAND_SECTION = "farmer_lands"
-# The correlation id of a message saved on a form, in place of a change request's id.
-INTAKE_FORM_PREFIX = "intake-form:"
 MAX_ROWS = 50
-# A whole signed envelope, serialized. A parcel shape is the only large value.
-MAX_MESSAGE_BYTES = 1024 * 1024
 MAX_SHAPE_BYTES = 256 * 1024
 MAX_TEXT = 100
-
-
-class InvalidNrlaisMessage(ValueError):
-    pass
 
 
 def _text(name, value):
@@ -107,16 +106,6 @@ SECTIONS = {
 }
 
 
-def check_size(envelope: Any) -> None:
-    """Refuse an envelope larger than MAX_MESSAGE_BYTES, before any other work on it."""
-    try:
-        size = len(json.dumps(envelope, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
-    except (TypeError, ValueError):
-        raise InvalidNrlaisMessage("NRLAIS message: the body is not JSON") from None
-    if size > MAX_MESSAGE_BYTES:
-        raise InvalidNrlaisMessage(f"NRLAIS message: the body is larger than {MAX_MESSAGE_BYTES} bytes")
-
-
 @dataclass(frozen=True)
 class NrlaisChange:
     farmer_internal_record_id: str
@@ -127,17 +116,6 @@ class NrlaisChange:
     @property
     def record_ids(self) -> list[str]:
         return [row["internal_record_id"] for row in self.rows]
-
-
-def payload_of(envelope: Any) -> Any:
-    """The change: the only record of the DCI message, search_response[0].data.reg_records[0]."""
-    try:
-        (response,) = envelope["body"]["message"]["search_response"]
-        (record,) = response["data"]["reg_records"]
-    except (KeyError, TypeError, ValueError):
-        raise InvalidNrlaisMessage(
-            "NRLAIS message: send one record in message.search_response[0].data.reg_records") from None
-    return record
 
 
 def parse_change(payload: Any) -> NrlaisChange:
@@ -184,10 +162,6 @@ def set_land_values(land: Any, row: dict[str, Any], columns: Any) -> None:
                 value = json.loads(value)
             setattr(land, key, datetime_value(value, columns[key]))
     land.area_in_hectare = hectares(land.land_size, land.unit)
-
-
-def _invalid(message: str) -> G2PRegistryException:
-    return G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
 
 
 class NrlaisIngestService(SignedIngestService):
@@ -245,7 +219,7 @@ class NrlaisIngestService(SignedIngestService):
         missing = sorted(set(change.record_ids) - set(found))
         if not missing:
             return None
-        from ..register_domain.models import G2PIntakeFormLand
+        from ...register_domain.models import G2PIntakeFormLand
 
         on_forms = (
             select(G2PIntakeFormLand, G2PIntakeFormSubmission)

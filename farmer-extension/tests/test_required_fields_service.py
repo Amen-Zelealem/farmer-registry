@@ -211,7 +211,7 @@ def _service(monkeypatch, problems):
     monkeypatch.setattr(hi, "check_farmer_submission", farmer_checks)
     monkeypatch.setattr(hi.G2PFarmerIntakeFormDataService, "finalize_submission_with_session",
                         platform_finalize, raising=False)
-    monkeypatch.setattr("openg2p_registry_farmer_extension.ingestion_pipeline.worker_token.service_token", no_token)
+    monkeypatch.setattr("openg2p_registry_farmer_extension.common.helper.service_token", no_token)
     return service, submission, calls
 
 

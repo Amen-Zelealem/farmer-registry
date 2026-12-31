@@ -4,15 +4,15 @@ The Pula import service's update endpoint sends every update through the Partner
 (PULA_TO_FARMER_INTAKE, one section per signed message; docs/pula-intake.md):
 
 - named by functional_record_id, a registered farmer: done here, at once, as nidp_ingest.py and
-  nrlais_ingest.py make theirs: one change request of all the section's rows, created by
-  PULA_ACTOR with its AWE workflow started (worker_token.py), so the section's approval policy
+  nrlais/ingest.py make theirs: one change request of all the section's rows, created by
+  PULA_ACTOR with its AWE workflow started (common/helper.py), so the section's approval policy
   decides it. A phone or land the farmer has (matched by phone number, land id) is changed, any
   other is added; one without a phone number or land id is refused. The platform's own change request worker cannot do this: it keeps only the
   first row, as an update of the farmer, created by "system" with no workflow. The answer's
   correlation id is the change request's id;
 - named by its Mavuno id (pula_id) or a national ID (foundational_id, the FAN; fin; rid),
   a farmer whose form is a draft or awaiting approval: done here, at once,
-  as nrlais_ingest.py saves NRLAIS values on a form. The values are written on the form's
+  as nrlais/ingest.py saves NRLAIS values on a form. The values are written on the form's
   rows; there is no change request, as the form's own approval covers them. The answer's
   correlation id is INTAKE_FORM_PREFIX + the form's submission id.
 
@@ -34,7 +34,7 @@ the update fails as a temporary error, for the sender to retry.
 
 A field the form has no column for is dropped with a warning, as the platform's own save
 drops it; a field a partner may not set (PROTECTED) is refused. A land's NRLAIS result is
-dropped before either (prepare_update; land_lookup.py): only NRLAIS writes it.
+dropped before either (prepare_update; nrlais/lookup.py): only NRLAIS writes it.
 """
 import asyncio
 import logging
@@ -55,12 +55,13 @@ from sqlalchemy import Date, func, select, text
 
 from ..awe_change_source import REGISTRY_SOURCE
 from . import PULA_ACTOR, PULA_DATA_MODEL
-from .documents import store_documents
-from .farmer_id import FARMER_ID_FORMAT, is_farmer_id
-from .form_values import check_coded_values
-from .nidp_ingest import NidpIngestService, _refuse_pending
-from .nrlais_ingest import INTAKE_FORM_PREFIX, InvalidNrlaisMessage, _invalid, check_size, payload_of
-from .signed_ingest import _message
+from ..common.helper import store_documents
+from ..common.helper import FARMER_ID_FORMAT, is_farmer_id
+from ..common.helper import check_coded_values
+from .nidp_ingest import NidpIngestService
+from ..common.helper import _refuse_pending
+from ..common.helper import INTAKE_FORM_PREFIX, InvalidNrlaisMessage, _invalid, check_size, payload_of
+from ..common.helper import _message
 from ..register_domain.derived import hectares
 from ..register_domain.services.intake_datetimes import datetime_value
 
@@ -201,9 +202,9 @@ CODED_REGISTER = {"farmer_phones": None, "farmer_lands": "Land"}
 
 async def add_lands(rows: list[dict], form, farmer, message_id: str | None, session) -> list[tuple[Any, dict]]:
     """New land rows on the form for `rows`, linked to the farmer and looked up in NRLAIS as a new
-    farmer's lands are (land_lookup.enrich_lands, which never raises): (form land, values) pairs,
+    farmer's lands are (nrlais.lookup.enrich_lands, which never raises): (form land, values) pairs,
     the values to set on it. The rows' own values have been checked (column_values)."""
-    from ..land_lookup import enrich_lands
+    from ..external_integrations.nrlais.lookup import enrich_lands
     from ..register_domain.models import G2PIntakeFormLand
 
     lands = {"farmer_lands": [{**row, "internal_record_id": str(uuid.uuid4())} for row in rows]}
@@ -334,8 +335,8 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
     )
 
     from .enricher_services.g2p_farmer_enricher_services import prepare_update
-    from .worker_token import service_token
-    from ..land_lookup import enrich_lands
+    from ..common.helper import service_token
+    from ..external_integrations.nrlais.lookup import enrich_lands
     from ..register_domain.models import G2PRegisterFarmer, G2PRegisterFarmerPhone, G2PRegisterLand
 
     name, rows, source = prepare_update(record)
@@ -378,7 +379,7 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
         raise InvalidPulaUpdate(f"Pula update {name}: the section is on no tab of the farmer")
 
     sections = {name: rows}
-    if name == "farmer_lands":  # as a new farmer's lands are (land_lookup.py); never raises
+    if name == "farmer_lands":  # as a new farmer's lands are (nrlais/lookup.py); never raises
         await asyncio.to_thread(enrich_lands, sections, "PULA", message_id)
     rows = store_documents(sections, session, PULA_ACTOR)[name]
     payload = ChangeRequestRequestPayload(

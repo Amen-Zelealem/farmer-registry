@@ -10,7 +10,8 @@ from openg2p_registry_core.models.enum import ChangeRequestSourceEnum
 from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
 
 from openg2p_registry_farmer_extension import nidp_lookup
-from openg2p_registry_farmer_extension.ingestion_pipeline import actor, nidp_ingest, nrlais_ingest
+from openg2p_registry_farmer_extension.ingestion_pipeline import actor, nidp_ingest
+from openg2p_registry_farmer_extension.external_integrations.nrlais import ingest as nrlais_ingest
 from openg2p_registry_farmer_extension.ingestion_pipeline.enricher_services import (
     g2p_farmer_enricher_services as sections,
 )

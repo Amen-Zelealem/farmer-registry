@@ -329,9 +329,9 @@ logo) and the sample data are checked out from OAN `openg2p-data` at one pinned
 
 ## NRLAIS land lookup on intake
 
-The ODK and Pula enrichers fill a new farmer's lands from NRLAIS (`land_lookup.py`):
+The ODK and Pula enrichers fill a new farmer's lands from NRLAIS (`nrlais/lookup.py`):
 
-1. Ask NRLAIS directly (`nrlais_client.py`). A parcel, or "no such parcel", is used as it is.
+1. Ask NRLAIS directly (`nrlais/client.py`). A parcel, or "no such parcel", is used as it is.
 2. Any other result (timeout, 401, 429, 5xx, time used up) sends that land and those after it to the
    land service, `POST /v1/lookups`.
 3. Lands still pending stay as entered; the land service updates them after approval.
@@ -348,7 +348,7 @@ It never fails an intake. Set on the Celery worker:
 
 ### Validate in the Lands table
 
-The Lands table has an Actions column with a Validate button (`land_validate.py`,
+The Lands table has an Actions column with a Validate button (`nrlais/validate.py`,
 `POST /oan/lands/validate` on the staff API, permission `changeRequest:create`). It looks the land
 up as above, then saves the answer the way the land service's NRLAIS messages are saved
 (`NrlaisIngestService.save_change`):
@@ -367,7 +367,7 @@ The staff API runs no enricher, so an intake entered and submitted in the staff 
 without the NRLAIS and Fayda lookups. Two tasks scheduled by beat on the Celery worker pick these
 intakes up (`worker.py`):
 
-- `land_recheck.py`, every minute: **every land on a form with a Land ID and no `nrlais_status`**,
+- `nrlais/recheck.py`, every minute: **every land on a form with a Land ID and no `nrlais_status`**,
   draft or awaiting approval (submitted first), whatever its source. Each is looked up as Validate
   does, and a found or not-found answer is saved on the form as NRLAIS's messages are
   (`NrlaisIngestService._save_on_form`); the form's own approval covers it. Lands of the register,
@@ -394,8 +394,8 @@ of any change request the registry did not make (`derivations.keep_registry_resu
 ### Who writes a land's NRLAIS result
 
 `nrlais_status`, `nrlais_checked_at`, `shape_type` and `shape_coordinates_json` say what NRLAIS answered
-for the land's Land ID, and only the registry's NRLAIS code writes them (`land_lookup.py`): the
-enrichers' lookup, NRLAIS's messages, Validate and `land_recheck.py`. They are taken out of:
+for the land's Land ID, and only the registry's NRLAIS code writes them (`nrlais/lookup.py`): the
+enrichers' lookup, NRLAIS's messages, Validate and `nrlais/recheck.py`. They are taken out of:
 
 - a partner's land rows, Pula's form and change request updates included, before the lookup;
 - a land saved on a form by staff or a file import (the worker saving an enriched intake keeps them);
@@ -407,7 +407,7 @@ API never sets that field, and the platform's partner worker makes its `PARTNER`
 so `made_by_registry` cannot be claimed by a caller the way `created_by` or `source_partner_id` can.
 
 A land given another Land ID loses its result, as it was another parcel's: on a form when it is saved,
-in the register when the change request is approved. On a form `land_recheck.py` looks it up again
+in the register when the change request is approved. On a form `nrlais/recheck.py` looks it up again
 within a minute or so, as it does every land added there; in the register the land service's sweep or
 Validate does.
 Other edits (size, unit, remark) keep NRLAIS's result and are not overwritten by it.

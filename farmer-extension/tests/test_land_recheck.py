@@ -2,8 +2,8 @@
 import asyncio
 
 import pytest
-from openg2p_registry_farmer_extension import land_recheck
-from openg2p_registry_farmer_extension.land_lookup import Land
+from openg2p_registry_farmer_extension.external_integrations.nrlais import recheck as land_recheck
+from openg2p_registry_farmer_extension.external_integrations.nrlais.lookup import Land
 
 ENV = {'OAN_LAND_LOOKUP_ENABLED': 'true'}
 FOUND = {'nrlais_status': 'valid', 'land_size': 1250, 'unit': 'SQUARE_METER'}
@@ -123,7 +123,7 @@ def test_a_land_approved_meanwhile_is_left_to_the_land_service():
 
 
 def test_the_answer_is_saved_on_the_form_only(monkeypatch):
-    from openg2p_registry_farmer_extension.ingestion_pipeline import nrlais_ingest
+    from openg2p_registry_farmer_extension.external_integrations.nrlais import ingest as nrlais_ingest
 
     calls = []
 

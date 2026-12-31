@@ -400,7 +400,7 @@ async def _name_kebele(record: dict) -> None:
 
 async def keep_registry_results(change_request, session, fields) -> None:
     """Drop `fields` (a land's NRLAIS result, a farmer's Fayda status) from a change request the
-    registry did not make: only its NRLAIS and NIDP code write them (land_lookup.py,
+    registry did not make: only its NRLAIS and NIDP code write them (nrlais/lookup.py,
     nidp_lookup.py). A Staff API caller chooses created_by and source_partner_id, not
     change_request_source (awe_change_source.made_by_registry)."""
     from ...awe_change_source import made_by_registry
@@ -420,8 +420,8 @@ async def keep_registry_results(change_request, session, fields) -> None:
 
 async def clear_stale_nrlais(change_request, session) -> None:
     """A land of the register given another Land ID loses its NRLAIS result, which was another
-    parcel's (land_lookup.py); Validate or the land service looks it up again."""
-    from ...land_lookup import stale_in_register
+    parcel's (nrlais/lookup.py); Validate or the land service looks it up again."""
+    from ...external_integrations.nrlais.lookup import stale_in_register
 
     payload, records = await _payload_records(change_request, session)
     if records and await stale_in_register(records, session):
@@ -438,7 +438,7 @@ class LandDerivations(Derivations):
 
     async def pre_approve(self, change_request, session):
         await self.derive_payload(change_request, session)
-        from ...land_lookup import NRLAIS_RESULT
+        from ...external_integrations.nrlais.lookup import NRLAIS_RESULT
 
         await keep_registry_results(change_request, session, NRLAIS_RESULT)
         await clear_stale_nrlais(change_request, session)

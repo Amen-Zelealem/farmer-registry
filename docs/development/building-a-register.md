@@ -352,10 +352,10 @@ farmer-extension/
     │                          #   migrations, run by run_data_migrations()
     │                          #   in app.py, each in its own transaction,
     │                          #   failures logged and skipped (not fatal)
-    └── awe_proxy.py, land_validate.py, household_roster_head.py,
+    └── awe_proxy.py, nrlais/validate.py, household_roster_head.py,
         history_change_request_source.py, history_without_change_request.py,
-        nidp_lookup.py, nrlais_client.py, fayda_recheck.py, land_lookup.py,
-        land_recheck.py, farmer_notice_publish.py, fr_id_republish.py,
+        nidp_lookup.py, nrlais/client.py, fayda_recheck.py, nrlais/lookup.py,
+        nrlais/recheck.py, farmer_notice_publish.py, fr_id_republish.py,
         import_file_upload.py, runtime.py, worker.py, schema_compat.py
                                    # top-level modules; most expose an
                                    # install() hook wired up individually in

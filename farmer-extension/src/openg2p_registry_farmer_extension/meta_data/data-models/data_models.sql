@@ -72,7 +72,7 @@ ON CONFLICT ("data_model_id") DO UPDATE SET
     "pattern_for_data_model" = EXCLUDED."pattern_for_data_model",
     "is_active" = EXCLUDED."is_active";
 
--- Partner API data model for NRLAIS land change requests (ingestion_pipeline/nrlais_ingest.py).
+-- Partner API data model for NRLAIS land change requests (nrlais/ingest.py).
 -- The message is DCI-shaped: "signature", "header" and "message", with the one
 -- record in message.search_response[0].data.reg_records[0]. It keeps its own data
 -- model because the DCI one does not verify signatures. The rows are upserted, so

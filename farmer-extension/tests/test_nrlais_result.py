@@ -1,4 +1,4 @@
-"""A land's NRLAIS result is written by NRLAIS alone, and a new Land ID clears it (land_lookup.py)."""
+"""A land's NRLAIS result is written by NRLAIS alone, and a new Land ID clears it (nrlais/lookup.py)."""
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -11,8 +11,10 @@ from openg2p_registry_core.schemas import ChangePayload, ChangeRequestRequestPay
 from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
 from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
 
-from openg2p_registry_farmer_extension import land_lookup
-from openg2p_registry_farmer_extension.ingestion_pipeline import actor, nrlais_ingest, pula_ingest, worker_token
+from openg2p_registry_farmer_extension.external_integrations.nrlais import lookup as land_lookup
+from openg2p_registry_farmer_extension.ingestion_pipeline import actor, pula_ingest
+from openg2p_registry_farmer_extension.external_integrations.nrlais import ingest as nrlais_ingest
+from openg2p_registry_farmer_extension.common import helper
 from openg2p_registry_farmer_extension.ingestion_pipeline.enricher_services import (
     g2p_farmer_enricher_services as sections,
 )
@@ -181,7 +183,7 @@ def test_a_pula_land_update_keeps_only_what_the_lookup_gave(monkeypatch):
     monkeypatch.setattr(pula_ingest, "check_coded_values", AsyncMock())
     monkeypatch.setattr(pula_ingest, "_refuse_pending", AsyncMock())
     monkeypatch.setattr(pula_ingest, "store_documents", lambda value, *args: value)
-    monkeypatch.setattr(worker_token, "service_token", AsyncMock(return_value="token"))
+    monkeypatch.setattr(helper, "service_token", AsyncMock(return_value="token"))
     looked_up = []
 
     def enrich(found, *args):

@@ -1,6 +1,6 @@
 """Partner API ingest for NIDP_FAYDA_UPDATE: the dedup service's Fayda result for a farmer.
 
-One signed message, once per message id, in the way nrlais_ingest.py takes NRLAIS lands:
+One signed message, once per message id, in the way nrlais/ingest.py takes NRLAIS lands:
 the farmer must still have the ID that was checked and the FAN must not be another
 farmer's. The Fayda status fields are written on the farmer; the profile values become
 one change request per section (nidp_message.route), which AWE approves at once and keeps in
@@ -8,7 +8,7 @@ its history (awe_change_source.py, 61_partner_auto_approve.sql). The answer's
 correlation id is the change request ids, comma separated ("" when nothing needed approval).
 
 A farmer still on a draft or pending form (save_on_form) takes the result on the form instead,
-as nrlais_ingest.py saves NRLAIS values there: profile and status values together, the photo
+as nrlais/ingest.py saves NRLAIS values there: profile and status values together, the photo
 when the form has none; the form's own approval covers them. The answer is INTAKE_FORM_PREFIX
 + the form's submission id.
 """
@@ -17,7 +17,7 @@ import uuid
 from datetime import date, datetime
 
 from openg2p_fastapi_common.context import component_registry, get_async_session_maker
-from openg2p_registry_core.models import G2PRegisterChangeRequest, IncomingRawData, IncomingRawDataPayload
+from openg2p_registry_core.models import IncomingRawData, IncomingRawDataPayload
 from openg2p_registry_core.models.enum import ApprovalStatusEnum, ProcessStatusEnum
 from openg2p_registry_core.schemas import ChangePayload, ChangeRequestRequestPayload
 from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
@@ -28,8 +28,8 @@ from sqlalchemy import func, select, text
 
 from ..awe_change_source import REGISTRY_SOURCE, marked
 from . import NIDP_DATA_MODEL
-from .documents import store_document
-from .worker_token import service_token
+from ..common.helper import store_document
+from ..common.helper import service_token
 from .nidp_message import (
     CLEARED_WITH_BIRTH_DATE,
     PHOTO_FIELD,
@@ -39,7 +39,8 @@ from .nidp_message import (
     payload_of,
     route,
 )
-from .nrlais_ingest import INTAKE_FORM_PREFIX, NrlaisIngestService, _invalid, check_size
+from ..common.helper import INTAKE_FORM_PREFIX, _invalid, _refuse_pending, check_size
+from ..external_integrations.nrlais.ingest import NrlaisIngestService
 
 NIDP_ACTOR = "National ID Dedup Service"
 FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
@@ -217,20 +218,6 @@ async def save_on_form(result, session) -> str:
          **{f"v_{key}": value for key, value in values.items() if key in columns}})
     return f"{INTAKE_FORM_PREFIX}{submission_id}"
 
-
-async def _refuse_pending(record: str, section_ids: list[str], session, what: str = "NIDP message") -> None:
-    """A section with a pending change request takes no other; refuse before creating any.
-    Also used for Pula updates (pula_ingest.py); `what` begins the message."""
-    if not section_ids:
-        return
-    pending = (await session.execute(
-        select(G2PRegisterChangeRequest.section_id).where(
-            G2PRegisterChangeRequest.internal_record_id == record,
-            G2PRegisterChangeRequest.section_id.in_(section_ids),
-            G2PRegisterChangeRequest.approval_status == ApprovalStatusEnum.PENDING.value))).scalars().all()
-    if pending:
-        raise _invalid(f"{what}: change request pending for {', '.join(sorted(set(pending)))}; "
-                       "send again once it is decided")
 
 async def _write_status(result, session) -> None:
     columns = set((await session.execute(text(COLUMNS_SQL), {"table": "g2p_register_farmers"})).scalars().all())

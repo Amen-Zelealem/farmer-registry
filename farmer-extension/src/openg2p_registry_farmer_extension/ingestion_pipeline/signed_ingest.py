@@ -19,6 +19,7 @@ from openg2p_registry_core.models import IncomingRawData, IncomingRawDataPayload
 from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
 from sqlalchemy import func, select
 
+from ..common.helper import _message
 from . import ODK_DATA_MODEL, SIGNED_DATA_MODELS
 from ..odk.members import additional_farmers, claims_to_be_additional
 from .signature import InvalidPartnerSignature, verify_partner_signature
@@ -157,11 +158,6 @@ def member_envelopes(envelope) -> list[dict]:
         copy["body"]["message"] = {**message, "payload": farmer}
         made.append(copy)
     return made
-
-
-def _message(envelope):
-    body = envelope.get("body") if isinstance(envelope, dict) else None
-    return body.get("message") if isinstance(body, dict) else None
 
 
 def install() -> SignedIngestService:

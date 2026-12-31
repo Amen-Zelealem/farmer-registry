@@ -2,7 +2,7 @@
 served by the staff API as POST /oan/lands/validate.
 
 1. Look it up as a new intake's lands are: NRLAIS directly, then the land service
-   (land_lookup.enrich_lands).
+   (nrlais.lookup.enrich_lands).
 2. Save a found or not-found answer as the land service's NRLAIS messages are saved
    (NrlaisIngestService.save_change): on a form still draft or awaiting approval, whose own
    approval covers it; for a land of the register, as a change request in the staff user's name.
@@ -25,8 +25,8 @@ from openg2p_registry_core.helpers.auth_token import bearer_from_request, reques
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
-# Land and look_up live in land_lookup.py, so the worker's land_recheck.py can use them too.
-from .land_lookup import Land, _enabled, look_up  # noqa: F401 - Land is part of this module's API
+# Land and look_up live in nrlais/lookup.py, so the worker's nrlais/recheck.py can use them too.
+from .lookup import Land, _enabled, look_up  # noqa: F401 - Land is part of this module's API
 
 _logger = logging.getLogger("oan-land-validate")
 
@@ -56,7 +56,7 @@ class Result:
 
 async def find_land(session, land_record_id: str) -> Land:
     """The land, as the land service lists it: active in the register, or complete on a form
-    awaiting approval (land_candidates.sql)."""
+    awaiting approval (nrlais/candidates.sql)."""
     row = (await session.execute(text(
         "SELECT land_internal_record_id, farmer_internal_record_id, land_id, farmer_id, "
         "farmer_geo_code_hierarchy_json FROM oan_land_enrichment_candidates "
@@ -74,9 +74,11 @@ async def validate(land_record_id: str, *, staff_name: str, bearer_token: str | 
     from openg2p_fastapi_common.context import get_async_session_maker
     from openg2p_registry_core.errors import G2PRegistryException
 
-    from .ingestion_pipeline.nrlais_ingest import (
+    from ...common.helper import (
         INTAKE_FORM_PREFIX,
         InvalidNrlaisMessage,
+    )
+    from .ingest import (
         NrlaisIngestService,
         parse_change,
     )

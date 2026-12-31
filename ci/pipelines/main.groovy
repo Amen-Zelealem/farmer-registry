@@ -119,6 +119,26 @@ def call() {
                     script { currentBuild.description = 'Prod runs ' + env.IMAGE_TAG }
                 }
             }
+            stage('Connector prod') {
+                // The ODK connector beside the registry just deployed: oan-helm's ATI connector release (images pinned there,
+                // ci/deploy/connector-prod.sh), then the definitions in helm/environments/prod/farmer-connector-definitions.yaml.
+                // On the controller for the same reason as the deploy. A failure leaves the registry running and the build
+                // UNSTABLE, so the chart is still published.
+                agent { label 'ati-prod-deploy' }
+                options { timeout(time: 30, unit: 'MINUTES') }
+                steps {
+                    checkout scm
+                    catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                        withCredentials([file(credentialsId: 'prod-farmer-kubeconfig', variable: 'KUBECONFIG')]) {
+                            sh '''
+                                set -eu
+                                bash ci/deploy/connector-prod.sh
+                                bash ci/deploy/connector-definitions.sh prod
+                            '''
+                        }
+                    }
+                }
+            }
             stage('Publish chart') {
                 // After the deploy (a failed deploy fails the build, so this never runs for it): add the archive to
                 // oan-helm repository/main/. If publishing fails the stage is UNSTABLE; prod already runs the build.

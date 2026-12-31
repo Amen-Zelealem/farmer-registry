@@ -1,0 +1,33 @@
+# Connector definitions of the farmer-registry-connector release on prod (ATI's oan-cluster, namespace farmer), applied by
+# the farmer-connector-definitions release (helm/farmer-connector-definitions) after every main build's connector deploy
+# (ci/deploy/connector-prod.sh). Git is the source of truth: each deploy creates or PATCHes these rows by name. Secret
+# values are never here; they are named and read from Kubernetes Secrets.
+#
+# Before the first run, once, by a cluster admin (not Helm, never in Git):
+#   - Secret farmer/farmer-odk-central-credentials, keys email and password: the ODK Central account below.
+#   - scripts/operations/connector/definitions-rbac.yaml: the definitions Job reads commons/registry-connector.
+adminAuth:
+  tokenUrl: https://keycloak-oan.ati.gov.et/realms/staff/protocol/openid-connect/token
+definitions:
+  # ATI's ODK Central for the farmer profile (not the commons-services odk-central-oan). Project 1 "Farmer Profile"
+  # serves farmer_profile (2.4.4 on 2026-12-31); project 2 is ATI's production test copy and is not read.
+  - name: Farmer Registry - ODK Central Ingestion
+    platform: odk_central
+    transport_type: odk_central
+    data_model_mnemonic: ODK_TO_FARMER_INTAKE
+    g2p_sender_id: farmer-partner
+    g2p_register_mnemonic: Farmer
+    auth_type: odk_session
+    paused: false
+    auth_secret_from:
+      email: {secret: farmer-odk-central-credentials, key: email}
+      password: {secret: farmer-odk-central-credentials, key: password}
+    source_config:
+      base_url: https://odk-dashboard-fp.ati.gov.et
+      project_id: 1
+      form_id: farmer_profile
+      resolve_nav_links: true
+      strict_incremental: false
+      poll_interval_seconds: 30
+      target_url: http://farmer-registry-partner-api:8000/partner/ingest_data
+      target_headers: {partner-id: farmer-partner, Content-Type: application/json}

@@ -156,7 +156,7 @@ def test_main_builds_deploys_on_the_controller_and_publishes_after_the_deploy():
     p = (ROOT / "ci/pipelines/main.groovy").read_text(encoding="utf-8")
     assert "env.BRANCH_NAME != 'main' || env.CHANGE_ID" in p
     order = ["stage('Test')", "stage('Checks green')", "stage('Build')", "stage('Publish images')",
-             "stage('Package chart')", "stage('Deploy prod')", "stage('Publish chart')"]
+             "stage('Package chart')", "stage('Deploy prod')", "stage('Connector prod')", "stage('Publish chart')"]
     assert [p.index(s) for s in order] == sorted(p.index(s) for s in order)
     deploy = p.split("stage('Deploy prod')", 1)[1].split("stage('Publish chart')", 1)[0]
     assert "agent { label 'ati-prod-deploy' }" in deploy and "credentialsId: 'prod-farmer-kubeconfig'" in deploy

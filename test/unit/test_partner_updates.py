@@ -4,12 +4,14 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PIPELINE = ROOT / "farmer-extension/src/openg2p_registry_farmer_extension/ingestion_pipeline"
+EXT = ROOT / "farmer-extension/src/openg2p_registry_farmer_extension"
+PIPELINE = EXT / "ingestion_pipeline"
+NRLAIS = EXT / "external_integrations/nrlais"
 
 
-@pytest.mark.parametrize("path", ["nrlais_ingest.py", "nidp_ingest.py"])
+@pytest.mark.parametrize("path", [NRLAIS / "ingest.py", PIPELINE / "nidp_ingest.py"])
 def test_each_partner_change_request_starts_awe(path):
-    source = (PIPELINE / path).read_text(encoding="utf-8")
+    source = path.read_text(encoding="utf-8")
     assert "bearer_token=await token()" in source or "bearer_token=await service_token()" in source
     assert "_approve_change_request_core" not in source and "update_mode" not in source
 
@@ -19,12 +21,12 @@ def test_update_mode_is_gone():
 
 
 def test_staff_land_validation_keeps_its_approval():
-    land_validate = PIPELINE.parent / "land_validate.py"
-    assert "direct" not in land_validate.read_text(encoding="utf-8").split("save_change(", 1)[1].split(")", 1)[0]
+    land_validate = NRLAIS / "validate.py"
+    assert "direct" not in land_validate.read_text(encoding="utf-8").split("update_land_information(", 1)[1].split(")", 1)[0]
 
 
 def test_pula_form_updates_take_the_nidp_services_place_after_it():
-    runtime = (PIPELINE.parent / "runtime.py").read_text(encoding="utf-8")
+    runtime = (EXT / "runtime.py").read_text(encoding="utf-8")
     assert runtime.index("install_nidp()") < runtime.index("install_pula_form_updates()")
     pula = (PIPELINE / "pula_ingest.py").read_text(encoding="utf-8")
     assert "class PulaIngestService(NidpIngestService)" in pula

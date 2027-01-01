@@ -113,7 +113,7 @@ class EnricherRefusesKnownFarmersTests(unittest.TestCase):
         session = MagicMock()
         session.execute.return_value.first.return_value = ('FR-1', 'uuid-1')
         with patch('openg2p_registry_core.helpers.document.get_document_handler', lambda: handler), \
-                patch.object(enricher, 'enrich_lands') as lands, patch.object(enricher, 'enrich_fayda') as fayda:
+                patch.object(enricher, 'enrich_land') as lands, patch.object(enricher, 'enrich_fayda') as fayda:
             with self.assertRaisesRegex(ValueError, 'already registered as farmer FR-1'):
                 enricher.G2PDciFarmerCreateEnricherService().enrich(
                     message(farmer_photo=[{'record_image_document_id': photo}]), session)
@@ -124,7 +124,7 @@ class EnricherRefusesKnownFarmersTests(unittest.TestCase):
 
     def test_the_pula_id_of_the_identity_row_is_the_one_looked_up(self):
         with patch.object(enricher, 'refuse_known_farmer') as refuse, \
-                patch.object(enricher, 'enrich_lands'), patch.object(enricher, 'enrich_fayda'):
+                patch.object(enricher, 'enrich_land'), patch.object(enricher, 'enrich_fayda'):
             out = enricher.G2PDciFarmerCreateEnricherService().enrich(message('ET-42'), MagicMock())
         session, connector, pula_id = refuse.call_args.args
         self.assertEqual((connector, pula_id), (PULA, 'ET-42'))

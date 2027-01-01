@@ -17,7 +17,7 @@ def install():
         install_record_image_url_resolution,
     )
     from .ingestion_pipeline import install as install_partner_ingest
-    from .ingestion_pipeline.nrlais_ingest import install as install_nrlais
+    from .external_integrations.nrlais.ingest import install as install_nrlais
     from .ingestion_pipeline.nidp_ingest import install as install_nidp
     from .ingestion_pipeline.pula_ingest import install as install_pula_form_updates
     from .household_roster_head import install as install_household_roster_head

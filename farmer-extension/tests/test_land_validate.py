@@ -1,4 +1,4 @@
-"""The Lands table's Validate button (land_validate.py): look up, then save on the form or as a
+"""The Lands table's Validate button (nrlais/validate.py): look up, then save on the form or as a
 change request, which AWE approves at once."""
 import asyncio
 import json
@@ -11,9 +11,13 @@ import pytest
 pytest.importorskip("openg2p_registry_core")
 
 from openg2p_registry_core.errors import G2PRegistryException
-from openg2p_registry_farmer_extension import land_lookup, land_validate, nrlais_client
-from openg2p_registry_farmer_extension.ingestion_pipeline import nrlais_ingest
-from openg2p_registry_farmer_extension.ingestion_pipeline.nrlais_ingest import parse_change
+from openg2p_registry_farmer_extension.external_integrations.nrlais import (
+    client as nrlais_client,
+    land_data_enrichment as enrichment,
+    validate as land_validate,
+)
+from openg2p_registry_farmer_extension.external_integrations.nrlais import ingest as nrlais_ingest
+from openg2p_registry_farmer_extension.external_integrations.nrlais.ingest import parse_change
 
 LAND = land_validate.Land("L1", "F1", "AM/01/0001", "FR-1", None)
 FOUND = {"nrlais_status": "valid", "nrlais_checked_at": "2026-12-12T08:00:00Z", "land_size": 18250.5,
@@ -39,8 +43,8 @@ def answer_with(monkeypatch, nrlais=None, service=None):
         status, body = nrlais(request) if nrlais else (503, {})
         return httpx.Response(status, json=body)
 
-    real = land_lookup.enrich_lands
-    monkeypatch.setattr(land_lookup, "enrich_lands",
+    real = enrichment.enrich_land
+    monkeypatch.setattr(enrichment, "enrich_land",
                         lambda *a, **k: real(*a, **{**k, "transport": httpx.MockTransport(handler)}))
 
 

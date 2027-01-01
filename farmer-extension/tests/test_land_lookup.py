@@ -1,4 +1,4 @@
-"""Tests for land_lookup.enrich_lands against a stub land service."""
+"""Tests for land_data_enrichment.enrich_land against a stub land service."""
 import asyncio
 import copy
 import json
@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 import httpx
-from openg2p_registry_farmer_extension import land_lookup
+from openg2p_registry_farmer_extension.external_integrations.nrlais import land_data_enrichment as enrichment
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -73,7 +73,7 @@ class Stub:
 
 def run(stub, value=None, env=ENV, source='ODK', message='odk-uuid:1'):
     value = sections() if value is None else value
-    return land_lookup.enrich_lands(value, source, message, env=env, transport=stub.transport())
+    return enrichment.enrich_land(value, source, message, env=env, transport=stub.transport())
 
 
 class RequestTests(unittest.TestCase):
@@ -105,9 +105,9 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(body['source'], 'PULA')
 
     def test_budget_is_capped_and_the_client_waits_two_seconds_longer(self):
-        self.assertEqual(land_lookup._budget({'OAN_LAND_LOOKUP_BUDGET_MS': '60000'}), 15000)
-        self.assertEqual(land_lookup._budget({'OAN_LAND_LOOKUP_BUDGET_MS': '10'}), 1000)
-        self.assertEqual(land_lookup._budget({'OAN_LAND_LOOKUP_BUDGET_MS': 'soon'}), 8000)
+        self.assertEqual(enrichment._budget({'OAN_LAND_LOOKUP_BUDGET_MS': '60000'}), 15000)
+        self.assertEqual(enrichment._budget({'OAN_LAND_LOOKUP_BUDGET_MS': '10'}), 1000)
+        self.assertEqual(enrichment._budget({'OAN_LAND_LOOKUP_BUDGET_MS': 'soon'}), 8000)
         stub = Stub(body=ALL_PENDING)
         run(stub)
         self.assertEqual(stub.requests[0].extensions['timeout']['read'], 10.0)
@@ -284,11 +284,11 @@ class FailureTests(unittest.TestCase):
 
 class MessageIdTests(unittest.TestCase):
     def test_message_id_from_the_envelope(self):
-        self.assertEqual(land_lookup.message_id_of({'ingest_message_id': 'a'}), 'a')
-        self.assertEqual(land_lookup.message_id_of({'message_id': 'b'}), 'b')
-        self.assertEqual(land_lookup.message_id_of({'header': {'message_id': 'c'}}), 'c')
-        self.assertIsNone(land_lookup.message_id_of({'payload': {}}))
-        self.assertIsNone(land_lookup.message_id_of(None))
+        self.assertEqual(enrichment.message_id_of({'ingest_message_id': 'a'}), 'a')
+        self.assertEqual(enrichment.message_id_of({'message_id': 'b'}), 'b')
+        self.assertEqual(enrichment.message_id_of({'header': {'message_id': 'c'}}), 'c')
+        self.assertIsNone(enrichment.message_id_of({'payload': {}}))
+        self.assertIsNone(enrichment.message_id_of(None))
 
 
 class EnricherWiringTests(unittest.TestCase):
@@ -297,10 +297,10 @@ class EnricherWiringTests(unittest.TestCase):
         odk = (src / 'odk/enricher.py').read_text(encoding='utf-8')
         dci = (src / 'ingestion_pipeline/enricher_services/g2p_farmer_enricher_services.py').read_text(encoding='utf-8')
         self.assertLess(odk.index('intake_sections(raw)'),
-                        odk.index('enrich_lands(raw["oan_intake_sections"], "ODK"'))
+                        odk.index('enrich_land(raw["oan_intake_sections"], "ODK"'))
         self.assertLess(dci.index('prepare_sections(deepcopy(data), household_of)'),
-                        dci.index('enrich_lands(sections, source'))
-        self.assertLess(dci.index('enrich_lands(sections, source'), dci.index('store_documents(sections'))
+                        dci.index('enrich_land(sections, source'))
+        self.assertLess(dci.index('enrich_land(sections, source'), dci.index('store_documents(sections'))
 
 
 if __name__ == '__main__':

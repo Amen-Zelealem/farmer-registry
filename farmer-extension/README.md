@@ -329,9 +329,9 @@ logo) and the sample data are checked out from OAN `openg2p-data` at one pinned
 
 ## NRLAIS land lookup on intake
 
-The ODK and Pula enrichers fill a new farmer's lands from NRLAIS (`land_lookup.py`):
+The ODK and Pula enrichers fill a new farmer's lands from NRLAIS (`enrich_land` in `nrlais/land_data_enrichment.py`):
 
-1. Ask NRLAIS directly (`nrlais_client.py`). A parcel, or "no such parcel", is used as it is.
+1. Ask NRLAIS directly (`nrlais/client.py`). A parcel, or "no such parcel", is used as it is.
 2. Any other result (timeout, 401, 429, 5xx, time used up) sends that land and those after it to the
    land service, `POST /v1/lookups`.
 3. Lands still pending stay as entered; the land service updates them after approval.
@@ -348,10 +348,10 @@ It never fails an intake. Set on the Celery worker:
 
 ### Validate in the Lands table
 
-The Lands table has an Actions column with a Validate button (`land_validate.py`,
+The Lands table has an Actions column with a Validate button (`nrlais/validate.py`,
 `POST /oan/lands/validate` on the staff API, permission `changeRequest:create`). It looks the land
 up as above, then saves the answer the way the land service's NRLAIS messages are saved
-(`NrlaisIngestService.save_change`):
+(`NrlaisIngestService.update_land_information`):
 
 - a land on a form still draft or awaiting approval: on the form, whose approval covers it;
 - a land of the register: a change request in the staff user's name from source
@@ -367,7 +367,7 @@ The staff API runs no enricher, so an intake entered and submitted in the staff 
 without the NRLAIS and Fayda lookups. Two tasks scheduled by beat on the Celery worker pick these
 intakes up (`worker.py`):
 
-- `land_recheck.py`, every minute: lands of forms submitted and awaiting approval, with a Land ID,
+- `nrlais/recheck.py`, every minute: lands of forms submitted and awaiting approval, with a Land ID,
   size and unit and no `nrlais_status` (`oan_land_enrichment_candidates`, record status `FINAL`).
   Each is looked up as Validate does, and a found or not-found answer is saved on the form
   (`NrlaisIngestService._save_on_form`). No answer, or Master Data down, is asked again after

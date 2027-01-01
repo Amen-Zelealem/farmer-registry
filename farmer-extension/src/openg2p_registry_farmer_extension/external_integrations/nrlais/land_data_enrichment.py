@@ -1,6 +1,6 @@
 """Optional NRLAIS land enrichment for ODK/Pula intakes.
 
-1. Ask NRLAIS directly (nrlais_client.py), when OAN_NRLAIS_BASE_URL and
+1. Ask NRLAIS directly (nrlais/client.py), when OAN_NRLAIS_BASE_URL and
    OAN_NRLAIS_API_KEY are set.
 2. Send the lands it gave no answer for to the land service, POST /v1/lookups.
 
@@ -18,12 +18,11 @@ import json
 import logging
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
 from typing import Any
 
 import httpx
 
-from . import nrlais_client
+from . import client as nrlais_client
 
 _logger = logging.getLogger("oan-land-lookup")
 
@@ -40,7 +39,8 @@ FARMER_KEYS = frozenset({"is_orphan"})
 APPLY_STATUSES = ("found", "not_found")
 
 
-def _enabled(env: Mapping[str, str]) -> bool:
+def is_enabled(env: Mapping[str, str]) -> bool:
+    """True when OAN_LAND_LOOKUP_ENABLED turns the land lookup on."""
     return str(env.get("OAN_LAND_LOOKUP_ENABLED", "")).strip().lower() in ("1", "true", "yes")
 
 
@@ -78,6 +78,7 @@ def _farmer_ref(sections: Mapping[str, Any]) -> dict[str, str | None]:
 
 def build_request(sections: Mapping[str, Any], source: str, message_id: str | None,
                   budget_ms: int) -> dict | None:
+    """The lookup request for the intake's lands (at most MAX_LANDS), or None when it has none."""
     lands = _land_rows(sections)
     if not lands:
         return None
@@ -94,6 +95,7 @@ def build_request(sections: Mapping[str, Any], source: str, message_id: str | No
 
 
 def apply_response(sections: dict, answer: Mapping[str, Any]) -> int:
+    """Write an answer's land and farmer values into the intake sections; the number of lands changed."""
     by_id = {str(row["internal_record_id"]): row for row in _land_rows(sections)}
     changed = 0
     for result in answer.get("results") or []:
@@ -123,8 +125,8 @@ def _on_event_loop() -> bool:
     return True
 
 
-def _enrich_from_nrlais(sections: dict, body: dict, env: Mapping[str, str],
-                        transport: httpx.BaseTransport | None) -> list[dict]:
+def fetch_from_nrlais(sections: dict, body: dict, env: Mapping[str, str],
+                      transport: httpx.BaseTransport | None) -> list[dict]:
     """Merge NRLAIS's own answers. Returns the lands it gave no answer for."""
     url = str(env.get("OAN_NRLAIS_BASE_URL") or "")
     key = str(env.get("OAN_NRLAIS_API_KEY") or "")
@@ -139,8 +141,10 @@ def _enrich_from_nrlais(sections: dict, body: dict, env: Mapping[str, str],
     return failed
 
 
-def _enrich_from_land_service(sections: dict, body: dict, env: Mapping[str, str],
-                              transport: httpx.BaseTransport | None) -> None:
+def queue_request_to_land_api_service(sections: dict, body: dict, env: Mapping[str, str],
+                                      transport: httpx.BaseTransport | None) -> None:
+    """Send the lands to the land service and merge what it answers now. It keeps the rest and sends
+    them later as NRLAIS messages (ingest.py). Blocks."""
     message_id = body["ingest_message_id"]
     url = str(env.get("OAN_LAND_LOOKUP_URL") or "").rstrip("/")
     key = str(env.get("OAN_LAND_LOOKUP_API_KEY") or "")
@@ -159,12 +163,12 @@ def _enrich_from_land_service(sections: dict, body: dict, env: Mapping[str, str]
                  len(body["lands"]))
 
 
-def enrich_lands(sections: dict, source: str, message_id: str | None = None, *,
-                 env: Mapping[str, str] | None = None,
-                 transport: httpx.BaseTransport | None = None) -> dict:
+def enrich_land(sections: dict, source: str, message_id: str | None = None, *,
+                env: Mapping[str, str] | None = None,
+                transport: httpx.BaseTransport | None = None) -> dict:
     """Merge NRLAIS land data into intake sections. Never raises."""
     env = os.environ if env is None else env
-    if not _enabled(env):
+    if not is_enabled(env):
         return sections
     if _on_event_loop():
         _logger.error("land lookup for message %s skipped: called on a running event loop", message_id)
@@ -173,15 +177,16 @@ def enrich_lands(sections: dict, source: str, message_id: str | None = None, *,
         body = build_request(sections, source, message_id, _budget(env))
         if body is None:
             return sections
-        body["lands"] = _enrich_from_nrlais(sections, body, env, transport)
+        body["lands"] = fetch_from_nrlais(sections, body, env, transport)
         if body["lands"]:
-            _enrich_from_land_service(sections, body, env, transport)
+            queue_request_to_land_api_service(sections, body, env, transport)
     except Exception:  # noqa: BLE001 - never fail an intake over land data
         _logger.warning("land lookup skipped for message %s", message_id, exc_info=True)
     return sections
 
 
 def message_id_of(data: Any) -> str | None:
+    """The partner message's id, from its body or header, or None."""
     if not isinstance(data, Mapping):
         return None
     for key in ("ingest_message_id", "message_id"):
@@ -191,35 +196,3 @@ def message_id_of(data: Any) -> str | None:
     if isinstance(header, Mapping) and header.get("message_id"):
         return str(header["message_id"])
     return None
-
-
-@dataclass(frozen=True)
-class Land:
-    """A land to look up, as oan_land_enrichment_candidates lists it (land_candidates.sql)."""
-
-    internal_record_id: str
-    farmer_internal_record_id: str
-    land_id: str
-    farmer_id: str | None
-    geo_hierarchy: object
-
-
-def look_up(land: Land, env=None, message_id: str | None = None) -> dict | None:
-    """The land's NRLAIS values, or None when neither NRLAIS nor the land service answered.
-    Used by the Lands table's Validate (land_validate.py) and the worker's land_recheck.py.
-    Blocks: run it off the event loop."""
-    sections = {
-        "farmer_identity": [{"odk_farmer_id": land.farmer_id}],
-        "farmer_location": [{"geo_code_hierarchy_json": land.geo_hierarchy}],
-        LANDS: [{"internal_record_id": land.internal_record_id, "land_id": land.land_id}],
-    }
-    # The land service takes the sources it knows; this is a staff request about any land.
-    enrich_lands(sections, "ODK", message_id or f"validate:{land.internal_record_id}", env=env)
-    row = sections[LANDS][0]
-    if not row.get("nrlais_status"):
-        return None
-    fields = {key: row[key] for key in LAND_KEYS if key in row}
-    if "land_size" in fields:
-        size = float(fields["land_size"])  # the Partner API change takes a number
-        fields["land_size"] = int(size) if size.is_integer() else size
-    return fields

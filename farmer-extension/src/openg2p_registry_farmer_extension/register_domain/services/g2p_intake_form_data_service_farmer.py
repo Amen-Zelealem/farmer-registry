@@ -20,7 +20,7 @@ from .intake_datetimes import datetime_value, parse_datetime_strings
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
-# What NRLAIS said of a parcel (ingestion_pipeline/nrlais_ingest.py): an empty status is looked up again.
+# What NRLAIS said of a parcel (external_integrations/nrlais/ingest.py): an empty status is looked up again.
 NRLAIS_RESULT = ("nrlais_status", "nrlais_checked_at", "shape_type", "shape_coordinates_json")
 
 

@@ -271,7 +271,7 @@ def _fans(entry, value: str) -> list[str]:
 
 
 def _store_document(photo: dict, session) -> str:
-    from openg2p_registry_farmer_extension.ingestion_pipeline.documents import store_document
+    from openg2p_registry_farmer_extension.common.records import store_document
     return store_document(photo, session, ACTOR)
 
 

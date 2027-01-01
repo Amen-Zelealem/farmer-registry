@@ -55,7 +55,7 @@ def test_the_registered_path_still_needs_the_farmer_id():
 def test_registered_pula_update_uses_the_validated_farmer_id(monkeypatch):
     from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
 
-    from openg2p_registry_farmer_extension.ingestion_pipeline import worker_token
+    from openg2p_registry_farmer_extension.common import service_token
 
     farmer = SimpleNamespace(internal_record_id="farmer-1", pula_id="ET-1")
     section = SimpleNamespace(register_id=pula_ingest.FARMER_REGISTER_ID,
@@ -69,8 +69,8 @@ def test_registered_pula_update_uses_the_validated_farmer_id(monkeypatch):
     session.execute.side_effect = [found, tab]
     session.get.return_value = section
     monkeypatch.setattr(pula_ingest, "check_coded_values", AsyncMock())
-    monkeypatch.setattr(pula_ingest, "_refuse_pending", AsyncMock())
-    monkeypatch.setattr(worker_token, "service_token", AsyncMock(return_value="test-token"))
+    monkeypatch.setattr(pula_ingest, "refuse_pending", AsyncMock())
+    monkeypatch.setattr(service_token, "service_token", AsyncMock(return_value="test-token"))
     create = AsyncMock(return_value=SimpleNamespace(change_request_id="change-1"))
     monkeypatch.setattr(G2PRegisterChangeRequestService, "get_component",
                         lambda: SimpleNamespace(create_change_request=create))

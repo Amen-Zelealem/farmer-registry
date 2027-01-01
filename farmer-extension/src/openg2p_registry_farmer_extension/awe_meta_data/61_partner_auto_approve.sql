@@ -2,7 +2,7 @@
 -- change-request policy is skipped when the change's change_source (awe_change_source.py) and
 -- section are one of these, and AWE approves the request (all_stages_skipped) and calls the
 -- registry back, which approves the change request. Any other change goes to the officers.
---   NRLAIS: land changes (nrlais_ingest.py, land_validate.py);
+--   NRLAIS: land changes (nrlais/ingest.py, nrlais/validate.py);
 --   NIDP:   the dedup service's Fayda profile values (nidp_ingest.py).
 -- Replaces the nrlais-approver and nidp-approver service accounts, whose rules existing
 -- databases still hold.

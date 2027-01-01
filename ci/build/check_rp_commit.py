@@ -9,7 +9,9 @@ label of the published image, read anonymously from the Docker Hub registry API 
 
     python3 ci/build/check_rp_commit.py <rpVersion> <rpCommit>
 
-Docker Hub now and then refuses a request, so a network or HTTP error is retried, ATTEMPTS times in all.
+Docker Hub now and then refuses a request, so a network or HTTP error is retried after each pause of WAITS. It answers
+a blob request with a redirect to a storage server, and one of these servers refuses a request that carries the token
+as well as its signed address (HTTP 400). The token therefore goes to Docker Hub only.
 
 Standard library only. Exit codes: 0 match, 1 mismatch or the label cannot be read.
 """
@@ -23,18 +25,18 @@ REPOSITORY = "openg2p/openg2p-registry-staff-ui"
 REGISTRY = "https://registry-1.docker.io/v2/"
 AUTH = "https://auth.docker.io/token"
 LABEL = "org.opencontainers.image.revision"
-ATTEMPTS = 3
-WAIT_SECONDS = 10
+WAITS = (10, 20, 40, 60)  # seconds between the attempts
+ATTEMPTS = len(WAITS) + 1
 MANIFESTS = ", ".join((
     "application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json",
     "application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"))
 
 
 def fetch(url, token, accept=None):
-    headers = {"Authorization": "Bearer " + token}
-    if accept:
-        headers["Accept"] = accept
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as response:
+    request = urllib.request.Request(url, headers={"Accept": accept} if accept else {})
+    # Not sent on to the server a redirect names.
+    request.add_unredirected_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(request, timeout=60) as response:
         return json.loads(response.read().decode("utf-8"))
 
 
@@ -42,6 +44,12 @@ def anonymous_token(repository):
     query = urllib.parse.urlencode({"service": "registry.docker.io", "scope": "repository:%s:pull" % repository})
     with urllib.request.urlopen(AUTH + "?" + query, timeout=60) as response:
         return json.loads(response.read().decode("utf-8"))["token"]
+
+
+def described(error):
+    """The error and the server that gave it, without the signed address."""
+    host = urllib.parse.urlsplit(getattr(error, "url", None) or "").hostname
+    return "%s from %s" % (error, host) if host else str(error)
 
 
 def revision(version, get=fetch, token=None):
@@ -72,10 +80,10 @@ def main(argv, get=fetch, token=None, sleep=time.sleep):
             # urllib's HTTP and connection errors are OSErrors. A malformed answer is not retried.
             if attempt == ATTEMPTS:
                 print("FAIL: could not read %s of %s:%s after %d attempts: %s"
-                      % (LABEL, REPOSITORY, version, ATTEMPTS, error), file=sys.stderr)
+                      % (LABEL, REPOSITORY, version, ATTEMPTS, described(error)), file=sys.stderr)
                 return 1
-            print("Docker Hub refused attempt %d of %d (%s); retrying" % (attempt, ATTEMPTS, error), file=sys.stderr)
-            sleep(WAIT_SECONDS * attempt)
+            print("Docker Hub refused attempt %d of %d (%s); retrying" % (attempt, ATTEMPTS, described(error)), file=sys.stderr)
+            sleep(WAITS[attempt - 1])
         except (ValueError, KeyError) as error:
             print("FAIL: could not read %s of %s:%s: %s" % (LABEL, REPOSITORY, version, error), file=sys.stderr)
             return 1

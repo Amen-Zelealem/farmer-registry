@@ -1,4 +1,4 @@
-"""Pula updates to a farmer still on a draft or pending form: saved on the form (pula_ingest.py)."""
+"""Pula updates to a farmer still on a draft or pending form: saved on the form (pula/ingest.py)."""
 import asyncio
 from datetime import date, datetime
 from types import SimpleNamespace
@@ -10,9 +10,10 @@ pytest.importorskip("openg2p_registry_core")
 
 from sqlalchemy import Column, Date, DateTime, MetaData, Numeric, String, Table
 
-from openg2p_registry_farmer_extension.ingestion_pipeline import pula_ingest
+from openg2p_registry_farmer_extension.external_integrations.pula import ingest as pula_ingest
+from openg2p_registry_farmer_extension.external_integrations.pula import updates
 from openg2p_registry_farmer_extension.ingestion_pipeline.enricher_services import (
-    g2p_farmer_enricher_services as sections,
+    g2p_farmer_enricher_services as enricher,
 )
 
 COLUMNS = Table("t", MetaData(), Column("first_name", String), Column("birth_date", Date),
@@ -38,17 +39,17 @@ def test_only_an_update_named_by_pula_id_is_done_on_the_form():
 
 
 def test_an_update_names_its_farmer_by_functional_record_id_or_pula_id():
-    assert sections.prepare_update(record())[0] == "farmer_personal_details"
-    assert sections.prepare_update(record(pula_id=None, functional_record_id="FR-1"))[2] == "PULA"
-    assert sections.prepare_update(record(pula_id=None, fin="123456789012"))[0] == "farmer_personal_details"
+    assert updates.prepare_update(record())[0] == "farmer_personal_details"
+    assert updates.prepare_update(record(pula_id=None, functional_record_id="FR-1"))[2] == "PULA"
+    assert updates.prepare_update(record(pula_id=None, fin="123456789012"))[0] == "farmer_personal_details"
     with pytest.raises(ValueError, match="names the farmer"):
-        sections.prepare_update(record(pula_id=None))
+        updates.prepare_update(record(pula_id=None))
 
 
 def test_the_registered_path_still_needs_the_farmer_id():
     session = MagicMock()
     with pytest.raises(ValueError, match="functional_record_id names the registered farmer"):
-        sections.G2PDciFarmerUpdateEnricherService().enrich(record(), session)
+        enricher.G2PDciFarmerUpdateEnricherService().enrich(record(), session)
     session.execute.assert_not_called()
 
 

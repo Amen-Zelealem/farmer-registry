@@ -34,7 +34,7 @@ def test_pula_registered_updates_lookup_seeded_original_sections(section_id, mon
     pytest.importorskip("openg2p_registry_core")
     from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
     from openg2p_registry_farmer_extension.common import service_token
-    from openg2p_registry_farmer_extension.ingestion_pipeline import pula_ingest
+    from openg2p_registry_farmer_extension.external_integrations.pula import ingest as pula_ingest
 
     attached = {row["section_id"]: row for row in rows("g2p_register_ui_tab_sections")}
     tab_row = attached.get(section_id)

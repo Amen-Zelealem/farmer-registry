@@ -11,9 +11,7 @@ from openg2p_registry_farmer_extension.ingestion_pipeline import (
     SIGNED_DATA_MODELS,
 )
 from openg2p_registry_farmer_extension.ingestion_pipeline.actor import collector
-from openg2p_registry_farmer_extension.ingestion_pipeline.enricher_services import (
-    g2p_farmer_enricher_services as sections,
-)
+from openg2p_registry_farmer_extension.external_integrations.pula import sections
 from openg2p_registry_farmer_extension.register_domain.fields import OAN_FIELDS
 
 PACKAGE = Path(__file__).resolve().parents[1] / 'src/openg2p_registry_farmer_extension'

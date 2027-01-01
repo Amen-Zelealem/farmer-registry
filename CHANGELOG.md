@@ -19,12 +19,15 @@ the git log and the pull requests.
   (`land_recheck.py`), and the Fayda recheck also takes submitted intakes whose Fayda ID was never checked
   (`fayda_recheck.py`).
 - A Pula update to a registered farmer (named by `functional_record_id`) is made a change request by the Partner
-  API at once (`pula_ingest.py`), as NRLAIS's and NIDP's are: one change request of all the section's rows,
+  API at once (`pula/ingest.py`), as NRLAIS's and NIDP's are: one change request of all the section's rows,
   created by Pula Integration, with its AWE workflow started. A phone or land the farmer has is changed and any
   other is added. The platform's change request worker kept only the first row, as "system", with no workflow.
 
 ### Changed
 
+- The Pula code has its own folder, `external_integrations/pula/`: `ingestion_pipeline/pula_ingest.py` is now its
+  `ingest.py`, and what the farmer enrichers held of Pula's and Imported Records' rules is in `sections.py`,
+  `updates.py` and `known_farmer.py`. The enricher classes stay where the platform loads them. Behaviour is unchanged.
 - The NIDP code has its own folder, `external_integrations/nidp/`: `nidp_lookup.py`, `fayda_recheck.py`,
   `ingestion_pipeline/nidp_message.py` and `nidp_ingest.py` are now its `fayda_data_enrichment.py`, `recheck.py`,
   `message.py` and `ingest.py`. `ingest.apply_result` is now `update_fayda_information`, and the SQL and constants

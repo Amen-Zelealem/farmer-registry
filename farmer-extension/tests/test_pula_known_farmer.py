@@ -6,11 +6,12 @@ from unittest.mock import MagicMock, patch
 
 from sqlalchemy.dialects import postgresql
 
+from openg2p_registry_farmer_extension.external_integrations.pula import known_farmer, sections as pula_sections
 from openg2p_registry_farmer_extension.ingestion_pipeline.enricher_services import (
     g2p_farmer_enricher_services as enricher,
 )
 
-PULA = enricher.CONNECTORS['PULA']
+PULA = pula_sections.CONNECTORS['PULA']
 
 
 def message(pula_id='ET-1', **sections):
@@ -37,26 +38,26 @@ class Session:
 def lookups():
     """The three lookups for ET-1, none finding it."""
     session = Session()
-    enricher.known_farmer(session, PULA, 'ET-1')
+    known_farmer.known_farmer(session, PULA, 'ET-1')
     return session
 
 
 class PulaIdIsRequiredTests(unittest.TestCase):
     def test_the_identity_row_carries_the_pula_id(self):
-        for pula_id in (None, '', '  ', 7, ['ET-1'], 'x' * (enricher.MAX_FARMER_ID + 1)):
+        for pula_id in (None, '', '  ', 7, ['ET-1'], 'x' * (pula_sections.MAX_FARMER_ID + 1)):
             with self.subTest(pula_id=pula_id), self.assertRaisesRegex(ValueError, 'pula_id is required'):
-                enricher.prepare_sections(message(pula_id), None)
+                pula_sections.prepare_sections(message(pula_id), None)
 
     def test_a_pula_id_is_enough(self):
-        for pula_id in ('ET-1', 'x' * enricher.MAX_FARMER_ID):
-            sections, source = enricher.prepare_sections(message(pula_id), None)
+        for pula_id in ('ET-1', 'x' * pula_sections.MAX_FARMER_ID):
+            sections, source = pula_sections.prepare_sections(message(pula_id), None)
             self.assertEqual((source, sections['farmer_identity'][0]['pula_id']), ('PULA', pula_id))
 
 
 class KnownFarmerTests(unittest.TestCase):
     def test_a_new_pula_id_passes_after_three_lookups_under_a_lock(self):
         session = Session(None, None, None, None)
-        enricher.refuse_known_farmer(session, PULA, 'ET-1')
+        known_farmer.refuse_known_farmer(session, PULA, 'ET-1')
         self.assertEqual(len(session.statements), 4)
         sql, values = session.sql(0)
         self.assertIn('pg_advisory_xact_lock', sql)
@@ -67,15 +68,15 @@ class KnownFarmerTests(unittest.TestCase):
                           ((None, 'uuid-1'), 'registered as farmer uuid-1')):
             with self.subTest(row=row), self.assertRaisesRegex(
                     ValueError, f'pula_id ET-1 is already {said}; send a change to that farmer as an update'):
-                enricher.refuse_known_farmer(Session(None, row), PULA, 'ET-1')
+                known_farmer.refuse_known_farmer(Session(None, row), PULA, 'ET-1')
 
     def test_an_intake_in_hand_is_refused_by_its_reference(self):
         with self.assertRaisesRegex(ValueError, 'is already on intake APP-7'):
-            enricher.refuse_known_farmer(Session(None, None, ('APP-7',)), PULA, 'ET-1')
+            known_farmer.refuse_known_farmer(Session(None, None, ('APP-7',)), PULA, 'ET-1')
 
     def test_a_message_on_its_way_to_an_intake_is_refused(self):
         with self.assertRaisesRegex(ValueError, 'is already in message ingest-3, on its way to an intake'):
-            enricher.refuse_known_farmer(Session(None, None, None, ('ingest-3',)), PULA, 'ET-1')
+            known_farmer.refuse_known_farmer(Session(None, None, None, ('ingest-3',)), PULA, 'ET-1')
 
     def test_the_register_lookup_skips_archived_farmers_only(self):
         sql, values = lookups().sql(0)

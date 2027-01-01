@@ -8,6 +8,7 @@ EXT = ROOT / "farmer-extension/src/openg2p_registry_farmer_extension"
 PIPELINE = EXT / "ingestion_pipeline"
 NRLAIS = EXT / "external_integrations/nrlais"
 NIDP = EXT / "external_integrations/nidp"
+PULA = EXT / "external_integrations/pula"
 
 
 @pytest.mark.parametrize("path", [NRLAIS / "ingest.py", NIDP / "ingest.py"])
@@ -29,7 +30,7 @@ def test_staff_land_validation_keeps_its_approval():
 def test_pula_form_updates_take_the_nidp_services_place_after_it():
     runtime = (EXT / "runtime.py").read_text(encoding="utf-8")
     assert runtime.index("install_nidp()") < runtime.index("install_pula_form_updates()")
-    pula = (PIPELINE / "pula_ingest.py").read_text(encoding="utf-8")
+    pula = (PULA / "ingest.py").read_text(encoding="utf-8")
     assert "class PulaIngestService(NidpIngestService)" in pula
     # A form's update is saved on the form, with no change request; only a registered farmer's
     # update is made one (save_change_request).

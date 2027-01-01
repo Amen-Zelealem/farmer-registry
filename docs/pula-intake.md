@@ -3,7 +3,7 @@
 This is what the Farmer Registry accepts from the Pula integration
 (`oan_pula_integration_gen2`) for a **new farmer**, and what it does with it.
 An update to a farmer (one section per message, with `section` and `sections`) goes to the
-same endpoint and is done at once (`pula_ingest.py`). A farmer still on a draft or pending form
+same endpoint and is done at once (`pula/ingest.py`). A farmer still on a draft or pending form
 (named by `pula_id` or a national ID) is updated on the form. A registered farmer (named by
 `functional_record_id`) gets one change request of the section's rows, created by Pula
 Integration and approved as the section's approval policy says. Its id is the answer's
@@ -16,7 +16,7 @@ changed, and any other is added.
 | Sender | `pula-partner`, an active partner in Partner Management with an RS256 key |
 | One message | One farmer |
 | Seed | the `pula_to_farmer_intake*` rows in `farmer-extension/.../meta_data/`: `data-models/data_models.sql`, `registry-inbound-message-rules/incoming_model_key_paths.sql`, `incoming_model_semantic_patterns.sql`, `incoming_templates.sql`, `register-metadata/g2p_registry_documents.sql` |
-| Registry code | `farmer-extension/src/openg2p_registry_farmer_extension/ingestion_pipeline/` |
+| Registry code | `external_integrations/pula/` and `ingestion_pipeline/` of `farmer-extension/src/openg2p_registry_farmer_extension/` |
 
 ## 1. The envelope
 
@@ -130,8 +130,7 @@ section-level document attachments are not part of this contract.
 
 ## 3. One farmer, sent once
 
-A new farmer is refused when the registry already has its `pula_id` (`ingestion_pipeline/enricher_services/
-g2p_farmer_enricher_services.py`, `known_farmer`):
+A new farmer is refused when the registry already has its `pula_id` (`pula/known_farmer.py`):
 
 | The `pula_id` is on | Refused as |
 |---|---|

@@ -49,14 +49,14 @@ from openg2p_registry_core.models.enum import ApprovalStatusEnum, ProcessStatusE
 from openg2p_registry_core.services.g2p_ingest_service import G2PIngestService
 from sqlalchemy import Date, func, select, text
 
-from . import PULA_ACTOR, PULA_DATA_MODEL
-from ..common.helper import (
+from ...common.helper import (
     FARMER_ID_FORMAT, INTAKE_FORM_PREFIX, InvalidNrlaisMessage, check_size, invalid_request, is_farmer_id, message_of,
     payload_of)
-from ..common.records import check_coded_values, refuse_pending, store_documents
-from ..external_integrations.nidp.ingest import NidpIngestService
-from ..register_domain.derived import hectares
-from ..register_domain.services.intake_datetimes import datetime_value
+from ...common.records import check_coded_values, refuse_pending, store_documents
+from ...ingestion_pipeline import PULA_ACTOR, PULA_DATA_MODEL
+from ...register_domain.derived import hectares
+from ...register_domain.services.intake_datetimes import datetime_value
+from ..nidp.ingest import NidpIngestService
 
 _logger = logging.getLogger("g2p-partner-service")
 
@@ -191,8 +191,8 @@ CODED_REGISTER = {"farmer_phones": None, "farmer_lands": "Land"}
 async def save_on_form(record: dict, session) -> str:
     """Write one Pula update on the farmer's draft or pending form; the form's submission id.
     The caller commits. InvalidPulaUpdate when it cannot be done now."""
-    from .enricher_services.g2p_farmer_enricher_services import prepare_update
-    from ..register_domain.models import (
+    from .updates import prepare_update
+    from ...register_domain.models import (
         G2PIntakeFormFarmer,
         G2PIntakeFormFarmerPhone,
         G2PIntakeFormLand,
@@ -270,7 +270,7 @@ def change_rows(name: str, rows: list[dict], farmer: str, current: dict[str, str
     """The change request's rows: one UPDATE of the farmer for the farmer's own section; for phones
     and lands, the enricher's matching (match_child_rows): a match is an UPDATE, anything else an
     ADD linked to the farmer. Refuses a field a partner may not set."""
-    from .enricher_services.g2p_farmer_enricher_services import match_child_rows
+    from .updates import match_child_rows
 
     for row in rows:
         protected = sorted(PROTECTED.intersection(row))
@@ -291,10 +291,10 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
         G2PRegisterChangeRequestService,
     )
 
-    from .enricher_services.g2p_farmer_enricher_services import prepare_update
-    from ..common.service_token import service_token
-    from ..external_integrations.nrlais.land_data_enrichment import enrich_land
-    from ..register_domain.models import G2PRegisterFarmer, G2PRegisterFarmerPhone, G2PRegisterLand
+    from .updates import prepare_update
+    from ...common.service_token import service_token
+    from ..nrlais.land_data_enrichment import enrich_land
+    from ...register_domain.models import G2PRegisterFarmer, G2PRegisterFarmerPhone, G2PRegisterLand
 
     name, rows, source = prepare_update(record)
     if source != "PULA":

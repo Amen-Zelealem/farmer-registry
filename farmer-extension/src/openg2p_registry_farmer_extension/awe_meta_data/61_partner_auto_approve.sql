@@ -3,7 +3,7 @@
 -- section are one of these, and AWE approves the request (all_stages_skipped) and calls the
 -- registry back, which approves the change request. Any other change goes to the officers.
 --   NRLAIS: land changes (nrlais/ingest.py, nrlais/validate.py);
---   NIDP:   the dedup service's Fayda profile values (nidp_ingest.py).
+--   NIDP:   the dedup service's Fayda profile values (nidp/ingest.py).
 -- Replaces the nrlais-approver and nidp-approver service accounts, whose rules existing
 -- databases still hold.
 DELETE FROM public.approver_rule r

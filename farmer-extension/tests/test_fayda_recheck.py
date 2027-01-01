@@ -15,10 +15,10 @@ def load(name, path):
     return module
 
 
-lookup = load('nidp_lookup', PKG / 'nidp_lookup.py')
-message = load('nidp_message', PKG / 'ingestion_pipeline/nidp_message.py')
-r = load('fayda_recheck', PKG / 'fayda_recheck.py')
-r._lookup = lambda: lookup
+enrichment = load('fayda_data_enrichment', PKG / 'external_integrations/nidp/fayda_data_enrichment.py')
+message = load('nidp_message', PKG / 'external_integrations/nidp/message.py')
+r = load('fayda_recheck', PKG / 'external_integrations/nidp/recheck.py')
+r._enrichment = lambda: enrichment
 r._message = lambda: message
 
 REG = r.FARMER_REGISTER_ID
@@ -74,12 +74,12 @@ def test_no_id_clears_the_status():
 
 def test_bad_format_is_not_asked():
     values, _ = plan('pending', {'fin': '12345'}, None)
-    assert (values['fayda_validated'], values['fayda_response']) == (False, lookup.BAD_FORMAT)
+    assert (values['fayda_validated'], values['fayda_response']) == (False, enrichment.BAD_FORMAT)
 
 
 def test_no_answer_goes_to_the_service():
     values, _ = plan('pending', {'fin': FIN}, None, 'timeout')
-    assert (values['fayda_validated'], values['fayda_response']) == (False, lookup.NIDP_ERROR)
+    assert (values['fayda_validated'], values['fayda_response']) == (False, enrichment.NIDP_ERROR)
     assert 'to be retried (timeout)' in values['enrichment_remark']
 
 
@@ -179,10 +179,10 @@ def test_run_writes_each_farmer():
 
 def test_run_survives_nidp_down():
     def down(value):
-        raise lookup._Unavailable('connection refused')
+        raise enrichment._Unavailable('connection refused')
     db = FakeDb([('pending', {'internal_record_id': 'P1', 'fin': FIN, 'oan_submission_id': 'S1'})])
     assert run(db, down) == 1
-    assert db.written[0][2]['fayda_response'] == lookup.NIDP_ERROR
+    assert db.written[0][2]['fayda_response'] == enrichment.NIDP_ERROR
 
 
 def test_run_checks_the_answers_fan_holder():

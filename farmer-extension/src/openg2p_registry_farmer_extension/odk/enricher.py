@@ -8,8 +8,8 @@ from uuid import uuid4
 from openg2p_registry_core.interfaces import G2PPayloadEnricherInterface
 from sqlalchemy import select
 
+from ..external_integrations.nidp.fayda_data_enrichment import enrich_fayda, fayda_id_holder
 from ..external_integrations.nrlais.land_data_enrichment import enrich_land, message_id_of
-from ..nidp_lookup import enrich_fayda, fayda_id_holder
 from .transform import intake_sections
 
 _logger = logging.getLogger(__name__)

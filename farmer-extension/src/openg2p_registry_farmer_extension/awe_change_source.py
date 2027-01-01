@@ -12,7 +12,7 @@ and source_partner_id (sender_app_mnemonic), so those cannot say where a change 
 - NRLAIS: NrlaisIngestService._create_change_request, for NRLAIS's signed message
   (nrlais/ingest.py) and the Lands table's Validate (nrlais/validate.py), whose values the
   registry looked up in NRLAIS itself;
-- NIDP: nidp_ingest.apply_result, for the dedup service's signed Fayda result.
+- NIDP: nidp.ingest.apply_result, for the dedup service's signed Fayda result.
 """
 import contextvars
 from contextlib import contextmanager

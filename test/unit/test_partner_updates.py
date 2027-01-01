@@ -7,9 +7,10 @@ ROOT = Path(__file__).resolve().parents[2]
 EXT = ROOT / "farmer-extension/src/openg2p_registry_farmer_extension"
 PIPELINE = EXT / "ingestion_pipeline"
 NRLAIS = EXT / "external_integrations/nrlais"
+NIDP = EXT / "external_integrations/nidp"
 
 
-@pytest.mark.parametrize("path", [NRLAIS / "ingest.py", PIPELINE / "nidp_ingest.py"])
+@pytest.mark.parametrize("path", [NRLAIS / "ingest.py", NIDP / "ingest.py"])
 def test_each_partner_change_request_starts_awe(path):
     source = path.read_text(encoding="utf-8")
     assert "bearer_token=await token()" in source or "bearer_token=await service_token()" in source

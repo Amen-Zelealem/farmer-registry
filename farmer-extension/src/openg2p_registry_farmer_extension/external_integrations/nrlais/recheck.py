@@ -2,7 +2,7 @@
 
 A land arriving through the Partner API is looked up by its enricher (land_data_enrichment.enrich_land).
 A land entered in the staff UI is not: the staff API runs no enricher. This task, scheduled by
-beat on the worker every SCHEDULE_SECONDS like fayda_recheck.py, takes those lands from the
+beat on the worker every SCHEDULE_SECONDS like nidp/recheck.py, takes those lands from the
 view the land service reads (oan_land_enrichment_candidates, nrlais/candidates.sql): lands of a
 form submitted and awaiting approval (record_status FINAL), with a Land ID, size and unit, and
 no nrlais_status.
@@ -137,7 +137,7 @@ def _register_worker_task(worker_app) -> None:
     state = {}
 
     def engine():
-        # A connection per run (NullPool), as fayda_recheck.py: each task runs its own loop.
+        # A connection per run (NullPool), as nidp/recheck.py: each task runs its own loop.
         if "engine" not in state:
             from openg2p_registry_celery_worker.engine import Engine
             from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine

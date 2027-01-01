@@ -89,7 +89,7 @@ INSERT INTO "public"."data_models" ("data_model_id","data_model_mnemonic","patte
 ON CONFLICT ("data_model_id") DO UPDATE SET "data_model_mnemonic" = EXCLUDED."data_model_mnemonic", "pattern_for_data_model" = EXCLUDED."pattern_for_data_model", "response_template_document_id" = EXCLUDED."response_template_document_id", "is_active" = EXCLUDED."is_active";
 
 -- Partner API data model for the national ID dedup service's Fayda results on approved
--- farmers (ingestion_pipeline/nidp_ingest.py). The message is {"header", "message"} with the
+-- farmers (external_integrations/nidp/ingest.py). The message is {"header", "message"} with the
 -- signature in header.signature and the result in message.payload, the RS256 scheme of ODK and
 -- Pula. The sender id must be the dedup service's partner id (FARMER_DEDUP_GEN2_PARTNER_ID).
 INSERT INTO "public"."data_models" ("data_model_id","data_model_mnemonic","pattern_for_data_model","response_template_document_id","is_active") VALUES

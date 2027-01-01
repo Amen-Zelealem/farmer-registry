@@ -3,7 +3,7 @@
 The Pula import service's update endpoint sends every update through the Partner API
 (PULA_TO_FARMER_INTAKE, one section per signed message; docs/pula-intake.md):
 
-- named by functional_record_id, a registered farmer: done here, at once, as nidp_ingest.py and
+- named by functional_record_id, a registered farmer: done here, at once, as nidp/ingest.py and
   nrlais/ingest.py make theirs: one change request of all the section's rows, created by
   PULA_ACTOR with its AWE workflow started (common/service_token.py), so the section's approval policy
   decides it. A phone or land the farmer has (matched by phone number, land id) is changed, any
@@ -24,7 +24,7 @@ import service's own update did.
 Only rows the form already has are changed: the farmer's own row, and phones and lands
 matched by phone number and land id. A row the form does not have is refused, to be added on
 the form or, once approved, sent as an update. A FAN, FIN or RID changed here resets the
-Fayda status (67_fayda_id_changed.sql), and fayda_recheck.py asks NIDP again once the form
+Fayda status (67_fayda_id_changed.sql), and nidp/recheck.py asks NIDP again once the form
 is submitted. Coded values are checked against Master Data here, as Submit checked them: a
 form already submitted is not checked again before approval. When Master Data cannot be read
 the update fails as a temporary error, for the sender to retry.
@@ -54,7 +54,7 @@ from ..common.helper import (
     FARMER_ID_FORMAT, INTAKE_FORM_PREFIX, InvalidNrlaisMessage, check_size, invalid_request, is_farmer_id, message_of,
     payload_of)
 from ..common.records import check_coded_values, refuse_pending, store_documents
-from .nidp_ingest import NidpIngestService
+from ..external_integrations.nidp.ingest import NidpIngestService
 from ..register_domain.derived import hectares
 from ..register_domain.services.intake_datetimes import datetime_value
 

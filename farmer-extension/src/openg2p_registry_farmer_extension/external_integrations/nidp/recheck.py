@@ -3,7 +3,7 @@ intakes whose Fayda ID was never checked.
 
 67_fayda_id_changed.sql resets the Fayda status whenever a FAN, FIN or RID changes, by any
 path. This task, scheduled by beat on the worker every 30 seconds like fr_id_republish.py,
-takes those farmers and asks NIDP directly, as the arrival check does (nidp_lookup.py).
+takes those farmers and asks NIDP directly, as the arrival check does (fayda_data_enrichment.py).
 
 It also takes intakes submitted for approval that have a FAN, FIN or RID but no Fayda status
 (fayda_response empty). The arrival check runs in the Partner API enrichers only, so an intake
@@ -15,7 +15,7 @@ first saved with its ID. These intakes are checked as an ID_CHANGED intake is:
 * approved farmer: the status fields are written. When the verified details differ from the
   farmer's, or the farmer has no photo, they need a change request: the farmer is left
   unverified and the national ID dedup service, which signs its messages, sends it through
-  the Partner API (nidp_ingest.py) on its next run.
+  the Partner API (ingest.py) on its next run.
 
 Anything not verified (rejected, no answer, duplicate FAN, ...) is left for the dedup service,
 as on arrival. Every outcome replaces ID_CHANGED or the empty status, so a farmer is taken once
@@ -90,14 +90,16 @@ DATE_FIELDS = ("birth_date", "foundational_id_expiry_date")
 CLEARED_WITH_BIRTH_DATE = ("birth_date_ec", "estimated_age")
 
 
-def _lookup():
-    from openg2p_registry_farmer_extension import nidp_lookup
-    return nidp_lookup
+def _enrichment():
+    from openg2p_registry_farmer_extension.external_integrations.nidp import (
+        fayda_data_enrichment,
+    )
+    return fayda_data_enrichment
 
 
 def _message():
-    from openg2p_registry_farmer_extension.ingestion_pipeline import nidp_message
-    return nidp_message
+    from openg2p_registry_farmer_extension.external_integrations.nidp import message
+    return message
 
 
 def checked_id(row: Mapping[str, Any]) -> tuple[str, str]:
@@ -115,19 +117,19 @@ def plan(kind: str, row: Mapping[str, Any], entry: Mapping[str, Any] | None, pro
 
     entry is NIDP's answer for the farmer's ID; problem says why there is none.
     """
-    lookup, message = _lookup(), _message()
+    enrichment, message = _enrichment(), _message()
     column, value = checked_id(row)
     if not value:
         return {"fayda_validated": None, "fayda_response": None, "enrichment_status": None,
                 "enrichment_remark": "Fayda: no ID to check"}, None
-    if not (value.isdigit() and len(value) in lookup.ID_KINDS):
-        return {"fayda_validated": False, "fayda_response": lookup.BAD_FORMAT, "enrichment_status": "FAILED",
+    if not (value.isdigit() and len(value) in enrichment.ID_KINDS):
+        return {"fayda_validated": False, "fayda_response": enrichment.BAD_FORMAT, "enrichment_status": "FAILED",
                 "enrichment_remark": "Fayda: not a 12, 16 or 29 digit ID"}, None
     if entry is None:
-        return {"fayda_validated": False, "fayda_response": lookup.NIDP_ERROR, "enrichment_status": "FAILED",
+        return {"fayda_validated": False, "fayda_response": enrichment.NIDP_ERROR, "enrichment_status": "FAILED",
                 "enrichment_remark": f"Fayda: no answer, to be retried ({problem[:200]})"}, None
 
-    verdict, values, photo, detail = lookup._read(entry, value, str(row.get("language_spoken") or ""), today)
+    verdict, values, photo, detail = enrichment._read(entry, value, str(row.get("language_spoken") or ""), today)
     fan = values.get("foundational_id", "")
     if verdict == "verified" and fan != value:
         other = holder(fan)
@@ -220,11 +222,11 @@ class _Db:
 async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None, ask=None,
                    store=None, today: date | None = None) -> int:
     env = os.environ if env is None else env
-    lookup = _lookup()
-    if not lookup._enabled(env):
+    enrichment = _enrichment()
+    if not enrichment._enabled(env):
         return 0
     db = db or _Db()
-    ask = ask or (lambda value: lookup._ask(value, env, None, time.sleep))
+    ask = ask or (lambda value: enrichment._ask(value, env, None, time.sleep))
     store = store or _store_document
     today = today or datetime.now(UTC).date()
     done = 0
@@ -235,10 +237,10 @@ async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None,
     for kind, row in due:
         _, value = checked_id(row)
         entry, problem = None, ""
-        if value.isdigit() and len(value) in lookup.ID_KINDS:
+        if value.isdigit() and len(value) in enrichment.ID_KINDS:
             try:
                 entry = await asyncio.to_thread(ask, value)
-            except lookup._Unavailable as error:
+            except enrichment._Unavailable as error:
                 problem = str(error)
             except Exception as error:  # noqa: BLE001 - one farmer must not stop the batch
                 problem = type(error).__name__

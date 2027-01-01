@@ -18,7 +18,7 @@ def install():
     )
     from .ingestion_pipeline import install as install_partner_ingest
     from .external_integrations.nrlais.ingest import install as install_nrlais
-    from .ingestion_pipeline.nidp_ingest import install as install_nidp
+    from .external_integrations.nidp.ingest import install as install_nidp
     from .ingestion_pipeline.pula_ingest import install as install_pula_form_updates
     from .household_roster_head import install as install_household_roster_head
     from .awe_change_source import install as install_awe_change_source

@@ -323,7 +323,7 @@ class UpdateSectionsTests(unittest.TestCase):
             sections.match_child_rows('farmer_lands', [{'land_id': 'A'}, {'land_id': 'A'}], 'F', {})
 
     def test_actors_match_the_ingest_services(self):
-        from openg2p_registry_farmer_extension.ingestion_pipeline.nidp_ingest import NIDP_ACTOR
+        from openg2p_registry_farmer_extension.external_integrations.nidp.ingest import NIDP_ACTOR
         from openg2p_registry_farmer_extension.external_integrations.nrlais.ingest import NRLAIS_ACTOR
         self.assertEqual(sections.SOURCE_ACTORS['NIDP'], NIDP_ACTOR)
         self.assertEqual(sections.SOURCE_ACTORS['NRLAIS'], NRLAIS_ACTOR)

@@ -353,12 +353,11 @@ farmer-extension/
     │                          #   in app.py, each in its own transaction,
     │                          #   failures logged and skipped (not fatal)
     ├── common/                 # code the partner integrations share
-    ├── external_integrations/  # one folder per partner system (nrlais/)
+    ├── external_integrations/  # one folder per partner system (nrlais/, nidp/)
     └── awe_proxy.py, household_roster_head.py,
         history_change_request_source.py, history_without_change_request.py,
-        nidp_lookup.py, fayda_recheck.py, farmer_notice_publish.py,
-        fr_id_republish.py, import_file_upload.py, runtime.py, worker.py,
-        schema_compat.py
+        farmer_notice_publish.py, fr_id_republish.py, import_file_upload.py,
+        runtime.py, worker.py, schema_compat.py
                                    # top-level modules; most expose an
                                    # install() hook wired up individually in
                                    # app.py's Initializer.initialize()

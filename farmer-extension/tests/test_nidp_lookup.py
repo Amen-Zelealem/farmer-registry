@@ -1,4 +1,4 @@
-"""Tests for nidp_lookup.enrich_fayda against a stub NIDP getDataById."""
+"""Tests for fayda_data_enrichment.enrich_fayda against a stub NIDP getDataById."""
 import copy
 import importlib.util
 import json
@@ -11,10 +11,10 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
-    'nidp_lookup',
-    ROOT / 'src/openg2p_registry_farmer_extension/nidp_lookup.py')
-nidp_lookup = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(nidp_lookup)
+    'fayda_data_enrichment',
+    ROOT / 'src/openg2p_registry_farmer_extension/external_integrations/nidp/fayda_data_enrichment.py')
+fayda_data_enrichment = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(fayda_data_enrichment)
 
 FIN, FAN, RID = '123456789012', '1234567890123456', '1' * 29
 URL = 'http://nidp.test/getDataById'
@@ -76,7 +76,7 @@ class NidpLookupTest(unittest.TestCase):
         def keep(photo):
             self.stored.append(photo)
             return store(photo)
-        return nidp_lookup.enrich_fayda(
+        return fayda_data_enrichment.enrich_fayda(
             sections() if value is None else value, store=keep, held_by=held_by, env=env,
             transport=httpx.MockTransport(self.stub), sleep=self.slept.append, today=TODAY)
 

@@ -25,6 +25,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- The NIDP code has its own folder, `external_integrations/nidp/`: `nidp_lookup.py`, `fayda_recheck.py`,
+  `ingestion_pipeline/nidp_message.py` and `nidp_ingest.py` are now its `fayda_data_enrichment.py`, `recheck.py`,
+  `message.py` and `ingest.py`. Behaviour is unchanged.
 - The NRLAIS code has its own folder, `external_integrations/nrlais/`: `land_lookup.py`, `nrlais_client.py`,
   `land_validate.py`, `land_recheck.py`, `land_candidates.sql` and `ingestion_pipeline/nrlais_ingest.py` are now its
   `lookup.py`, `client.py`, `validate.py`, `recheck.py`, `candidates.sql` and `ingest.py`. The lookup of a new intake's

@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 from .. import IMPORTED_RECORDS_ACTOR, IMPORTED_RECORDS_DATA_MODEL, PULA_ACTOR, PULA_DATA_MODEL
 from ...common.helper import FARMER_ID_FORMAT, is_farmer_id
 from ...common.records import store_document, store_documents
+from ...external_integrations.nidp.fayda_data_enrichment import enrich_fayda, fayda_id_holder
 from ...external_integrations.nrlais.land_data_enrichment import enrich_land, message_id_of
-from ...nidp_lookup import enrich_fayda, fayda_id_holder
 
 _logger = logging.getLogger('g2p-payload-enricher-service')
 
@@ -67,7 +67,7 @@ def _rows(name, rows):
     return [{key: value for key, value in row.items() if key not in FORBIDDEN_KEYS} for row in rows]
 
 
-# Who may send an update, and the actor its files are stored under (nidp_ingest.NIDP_ACTOR,
+# Who may send an update, and the actor its files are stored under (nidp.ingest.NIDP_ACTOR,
 # nrlais.ingest.NRLAIS_ACTOR). The data model matches the signed sender.
 SOURCE_ACTORS = {**{source: c.actor for source, c in CONNECTORS.items()}, "NIDP": "National ID Dedup Service", "NRLAIS": "NRLAIS Land Service"}
 FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"

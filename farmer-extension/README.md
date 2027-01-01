@@ -373,7 +373,7 @@ intakes up (`worker.py`):
   (`NrlaisIngestService._save_on_form`). No answer, or Master Data down, is asked again after
   5 minutes, then twice as long each time, up to 6 hours. A land approved meanwhile is left to the
   land service. Off unless `OAN_LAND_LOOKUP_ENABLED`.
-- `fayda_recheck.py`, every 30 seconds: farmers whose Fayda ID changed (`ID_CHANGED`), and intakes
+- `nidp/recheck.py`, every 30 seconds: farmers whose Fayda ID changed (`ID_CHANGED`), and intakes
   submitted and awaiting approval with a FAN, FIN or RID and no `fayda_response`. NIDP is asked as on
-  arrival (`nidp_lookup.py`); anything not verified is left to the dedup service. Off unless
+  arrival (`nidp/fayda_data_enrichment.py`); anything not verified is left to the dedup service. Off unless
   `OAN_NIDP_LOOKUP_ENABLED`.

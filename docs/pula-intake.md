@@ -161,7 +161,7 @@ The integration reads this by partner and message id.
 1. The worker classifies the message onto the Farmer register and the Farmer Ingestion Intake form.
 2. `G2PDciFarmerCreateEnricherService` applies §2 and §3, then:
    * looks the lands up in NRLAIS when `OAN_LAND_LOOKUP_ENABLED` is on (`nrlais/land_data_enrichment.py`), and
-   * checks the Fayda ID with NIDP when `OAN_NIDP_LOOKUP_ENABLED` is on (`nidp_lookup.py`),
+   * checks the Fayda ID with NIDP when `OAN_NIDP_LOOKUP_ENABLED` is on (`nidp/fayda_data_enrichment.py`),
    * and stores the files.
 3. `pula_to_farmer_intake.j2` hands the sections to the worker, which saves the intake with "Pula Integration"
    as its creator (`ingestion_pipeline/actor.py`).

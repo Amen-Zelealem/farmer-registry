@@ -179,7 +179,7 @@ def test_run_writes_each_farmer():
 
 def test_run_survives_nidp_down():
     def down(value):
-        raise enrichment._Unavailable('connection refused')
+        raise enrichment.NidpUnavailable('connection refused')
     db = FakeDb([('pending', {'internal_record_id': 'P1', 'fin': FIN, 'oan_submission_id': 'S1'})])
     assert run(db, down) == 1
     assert db.written[0][2]['fayda_response'] == enrichment.NIDP_ERROR

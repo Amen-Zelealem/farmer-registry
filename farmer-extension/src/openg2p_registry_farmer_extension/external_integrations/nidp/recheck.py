@@ -10,7 +10,6 @@ It also takes intakes submitted for approval that have a FAN, FIN or RID but no 
 entered in the staff UI reaches approval unchecked; the trigger does not fire when a row is
 first saved with its ID. These intakes are checked as an ID_CHANGED intake is:
 
-
 * pending intake: the answer is written on the intake row, details and photo included;
 * approved farmer: the status fields are written. When the verified details differ from the
   farmer's, or the farmer has no photo, they need a change request: the farmer is left
@@ -63,6 +62,7 @@ DATE_FIELDS = ("birth_date", "foundational_id_expiry_date")
 
 
 def _enrichment():
+    """fayda_data_enrichment.py, imported on first use so that a test can give its own."""
     from openg2p_registry_farmer_extension.external_integrations.nidp import (
         fayda_data_enrichment,
     )
@@ -70,6 +70,7 @@ def _enrichment():
 
 
 def _message():
+    """message.py, imported on first use so that a test can give its own."""
     from openg2p_registry_farmer_extension.external_integrations.nidp import message
     return message
 
@@ -101,7 +102,7 @@ def plan(kind: str, row: Mapping[str, Any], entry: Mapping[str, Any] | None, pro
         return {"fayda_validated": False, "fayda_response": enrichment.NIDP_ERROR, "enrichment_status": "FAILED",
                 "enrichment_remark": f"Fayda: no answer, to be retried ({problem[:200]})"}, None
 
-    verdict, values, photo, detail = enrichment._read(entry, value, str(row.get("language_spoken") or ""), today)
+    verdict, values, photo, detail = enrichment.read_answer(entry, value, str(row.get("language_spoken") or ""), today)
     fan = values.get("foundational_id", "")
     if verdict == "verified" and fan != value:
         other = holder(fan)
@@ -132,6 +133,7 @@ def plan(kind: str, row: Mapping[str, Any], entry: Mapping[str, Any] | None, pro
 
 
 def as_columns(values: Mapping[str, Any], columns: set[str]) -> dict[str, Any]:
+    """The values the table has columns for, as it stores them; a new birth date clears the old age."""
     out = {key: (date.fromisoformat(v) if key in DATE_FIELDS and isinstance(v, str) else v)
            for key, v in values.items() if key in columns}
     if "birth_date" in out:
@@ -148,6 +150,7 @@ class _Db:
         self._columns: dict[str, set[str]] = {}
 
     async def due(self, session, limit: int) -> list[tuple[str, dict]]:
+        """The (kind, row) of each farmer to check, intakes first."""
         rows = [("pending", dict(r)) for r in (await session.execute(
             self.text(PENDING_SQL), {"limit": limit})).mappings()]
         if len(rows) < limit:
@@ -156,15 +159,18 @@ class _Db:
         return rows
 
     async def sections(self, session) -> list:
+        """The Farmer register's sections, as message.route takes them."""
         message = _message()
         return [(r.section_id, r.tab_id, r.section_ui_schema) for r in await session.execute(
             self.text(message.SECTIONS_SQL), {"register": message.FARMER_REGISTER_ID})]
 
     async def holder(self, session, value: str, record: str, submission: str) -> str | None:
+        """Another farmer holding the FAN, or None."""
         return (await session.execute(self.text(_enrichment().HOLDER_SQL), {
             "value": value, "record": record, "submission": submission})).scalar()
 
     async def columns(self, session, table: str) -> set[str]:
+        """The table's columns, read once."""
         if table not in self._columns:
             self._columns[table] = set((await session.execute(
                 self.text(_message().COLUMNS_SQL), {"table": table})).scalars().all())
@@ -194,12 +200,13 @@ class _Db:
 
 async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None, ask=None,
                    store=None, today: date | None = None) -> int:
+    """Check one batch of the farmers that are due; returns how many were written."""
     env = os.environ if env is None else env
     enrichment = _enrichment()
-    if not enrichment._enabled(env):
+    if not enrichment.is_enabled(env):
         return 0
     db = db or _Db()
-    ask = ask or (lambda value: enrichment._ask(value, env, None, time.sleep))
+    ask = ask or (lambda value: enrichment.fetch_from_nidp(value, env, None, time.sleep))
     store = store or _store_document
     today = today or datetime.now(UTC).date()
     done = 0
@@ -213,7 +220,7 @@ async def _recheck(session_maker, env: Mapping[str, str] | None = None, db=None,
         if value.isdigit() and len(value) in enrichment.ID_KINDS:
             try:
                 entry = await asyncio.to_thread(ask, value)
-            except enrichment._Unavailable as error:
+            except enrichment.NidpUnavailable as error:
                 problem = str(error)
             except Exception as error:  # noqa: BLE001 - one farmer must not stop the batch
                 problem = type(error).__name__
@@ -246,11 +253,13 @@ def _fans(entry, value: str) -> list[str]:
 
 
 def _store_document(photo: dict, session) -> str:
+    """Store the Fayda photo; returns its document id."""
     from openg2p_registry_farmer_extension.common.records import store_document
     return store_document(photo, session, ACTOR)
 
 
 def add_schedule(beat_app, worker_queue: str) -> None:
+    """Have beat send the task to the worker every SCHEDULE_SECONDS."""
     schedule = dict(beat_app.conf.beat_schedule or {})
     schedule[SCHEDULE_KEY] = {"task": TASK_NAME, "schedule": SCHEDULE_SECONDS,
                               "options": {"queue": worker_queue}}
@@ -258,6 +267,7 @@ def add_schedule(beat_app, worker_queue: str) -> None:
 
 
 def _register_worker_task(worker_app) -> None:
+    """Register the task in the worker, with a database engine of its own."""
     state = {}
 
     def session_maker():

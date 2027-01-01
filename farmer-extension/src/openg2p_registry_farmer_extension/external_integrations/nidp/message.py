@@ -55,15 +55,18 @@ COLUMNS_SQL = """
 
 
 class InvalidNidpMessage(ValueError):
-    pass
+    """A message this module refuses; the text says why."""
 
 
 def compact(value: Any) -> str:
+    """The value as text without spaces."""
     return "".join(str(value or "").split())
 
 
 @dataclass(frozen=True)
 class FaydaResult:
+    """A checked message: the farmer, the ID that was checked, the verdict and what to write."""
+
     internal_record_id: str
     checked_id: str
     checked_id_column: str
@@ -74,6 +77,7 @@ class FaydaResult:
 
 
 def payload_of(envelope: Any) -> Any:
+    """The envelope's body.message.payload."""
     try:
         return envelope["body"]["message"]["payload"]
     except (KeyError, TypeError):
@@ -81,12 +85,14 @@ def payload_of(envelope: Any) -> Any:
 
 
 def _text(name: str, value: Any) -> str:
+    """The value, which must be text of at most MAX_TEXT characters."""
     if not isinstance(value, str) or len(value) > MAX_TEXT:
         raise InvalidNidpMessage(f"NIDP message: {name} must be text of at most {MAX_TEXT} characters")
     return value
 
 
 def _value(name: str, value: Any) -> Any:
+    """The value, which must be what the field takes: a boolean, a date, a gender, an ID or text."""
     if value is None:
         return None
     if name in BOOLEANS:
@@ -107,6 +113,7 @@ def _value(name: str, value: Any) -> Any:
 
 
 def parse_result(payload: Any) -> FaydaResult:
+    """The payload as a FaydaResult. InvalidNidpMessage for anything a result may not hold."""
     if not isinstance(payload, dict):
         raise InvalidNidpMessage("NIDP message: the payload must be an object")
     record = payload.get("internal_record_id")
@@ -168,6 +175,8 @@ def editable_fields(schema: Any, register_id: str) -> set[str]:
 
 @dataclass(frozen=True)
 class SectionChange:
+    """The values one section takes, and the tab it is on."""
+
     section_id: str
     tab_id: str
     values: dict[str, Any]

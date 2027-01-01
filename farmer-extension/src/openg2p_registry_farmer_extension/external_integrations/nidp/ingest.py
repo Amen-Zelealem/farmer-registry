@@ -67,12 +67,16 @@ FORM_FARMER_SQL = """
 
 
 def _date_safe(values: dict) -> dict:
+    """The values with each date given as text made a date, for a Date column."""
     return {key: date.fromisoformat(value) if key.endswith(("_date", "birth_date")) and isinstance(value, str)
             else value for key, value in values.items()}
 
 
 class NidpIngestService(NrlaisIngestService):
+    """Takes NIDP_FAYDA_UPDATE messages and leaves every other data model to NRLAIS's service (and so ODK's)."""
+
     async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
+        """Check, apply and record a message once per message id; returns its correlation id."""
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
             if data_model.data_model_id != NIDP_DATA_MODEL:
@@ -96,7 +100,7 @@ class NidpIngestService(NrlaisIngestService):
                 if first is not None:
                     _logger.info("NIDP message %s from %s already ingested", message_id, partner.partner_id)
                     return first.ingest_correlation_id, None
-                correlation = await apply_result(result, partner.partner_id, session)
+                correlation = await update_fayda_information(result, partner.partner_id, session)
                 ingest_id = str(uuid.uuid4())
                 session.add(IncomingRawData(
                     ingest_id=ingest_id, partner_id=partner.partner_id,
@@ -111,7 +115,8 @@ class NidpIngestService(NrlaisIngestService):
             finally:
                 await session.execute(select(func.pg_advisory_unlock(*lock)))
 
-async def apply_result(result, partner_id: str | None, session) -> str:
+
+async def update_fayda_information(result, partner_id: str | None, session) -> str:
     """Write a FaydaResult on a farmer: on an approved farmer, the status at once and profile
     values as change requests; on a draft or pending form, everything on the form (save_on_form).
 
@@ -147,6 +152,7 @@ async def apply_result(result, partner_id: str | None, session) -> str:
     # service tries again. The caller commits this with the message record.
     await _write_status(result, session)
     return ",".join(ids)
+
 
 async def _check_ids(result, farmer, submission_id: str, session) -> None:
     """Refuse a result for an ID the farmer no longer has, or with a FAN another farmer holds."""
@@ -195,6 +201,7 @@ async def save_on_form(result, session) -> str:
 
 
 async def _write_status(result, session) -> None:
+    """Write the result's Fayda status on the approved farmer."""
     columns = set((await session.execute(text(COLUMNS_SQL), {"table": "g2p_register_farmers"})).scalars().all())
     values = {key: value for key, value in _date_safe(result.status).items() if key in columns}
     missing = set(result.status) - columns

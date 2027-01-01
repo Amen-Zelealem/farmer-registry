@@ -4,6 +4,7 @@ from typing import NamedTuple
 from uuid import uuid4
 
 from ...ingestion_pipeline import IMPORTED_RECORDS_ACTOR, IMPORTED_RECORDS_DATA_MODEL, PULA_ACTOR, PULA_DATA_MODEL
+from ..nrlais.land_data_enrichment import LANDS, MAX_LANDS
 
 
 class Connector(NamedTuple):
@@ -32,9 +33,8 @@ LAND_CHILDREN = ("farmer_crops_intake", "farmer_farm_inputs_intake", "farmer_liv
 # Set here, never by a partner.
 FORBIDDEN_KEYS = ("internal_record_id", "link_internal_record_id", "oan_documents", "matched_household_id",
                   "odk_instance_id")
-# Rows one message may carry: in any section, and lands (nrlais.land_data_enrichment.MAX_LANDS).
+# Rows one message may carry in a section; lands have their own limit (MAX_LANDS).
 MAX_ROWS = 100
-MAX_LANDS = 20
 MAX_REF = 100
 # The form's limit for a source's farmer id (pula_id).
 MAX_FARMER_ID = 64
@@ -48,7 +48,7 @@ def _ref(value):
 def _rows(name, rows):
     if not isinstance(rows, list):
         raise ValueError(f"Intake {name}: rows must be a list")
-    limit = MAX_LANDS if name == "farmer_lands" else MAX_ROWS
+    limit = MAX_LANDS if name == LANDS else MAX_ROWS
     if len(rows) > limit:
         raise ValueError(f"Intake {name}: at most {limit} rows")
     for row in rows:

@@ -1,8 +1,24 @@
-"""Whether the registry already has a new farmer's source id (docs/pula-intake.md, section 3)."""
+"""What the registry already has of a new farmer: its source id, or the household it joins (docs/pula-intake.md)."""
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .sections import Connector
+
+
+def registered_household(session: Session):
+    """prepare_sections' household_of: the household of one approved registered head from the same source."""
+    from ...register_domain.models import G2PRegisterFarmer
+
+    def household_of(household_id, source):
+        heads = session.execute(select(G2PRegisterFarmer).where(
+            G2PRegisterFarmer.link_internal_record_id == household_id,
+            G2PRegisterFarmer.record_status == "ACTIVE",
+            G2PRegisterFarmer.is_household_head.is_(True))).scalars().all()
+        if len(heads) != 1 or str(heads[0].import_source or "").upper() != source:
+            raise ValueError("Household head: no single approved registered head from this source "
+                             "has this household")
+        return heads[0].link_internal_record_id
+    return household_of
 
 
 def refuse_known_farmer(session: Session, connector: Connector, farmer_id: str) -> None:

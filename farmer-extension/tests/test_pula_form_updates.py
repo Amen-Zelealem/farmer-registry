@@ -53,6 +53,14 @@ def test_the_registered_path_still_needs_the_farmer_id():
     session.execute.assert_not_called()
 
 
+def test_an_update_answers_with_its_change_request_or_its_form(monkeypatch):
+    monkeypatch.setattr(pula_ingest, "save_change_request", AsyncMock(return_value="change-1"))
+    monkeypatch.setattr(pula_ingest, "save_on_form", AsyncMock(return_value="S-1"))
+    registered = record(functional_record_id="FR-0000000001")
+    assert asyncio.run(pula_ingest.update_pula_information(registered, None, "partner", "msg")) == "change-1"
+    assert asyncio.run(pula_ingest.update_pula_information(record(), None, "partner", "msg")) == "intake-form:S-1"
+
+
 def test_registered_pula_update_uses_the_validated_farmer_id(monkeypatch):
     from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
 

@@ -40,12 +40,13 @@ MAX_REF = 100
 MAX_FARMER_ID = 64
 
 
-def _ref(value):
+def partner_ref(value):
     """A land_ref / link_land_ref / head_household_id: short non-empty text, or None."""
     return value if isinstance(value, str) and value and len(value) <= MAX_REF else None
 
 
-def _rows(name, rows):
+def partner_rows(name, rows):
+    """A section's rows without the fields only the registry sets; refuses too many rows, or one that is no object."""
     if not isinstance(rows, list):
         raise ValueError(f"Intake {name}: rows must be a list")
     limit = MAX_LANDS if name == LANDS else MAX_ROWS
@@ -73,7 +74,7 @@ def prepare_sections(raw, household_of):
     unknown = sorted(set(given) - INTAKE_SECTIONS)
     if unknown:
         raise ValueError(f"Intake message: unknown sections {unknown}")
-    sections = {name: _rows(name, rows) for name, rows in given.items()}
+    sections = {name: partner_rows(name, rows) for name, rows in given.items()}
 
     identity = (sections.get("farmer_identity") or [{}])[0]
     source = str(identity.get("import_source") or "").upper()
@@ -86,17 +87,17 @@ def prepare_sections(raw, household_of):
 
     land_ids = {}
     for land in sections.get("farmer_lands", []):
-        reference = _ref(land.pop("land_ref", None))
+        reference = partner_ref(land.pop("land_ref", None))
         if not reference or reference in land_ids:
             raise ValueError("Intake land: each land needs its own land_ref")
         land_ids[reference] = land["internal_record_id"] = str(uuid4())
     for name in LAND_CHILDREN:
         for child in sections.get(name, []):
-            if _ref(child.pop("link_land_ref", None)) not in land_ids:
+            if partner_ref(child.pop("link_land_ref", None)) not in land_ids:
                 raise ValueError(f"Intake {name}: link_land_ref names no land of this farmer")
 
     head = raw.get("head_household_id")
-    if head is not None and not _ref(head):
+    if head is not None and not partner_ref(head):
         raise ValueError("Intake household: head_household_id must be the head's household id")
     lookup = sections.get("farmer_household_lookup") or [{}]
     if head:

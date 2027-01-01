@@ -1,37 +1,8 @@
-"""Partner API ingest for a Pula update to a farmer still on a draft or pending form.
+"""Pula's signed updates to a farmer, one section each, saved by the Partner API at once (docs/pula-intake.md).
 
-The Pula import service's update endpoint sends every update through the Partner API
-(PULA_TO_FARMER_INTAKE, one section per signed message; docs/pula-intake.md):
-
-- named by functional_record_id, a registered farmer: done here, at once, as nidp/ingest.py and
-  nrlais/ingest.py make theirs: one change request of all the section's rows, created by
-  PULA_ACTOR with its AWE workflow started (common/service_token.py), so the section's approval policy
-  decides it. A phone or land the farmer has (matched by phone number, land id) is changed, any
-  other is added. The platform's own change request worker cannot do this: it keeps only the
-  first row, as an update of the farmer, created by "system" with no workflow. The answer's
-  correlation id is the change request's id;
-- named by its Mavuno id (pula_id) or a national ID (foundational_id, the FAN; fin; rid),
-  a farmer whose form is a draft or awaiting approval: done here, at once,
-  as nrlais/ingest.py saves NRLAIS values on a form. The values are written on the form's
-  rows; there is no change request, as the form's own approval covers them. The answer's
-  correlation id is INTAKE_FORM_PREFIX + the form's submission id.
-
-The farmer is the one form or registered farmer that any of these ids names, each id against
-its own field; spaces in any id, and dashes in a national ID, are ignored. Ids naming two farmers are refused, as is a farmer whose
-pula_id differs from the one sent; a farmer with no pula_id gets the one sent, as the Pula
-import service's own update did.
-
-Only rows the form already has are changed: the farmer's own row, and phones and lands
-matched by phone number and land id. A row the form does not have is refused, to be added on
-the form or, once approved, sent as an update. A FAN, FIN or RID changed here resets the
-Fayda status (67_fayda_id_changed.sql), and nidp/recheck.py asks NIDP again once the form
-is submitted. Coded values are checked against Master Data here, as Submit checked them: a
-form already submitted is not checked again before approval. When Master Data cannot be read
-the update fails as a temporary error, for the sender to retry.
-
-A field the form has no column for is dropped with a warning, as the platform's own save
-drops it; a field a partner may not set (PROTECTED) is refused.
-"""
+update_pula_information saves one: on the farmer's draft or pending form (save_on_form), or as a change request of
+a registered farmer (save_change_request). Both are done here because the platform's change request worker keeps
+only a message's first row, as an update of the farmer, created by "system" with no approval workflow."""
 import asyncio
 import logging
 import uuid
@@ -74,7 +45,7 @@ LOOKUP_IDS = ("pula_id", "foundational_id", "fin", "rid")
 
 
 class InvalidPulaUpdate(ValueError):
-    pass
+    """A Pula update refused, with the reason the sender gets."""
 
 
 def lookup_ids(record: dict) -> dict[str, str]:
@@ -314,7 +285,8 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
         raise InvalidPulaUpdate(f"Pula update {name}: not a section a partner may change")
     current = {}
     if name in CHILD_SECTIONS:
-        model, key = {"farmer_phones": G2PRegisterFarmerPhone, "farmer_lands": G2PRegisterLand}[name], CHILD_SECTIONS[name]
+        model = {"farmer_phones": G2PRegisterFarmerPhone, "farmer_lands": G2PRegisterLand}[name]
+        key = CHILD_SECTIONS[name]
         for record_id, value in (await session.execute(select(model.internal_record_id, getattr(model, key)).where(
                 model.link_internal_record_id == farmer.internal_record_id, model.record_status != "ARCHIVED"))):
             if value not in (None, ""):
@@ -344,7 +316,17 @@ async def save_change_request(record: dict, session, partner_id: str, message_id
     return str(created.change_request_id)
 
 
+async def update_pula_information(record: dict, session, partner_id: str, message_id: str) -> str:
+    """Save one Pula update; its correlation id: the change request's, or INTAKE_FORM_PREFIX and the form's.
+    The caller commits."""
+    if registered_update(record):
+        return await save_change_request(record, session, partner_id, message_id)
+    return f"{INTAKE_FORM_PREFIX}{await save_on_form(record, session)}"
+
+
 class PulaIngestService(NidpIngestService):
+    """Saves Pula's updates; passes any other message on to NIDP's service (and so NRLAIS's and ODK's)."""
+
     async def ingest_data(self, data_model_mnemonic, ingest_data, *, register_id=None, intake_form_id=None):
         async with get_async_session_maker()() as session:
             data_model = await self._get_data_model(ingest_data, data_model_mnemonic, session)
@@ -352,8 +334,7 @@ class PulaIngestService(NidpIngestService):
                 record = payload_of(ingest_data) if data_model.data_model_id == PULA_DATA_MODEL else None
             except InvalidNrlaisMessage:
                 record = None  # the pipeline reports a malformed Pula message
-            registered = registered_update(record)
-            if not (registered or form_update(record)):
+            if not (registered_update(record) or form_update(record)):
                 return await super().ingest_data(data_model_mnemonic, ingest_data,
                                                  register_id=register_id, intake_form_id=intake_form_id)
             try:
@@ -378,10 +359,7 @@ class PulaIngestService(NidpIngestService):
                     _logger.info("Pula update %s from %s already ingested", message_id, partner.partner_id)
                     return first.ingest_correlation_id, await self._response_store_id(session, data_model)
                 try:
-                    if registered:
-                        correlation = await save_change_request(record, session, partner.partner_id, message_id)
-                    else:
-                        correlation = f"{INTAKE_FORM_PREFIX}{await save_on_form(record, session)}"
+                    correlation = await update_pula_information(record, session, partner.partner_id, message_id)
                 except (InvalidPulaUpdate, ValueError) as error:
                     await session.rollback()
                     raise invalid_request(str(error)) from None

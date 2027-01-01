@@ -171,7 +171,26 @@ The integration reads this by partner and message id.
    `service-account-pula-approver` when `import_source` is `PULA`. Once the intake is approved, the farmer is
    written to the register.
 
-## 6. Running it
+## 6. Updates
+
+The Partner API saves an update as it receives it, so the answer itself says when one is refused, and why.
+
+* **Which farmer:** the one that `functional_record_id` names, or the one form that `pula_id`, `foundational_id`
+  (the FAN), `fin` or `rid` names. Each id is matched with its own field; spaces in the national IDs, and dashes, are
+  ignored. Ids that name two farmers are refused, and so is a `pula_id` other than the one the farmer has. A farmer
+  on a form without a `pula_id` gets the one sent.
+* **On a draft or pending form:** the values are written on the form's own rows, with no change request, as the form's
+  approval covers them. The answer's correlation id is `intake-form:` and the form's submission id. A phone or
+  land the form does not have is refused: add it on the form, or send it once the farmer is approved.
+* **Fields:** the fields §2 removes from a new farmer's rows are removed here too. An update that sets another field
+  the registry keeps (`pula_id`, `import_source`, `functional_record_id`, `record_status` and the like) is refused. A
+  field the form has no column for is dropped, with a warning in the log.
+* **Coded values** are checked against Master Data. When it cannot be read, the update fails with an error the sender
+  can retry.
+* **A changed FAN, FIN or RID** resets the Fayda status, and the worker asks NIDP again once the form is submitted
+  (`nidp/recheck.py`).
+
+## 7. Running it
 
 * **Partner Management:** `pula-partner` is active, with the public key and `kid` the integration signs with.
 * **Worker:** `REGISTRY_CELERY_WORKERS_AWE_{ENABLED,TOKEN_URL,CLIENT_ID,CLIENT_SECRET}` must be set, or

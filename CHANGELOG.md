@@ -27,7 +27,8 @@ the git log and the pull requests.
 
 - The Pula code has its own folder, `external_integrations/pula/`: `ingestion_pipeline/pula_ingest.py` is now its
   `ingest.py`, and what the farmer enrichers held of Pula's and Imported Records' rules is in `sections.py`,
-  `updates.py` and `known_farmer.py`. The enricher classes stay where the platform loads them. Behaviour is unchanged.
+  `updates.py` and `known_farmer.py`. The enricher classes stay where the platform loads them, and
+  `ingest.update_pula_information` saves an update. Behaviour is unchanged.
 - The NIDP code has its own folder, `external_integrations/nidp/`: `nidp_lookup.py`, `fayda_recheck.py`,
   `ingestion_pipeline/nidp_message.py` and `nidp_ingest.py` are now its `fayda_data_enrichment.py`, `recheck.py`,
   `message.py` and `ingest.py`. `ingest.apply_result` is now `update_fayda_information`, and the SQL and constants

@@ -37,6 +37,21 @@ DATES = frozenset({"birth_date", "foundational_id_expiry_date"})
 PHOTO_FIELD = "record_image_document_id"
 # Worked out from the old birth date; cleared with a new one where the section lets them be edited.
 CLEARED_WITH_BIRTH_DATE = ("birth_date_ec", "estimated_age")
+FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
+# The register's own sections, each with its first tab: what route() takes.
+SECTIONS_SQL = """
+    SELECT s.section_id, ts.tab_id, s.section_ui_schema
+      FROM g2p_register_sections s
+      LEFT JOIN LATERAL (SELECT tab_id FROM g2p_register_ui_tab_sections t
+                          WHERE t.section_id = s.section_id ORDER BY tab_id LIMIT 1) ts ON TRUE
+     WHERE s.register_id = :register AND s.section_register_id = :register
+     ORDER BY s.section_id
+"""
+# The columns a table has, so that a write names no other.
+COLUMNS_SQL = """
+    SELECT column_name FROM information_schema.columns
+     WHERE table_schema = current_schema() AND table_name = :table
+"""
 
 
 class InvalidNidpMessage(ValueError):

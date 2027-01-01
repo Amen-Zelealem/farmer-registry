@@ -21,7 +21,7 @@ r = load('fayda_recheck', PKG / 'external_integrations/nidp/recheck.py')
 r._enrichment = lambda: enrichment
 r._message = lambda: message
 
-REG = r.FARMER_REGISTER_ID
+REG = message.FARMER_REGISTER_ID
 FIN, FAN, RID = '123456789012', '1234567890123456', '1' * 29
 TODAY = date(2026, 12, 12)
 ENV = {'OAN_NIDP_LOOKUP_ENABLED': 'true'}

@@ -32,9 +32,13 @@ from ...common.records import refuse_pending, store_document
 from ...common.service_token import service_token
 from ...ingestion_pipeline import NIDP_DATA_MODEL
 from ..nrlais.ingest import NrlaisIngestService
+from .fayda_data_enrichment import HOLDER_SQL
 from .message import (
     CLEARED_WITH_BIRTH_DATE,
+    COLUMNS_SQL,
+    FARMER_REGISTER_ID,
     PHOTO_FIELD,
+    SECTIONS_SQL,
     InvalidNidpMessage,
     compact,
     parse_result,
@@ -43,28 +47,12 @@ from .message import (
 )
 
 NIDP_ACTOR = "National ID Dedup Service"
-FARMER_REGISTER_ID = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd"
 _logger = logging.getLogger("g2p-partner-service")
 
 FARMER_SQL = """
     SELECT * FROM g2p_register_farmers
      WHERE internal_record_id = :record AND COALESCE(record_status, '') <> 'ARCHIVED'
      FOR UPDATE
-"""
-# As form_integrity.check_fayda_id_unique: another registered or pending farmer with this FAN.
-HOLDER_SQL = """
-    SELECT 'registered:' || f.internal_record_id::text
-      FROM g2p_register_farmers f
-     WHERE REPLACE(f.foundational_id, ' ', '') = :value AND f.internal_record_id <> :record
-       AND COALESCE(f.record_status, '') <> 'ARCHIVED'
-    UNION ALL
-    SELECT 'pending:' || s.submission_id::text
-      FROM g2p_intake_form_farmers f
-      JOIN g2p_intake_form_submissions s ON s.submission_id::text = f.submission_id::text
-     WHERE REPLACE(f.foundational_id, ' ', '') = :value
-       AND s.draft_status = 'FINAL' AND s.approval_status = 'PENDING'
-       AND s.submission_id::text <> :submission
-     LIMIT 1
 """
 # The farmer on a form, the one still waiting first; locked with its form until the commit.
 FORM_FARMER_SQL = """
@@ -75,18 +63,6 @@ FORM_FARMER_SQL = """
      ORDER BY s.approval_status = 'PENDING' DESC
      LIMIT 1
        FOR UPDATE OF f, s
-"""
-SECTIONS_SQL = """
-    SELECT s.section_id, ts.tab_id, s.section_ui_schema
-      FROM g2p_register_sections s
-      LEFT JOIN LATERAL (SELECT tab_id FROM g2p_register_ui_tab_sections t
-                          WHERE t.section_id = s.section_id ORDER BY tab_id LIMIT 1) ts ON TRUE
-     WHERE s.register_id = :register AND s.section_register_id = :register
-     ORDER BY s.section_id
-"""
-COLUMNS_SQL = """
-    SELECT column_name FROM information_schema.columns
-     WHERE table_schema = current_schema() AND table_name = :table
 """
 
 

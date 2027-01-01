@@ -52,16 +52,18 @@ ID_KINDS = {16: "foundational_id", 12: "fin", 29: "rid"}
 GENDER_CODES = {"male": "Male", "female": "Female"}  # Master Data GENDER list
 # fayda_response when NIDP gave no status of its own.
 NIDP_ERROR, BAD_FORMAT = "NIDP_ERROR", "BAD_FORMAT"
-# A farmer, registered or pending, already holding a Fayda ID (as form_integrity.check_fayda_id_unique).
+# Another farmer, registered or pending, holding a FAN (as form_integrity.check_fayda_id_unique), other than
+# the farmer :record and the form :submission. ingest.py and recheck.py use it too.
 HOLDER_SQL = """
-    SELECT 'registered' AS kind, f.internal_record_id AS reference
+    SELECT 'registered:' || f.internal_record_id::text
       FROM g2p_register_farmers f
-     WHERE REPLACE(f.foundational_id, ' ', '') = :value AND f.record_status <> 'ARCHIVED'
+     WHERE REPLACE(f.foundational_id, ' ', '') = :value AND f.internal_record_id::text <> :record
+       AND COALESCE(f.record_status, '') <> 'ARCHIVED'
     UNION ALL
-    SELECT 'pending', s.submission_id::text
+    SELECT 'pending:' || s.submission_id::text
       FROM g2p_intake_form_farmers f
       JOIN g2p_intake_form_submissions s ON s.submission_id::text = f.submission_id::text
-     WHERE REPLACE(f.foundational_id, ' ', '') = :value
+     WHERE REPLACE(f.foundational_id, ' ', '') = :value AND s.submission_id::text <> :submission
        AND s.draft_status = 'FINAL' AND s.approval_status = 'PENDING'
      LIMIT 1
 """
@@ -216,8 +218,8 @@ def fayda_id_holder(session) -> Callable[[str], str | None]:
 
     def held_by(value: str) -> str | None:
         with session.begin_nested():  # a failed query must not end the intake's transaction
-            row = session.execute(text(HOLDER_SQL), {"value": value}).first()
-        return f"{row.kind}:{row.reference}" if row else None
+            # An arriving farmer has no record or form yet, so there is none to leave out.
+            return session.execute(text(HOLDER_SQL), {"value": value, "record": "", "submission": ""}).scalar()
     return held_by
 
 

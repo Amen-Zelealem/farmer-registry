@@ -6,6 +6,7 @@ import logging
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import httpx
 
@@ -267,6 +268,14 @@ class NidpLookupTest(unittest.TestCase):
         self.assertEqual(json.loads(self.stub.requests[0].content)['request'], [{'id': FAN}])
         self.assertEqual((identity['foundational_id_status'], identity['foundational_id_description']),
                          ('invalid', 'nope'))
+
+    def test_the_holder_of_a_fan_is_asked_for_with_no_farmer_left_out(self):
+        session = MagicMock()
+        session.execute.return_value.scalar.return_value = 'registered:R1'
+        self.assertEqual(fayda_data_enrichment.fayda_id_holder(session)(FAN), 'registered:R1')
+        statement, values = session.execute.call_args.args
+        self.assertEqual(statement.text, fayda_data_enrichment.HOLDER_SQL)
+        self.assertEqual(values, {'value': FAN, 'record': '', 'submission': ''})
 
 
 if __name__ == '__main__':
